@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 1 篇 · 三条分辨率，不要加成一个数</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        投影模型 · VR 全景
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="00-why.html">第 0 篇</a>
+        <a href="01-three-resolutions.html" aria-current="page">第 1 篇</a>
+        <a href="02-ppd.html">第 2 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 1 篇 · 三条分辨率 · 约 45 分钟</p>
+    <h1>三条分辨率，不要加成一个数</h1>
+    <p class="lede">上一篇的现象可以收成一句：同一条 8K，有时糊，有时把分辨率开得很高，眼前却并不更清楚。清楚不清楚，要看眼镜里先后经过的三张图。三张图各有各的宽。这三个宽要分开看。加在一起的那个数，对不上眼睛看见的清楚程度。</p>
+    <div class="meta">
+      <span class="pill">先读：第 0 篇，同一条 8K 的三种结果</span>
+      <span class="pill">下一篇：每度多少像素</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：三个宽，加不出清楚</a></li>
+        <li><a href="#analogy">白话：大照片、裁小块、再塞进相框</a></li>
+        <li><a href="#source">第一张：片源纹理盖住整个球</a></li>
+        <li><a href="#eye">第二张：眼缓冲只画眼前这一窗</a></li>
+        <li><a href="#panel">第三张：面板是眼镜里那块屏</a></li>
+        <li><a href="#pipeline">流水线：哪一次缩放是多余的</a></li>
+        <li><a href="#formula">公式：倍数 r，旁边是人话</a></li>
+        <li><a href="#try">交互：拧眼缓冲的宽</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：三个宽，加不出清楚</h2>
+    <p>你戴上眼镜，播一条 360 视频。文件属性里写着 7680×3840，有人就叫它 8K。眼镜里那块屏，这一套笔记按 1920×1920 来记。中间还有一个旋钮，播放器可能写成「渲染分辨率」「投影画面分辨率」或「眼缓冲」。三个名字，指的是同一张图。</p>
+    <p>于是桌上会同时出现三个宽：7680、某个眼缓冲的宽、1920。新手很容易做一道加法：7680 + 1920 + 1920，得到一万多，觉得「总分辨率很高，所以该很清楚」。也有人做一道减法：7680 − 1920，觉得「多出来五千多像素，清晰度是四倍」。</p>
+    <p>眼睛不同意。上一篇已经让你看过三种贴法：眼缓冲只有大约 1000 宽，贴上 1920 的屏会发糊；和屏幕差不多宽，画面最稳；开到 2560 再缩回 1920，常常并不更清楚，机器还更累。三个结果用的可以是同一条片子。变的不是「8K」这三个字，是中间那张图的宽，以及它贴上屏幕时有没有被拉大或缩小。</p>
+    <div class="callout note">
+      <p>这一篇只认流水线，不把第 4、第 5 篇的视场算例算完。7680×3840 和 5248×2624 都会再出现，那里才把它们代进具体的角度。每度有多少像素，留给下一篇。</p>
+    </div>
+
+    <h2 id="analogy">白话：大照片、裁小块、再塞进相框</h2>
+    <p>把整件事想成洗照片。</p>
+    <ol>
+      <li><strong>先拍一张大照片。</strong>快门一按，前后左右、头顶脚边都在这张纸上。360 视频的一帧就是这张大照片。它盖住整个球，不是眼前这一小块。</li>
+      <li><strong>再按你现在的视线，裁出眼前这一小块，洗成另一张相片。</strong>你转头看门口，就只洗门口那一块；转头看窗户，就改洗窗户那一块。这张新相片是平的，尺寸由你决定。洗小了，还得拉；洗太大，相框又装不下。</li>
+      <li><strong>最后才塞进相框。</strong>相框钉在墙上，大小基本不变。眼镜里那块屏就是这个相框。塞进去的时候，镜片前面还有一张细网格，会再量一次、再取一次颜色。网格怎么弯，第 9 篇再拆。这里先记住一句：中间多缩放一次，画面就会变软。</li>
+    </ol>
+    <p>三张图是这个顺序里的三站，不是三堆苹果。苹果可以加总。这三张图不在同一张纸上，加总没有一张纸能装下那个和。</p>
+    <p>对应关系先记死，后面所有例子都回到这三句：</p>
+    <ul>
+      <li>大照片 = <strong>片源纹理</strong>。整张 360 的一帧。</li>
+      <li>裁下来另洗的那张 = <strong>眼缓冲</strong>，也叫投影画面分辨率。一只眼睛一张平面图。</li>
+      <li>相框 = <strong>面板像素</strong>。这里按 1920×1920。</li>
+    </ul>
+
+    <h2 id="source">第一张：片源纹理盖住整个球</h2>
+    <p>片源纹理是播放器拿到的那一帧。它还贴在球面上，像一张包住地球仪的皮。你正脸看向前方时，后脑勺方向的像素、头顶那一圈像素，这一眼根本用不上。</p>
+    <p>常见的两张皮，这一套笔记会反复用：</p>
+    <ul>
+      <li><strong>7680×3840</strong>。宽是高的两倍。人们口头说的 8K 全景，常常就是它。</li>
+      <li><strong>5248×2624</strong>。也是正好两倍宽。同一张球，这张皮更稀一点。</li>
+    </ul>
+    <p>两张都是「整张球的包装纸」。包装纸再宽，你一次也只朝一个方向看。所以「我有 7680，屏幕才 1920，所以清晰度是四倍」这句，比的是整张包装纸和一块相框。你并没有把整张包装纸同时贴进相框。</p>
+    <p>包装纸上，眼前这一窗里到底有多少真实的点，要等知道「这一窗张开多少度、一度上有多少像素」才能数。那是下一篇的事。这一篇只要把原料和成品分开：片源是原料，眼缓冲才是洗出来的相片。</p>
+    <div class="callout note">
+      <p>转头的时候，用到的那一窗会在包装纸上滑动。片子不用重拍，眼缓冲要按新的视线重画。这也是它不能跟「整张 7680」画等号的原因：7680 是一整帧都在，眼缓冲只是这一眼。</p>
+    </div>
+
+    <h2 id="eye">第二张：眼缓冲只画眼前这一窗</h2>
+    <p>GPU 可以想成一个很快的画师。每只眼睛来要画的时候，他做三件很小的事：看你的头朝哪边，从球面上切出这一窗，把这一窗画成一张普通的平面图。这张平面图就叫眼缓冲。播放器菜单里若写「投影画面分辨率」，改的就是这张图的宽和高。</p>
+    <p>左眼一张，右眼一张。这一篇先只谈一只眼睛的宽。两只眼都画大了，画师的工作量要算两遍。</p>
+    <p>这张图的宽是旋钮，不是片子自带的。上一篇你见过三种拧法，这一篇继续用它们当标本：</p>
+    <ul>
+      <li>大约 <strong>1000</strong> 宽。相片比相框窄一截。</li>
+      <li>大约 <strong>1920</strong> 宽。相片和相框差不多一样宽。</li>
+      <li>大约 <strong>2560</strong> 宽。相片比相框宽出一截。</li>
+    </ul>
+    <p>眼缓冲上的点，不一定都是片源里真有的点。画师若被要求画一张很宽的图，而眼前这一窗里的原料并没有那么多真实像素，多出来的点就是照着邻居编出来的。编出来的点看起来更密，并不多出一根新的头发、一道新的砖缝。这种「照邻居编一个中间色」的做法，叫插值。你可以就记成：<strong>插出来的点</strong>。</p>
+    <p>所以眼缓冲的宽，回答的是「画师交出来的平面图有多宽」，还不是「片子里的真细节有多密」。真细节密不密，下一篇用每度多少像素来比。第 4 篇、第 5 篇再把 7680×3840 和 5248×2624 代进去。</p>
+
+    <h2 id="panel">第三张：面板是眼镜里那块屏</h2>
+    <p>面板像素就是镜片后面那块发光的屏。相框已经钉死了。这一套笔记把单眼屏幕按 <strong>1920×1920</strong> 来记，好让三种眼缓冲去贴同一块屏，差别只出在缩放上。</p>
+    <p>从眼缓冲到这块屏，中间还有一次贴。镜片会把你看见的形状扭一扭，像透过玻璃瓶底看格子。播放器在运行时铺一张网格，把扭回来。网格上的每一小格，都要到眼缓冲上取一次颜色。取颜色这件事，口头也可以叫采样：到一张图的某个位置，问它是什么颜色。</p>
+    <p>所以就算眼缓冲和屏幕一样是 1920 宽，严格说也不是「一个点永远钉死在一个灯上」。网格会再取一次。第 9 篇再讲这张网格长什么样、桶形怎么扳。这一篇只用它的后果：</p>
+    <div class="callout note">
+      <p>中间多缩放一次，就会变软。放大时，一个点被拉开，盖住屏幕上的好几格，边缘发虚。缩小时，好几个点挤进屏幕的一格，滤波把它们平均掉，细节变薄，有时还会闪。尺寸越接近，这一次就越轻。</p>
+    </div>
+    <p>也因此，眼缓冲不必卡死成和屏幕同一个数，也不必越大越好。大约 <strong>1.0～1.3 倍</strong>屏幕宽，多出来的一点点是留给滤波和镜片再取色的。再大，就是先编点、再缩小，又软又费画师。</p>
+
+    <h2 id="pipeline">流水线：哪一次缩放是多余的</h2>
+    <p>把三张图按时间排开，就是下面这张流水线。全景是原料，按视线截下来，画进眼缓冲，镜片网格再取一次，最后落在 1920×1920 上。</p>
+    <figure>
+      <img src="assets/figures/ch01_pipeline.png" alt="五站流水线：片源纹理、按视线截取、眼缓冲、镜片网格、1920乘1920的面板">
+      <figcaption>图 1-1　全景一帧先按视线截下一窗，画进眼缓冲，再经镜片网格贴上 1920×1920 的屏。暖色小块才是眼前这一窗。三个宽度是三站各自的宽。</figcaption>
+    </figure>
+    <p>五站里，有两次取颜色躲不开：</p>
+    <ol>
+      <li><strong>从整张全景上按视线取出窗口，画进眼缓冲。</strong>这是「裁小块，另洗一张」。不裁的话，后脑勺也会被塞进相框。</li>
+      <li><strong>镜片网格把眼缓冲贴到屏幕上。</strong>这是「塞进相框」。镜片还在，这一次就会在。细节见第 9 篇。</li>
+    </ol>
+    <p>多余的，是把眼缓冲的宽拧得离 1920 太远，让第 2 次贴图变成一次大放大，或一次大缩小。尺寸本身就在制造软。</p>
+    <p>用相框把三种标本再说具体一点。屏幕宽固定 1920。</p>
+    <ul>
+      <li><strong>眼缓冲比屏幕小很多，例如 1000 再放到 1920。</strong>相片只有相框一半来宽。塞进去必须拉大。拉大以后，一块变成更大的一块，砖缝发虚。这叫放大变糊。画师其实画得更少，糊不是因为机器忙，是因为点不够，硬被拉开了。</li>
+      <li><strong>眼缓冲和屏幕差不多，大约 1.0～1.3 倍。</strong>1920 自己是 1.0 倍，一样宽，这一步几乎不用拉也不用挤。放到大约 2496（也就是 1920 的 1.3 倍）仍算合适余量。多出来的那一窄条，留给滤波和镜片那一次轻轻的再取色。缩得很轻，不容易把画面拉糊。</li>
+      <li><strong>眼缓冲比屏幕大很多，例如 2560 再缩到 1920，而且窗口里的片源并没有那么多真实像素。</strong>2560 已经超过 1.3 倍。相片比相框宽出一截，必须缩小才能塞进去。多出来的那些点若只是插出来的，缩小之后真细节回不来，还常常更软。画师却把它们都涂过了。一只眼睛的宽从 1920 加到 2560，要涂的点大约按面积变成 (2560/1920)² ≈ 1.8 倍；两只眼睛再来一遍。屏幕最后仍只有 1920 那么宽，装不下更密的一排。</li>
+    </ul>
+    <p>第三句里的「而且」要留着。这一篇的尺子先量眼缓冲和屏幕：超过 1.3 倍就叫浪费，因为多画的点最终要缩回屏幕。若某一窗里片源真的更密，多出来的点才可能带着真细节。密不密，下一篇才有单位去比。就算真细节够，缩回 1920 之后，一行灯也只有 1920 个，更密的那一排仍然挤不进去。</p>
+    <figure>
+      <img src="assets/figures/ch01_three_scales.png" alt="眼缓冲 1000、1920、2560 贴到同一块 1920 屏幕的三格对照">
+      <figcaption>图 1-2　同一块 1920×1920 的屏。左：1000 被拉大，格子又少又粗。中：1920 差不多一格对一格。右：2560 缩回去，浅色块表示插出来的点，不是片子里新拍到的细节。下面的色条是眼缓冲的宽，青色竖线是屏幕的宽。</figcaption>
+    </figure>
+
+    <h2 id="formula">公式：倍数 r，旁边是人话</h2>
+    <p>设屏幕宽是 S，眼缓冲宽是 E。这一篇把 S 固定成 1920，只拧 E。两个宽的比写成：</p>
+    <p class="formula">r = E / S</p>
+    <p>白话：r 就是「洗出来的相片，比相框宽几倍」。r = 1，一样宽。r = 0.5，相片只有相框一半宽，塞进去要拉大约一倍。r = 1.3，相片比相框宽三成，要轻轻缩小一点。</p>
+    <p>判定只看 r 落在哪一段。写成眼睛能核对的不等式：</p>
+    <p class="formula">E &lt; S　放大；　　S ≤ E ≤ 1.3 S　合适；　　E &gt; 1.3 S　浪费</p>
+    <p>白话，一句一段：</p>
+    <ul>
+      <li>眼缓冲比屏幕窄，就是放大。放大变糊。</li>
+      <li>从刚好一样宽，到宽出三成，都算合适。上沿是留给滤波和镜片的余量。</li>
+      <li>比 1.3 倍还宽，就是浪费。要明显缩小。多出来的常常是插出来的点，GPU 还多画了。</li>
+    </ul>
+    <p>S = 1920 时，上沿可以先心算出来：</p>
+    <p class="formula">1.3 × 1920 = 2496</p>
+    <p>白话：眼缓冲宽落在 1920 和 2496 之间（含两端），读作合适。1000 在 1920 左边，读作放大。2560 在 2496 右边，读作浪费。脚本里用分数 13/10 做同一个比较，免得 1.3 这个小数乘出来差 0.0001，把 2496 错判到浪费那边。2496 × 10 和 1920 × 13 都是 24960，所以 2496 仍然算合适，2497 才算浪费。</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>眼缓冲宽 E</th>
+            <th>r = E / 1920</th>
+            <th>判定</th>
+            <th>相片和相框</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1000</td>
+            <td>约 0.52</td>
+            <td>放大</td>
+            <td>比相框窄，拉大后发糊</td>
+          </tr>
+          <tr>
+            <td>1920</td>
+            <td>1.00</td>
+            <td>合适</td>
+            <td>一样宽，这一步不用再拉再挤</td>
+          </tr>
+          <tr>
+            <td>2200</td>
+            <td>约 1.15</td>
+            <td>合适</td>
+            <td>只宽一点点，留给滤波和镜片</td>
+          </tr>
+          <tr>
+            <td>2496</td>
+            <td>1.30</td>
+            <td>合适</td>
+            <td>余量的边上，再宽就要算浪费</td>
+          </tr>
+          <tr>
+            <td>2560</td>
+            <td>约 1.33</td>
+            <td>浪费</td>
+            <td>缩回 1920；插出来的点常常更软</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>面积可以顺手估一下，用来理解「费 GPU」。宽和高一起变成 r 倍时，要涂的点大约变成 r 的平方倍。像相纸：边长加倍，纸的面积变成四倍。</p>
+    <p class="formula">面积倍数 ≈ r² = (E / S)²</p>
+    <p>白话：1000 相对 1920，r ≈ 0.52，平方约 0.27。一只眼睛大约只涂了屏幕面积的四分之一，然后再被拉大，所以糊，而且糊得「省事」——画师没忙，是点太少。2560 相对 1920，r ≈ 1.33，平方约 1.8。一只眼睛大约多涂了将近八成的点，另一只眼再来一遍，最后仍缩回 1920。多涂的那部分，屏幕一行装不下。</p>
+    <p>没有第三道必背的式子。尤其不要写「总分辨率 = 片源宽 + 眼缓冲宽 + 屏幕宽」。那三个宽不在同一张图上，加总对不上任何一块屏。</p>
+
+    <h2 id="try">交互：拧眼缓冲的宽</h2>
+    <p>下面三格就是流水线的缩略：左边整张片源不动，中间是眼缓冲，右边屏幕钉死在 1920。拖动滑块只改中间那张的宽。宽不是 1920 时，中间到右边会亮出「多了一次缩放」。</p>
+    <ul>
+      <li>拖到 1000 附近：看放大。格子变少，被拉去填满右边的屏。</li>
+      <li>停在 1920：宽度对齐。这一步没有额外的拉或挤。</li>
+      <li>停在 1920 到 2496：仍是合适余量。字会告诉你「还在余量里」，图上仍标出那一次轻轻的缩小，因为宽度还不是正好 1920。</li>
+      <li>超过 2496，例如 2560：读作浪费。多出来的点要缩回去。</li>
+    </ul>
+    <div class="playground">
+      <canvas id="pipe-demo" class="demo stack" width="820" height="460" aria-label="三格流水线：片源、眼缓冲、1920 屏幕。滑块改变眼缓冲宽度"></canvas>
+      <div class="actions">
+        <button type="button" data-eye="1000" id="btn-1000">1000 放大</button>
+        <button type="button" data-eye="1920" id="btn-1920">1920 对齐</button>
+        <button type="button" data-eye="2496" id="btn-2496">2496 余量边</button>
+        <button type="button" data-eye="2560" id="btn-2560">2560 浪费</button>
+      </div>
+      <div class="controls">
+        <label for="eye-w">眼缓冲宽</label>
+        <input id="eye-w" type="range" min="800" max="3200" step="8" value="1000">
+        <output id="eye-w-out" for="eye-w">1000</output>
+      </div>
+      <p class="readout" id="pipe-readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 投影模型
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch01_pipeline.py</code></pre>
+      <p>会重画课文图 <code>ch01_pipeline.png</code>（图 1-1）、<code>ch01_three_scales.png</code>（图 1-2），以及你的 <code>ch01_my_scale.png</code>。结尾打印「自检通过」。自检做的事和页面上的尺子一样：眼缓冲比屏幕窄就是放大，落到 1.0～1.3 倍就是合适，再大就是浪费。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch01_pipeline.py"><code>code/ch01_pipeline.py</code></a>，只改文件顶部「改这里」里的数。课文那两张对照图仍用 1000、1920、2560 和屏幕 1920，不会被你改掉。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_EYE_W</code> 改成 1000，再运行。看 <code>ch01_my_scale.png</code>：色条停在屏幕竖线左边，图题写「放大」。格子又少又粗。</li>
+        <li>改成 1920。色条的右端刚好碰到青色竖线，判定变成「合适」，倍数是 1.00。</li>
+        <li>改成 2200。仍是「合适」。它比 1920 大，但没有越过 2496 那条余量边。这就是留给滤波和镜片的那一窄条。</li>
+        <li>改成 2560。判定变成「浪费」。浅色小格表示插出来的点，色条越过余量边。面积大约是屏幕的 1.8 倍，最后仍缩回 1920。</li>
+        <li>若把 <code>MY_SCREEN_W</code> 也改掉，合适区间会跟着变成「新的屏幕宽」到「它的 1.3 倍」。课文图不跟这个数走，方便你和 1920 的例子对照。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 为什么不能把 7680、眼缓冲的宽和 1920 加成一个「总分辨率」？</summary>
+      <p>它们是流水线上的三张图，不在同一张纸上。7680 这一类数字是盖住整个球的一帧；眼缓冲只是眼前这一窗洗成的平面图；1920 是眼镜里的屏。三个宽相加，没有一块屏能对上那个和，也解释不了为什么有时糊、有时浪费。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 眼缓冲设成 1000、屏幕是 1920，画面为什么发糊？</summary>
+      <p>1000 比 1920 小，r ≈ 0.52，贴上屏时要放大。一个点被拉成更大的一块，边缘发虚。画师涂的点更少，糊来自拉大，不是来自 GPU 太忙。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 眼缓冲 2560 再缩到 1920，为什么常常更软，还费 GPU？</summary>
+      <p>2560 比 1.3×1920（2496）还大，按这一篇的尺子是浪费。若眼前这一窗里的片源并没有这么多真实像素，多出来的是插出来的点。插完再缩小，真细节回不来，还常常更软。宽变成约 1.33 倍，要涂的点大约变成 1.8 倍，两只眼睛都算的话更亏。屏幕一行最后仍只有 1920 个点。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 为什么 1920 到 2496 仍算合适，不是必须卡死在 1920？</summary>
+      <p>1.0～1.3 倍是留给滤波和镜片再取色的余量。镜片网格会再取一次颜色，略宽一点点，缩小很轻。2496 正好是边上，仍算合适；比它更大才叫浪费。宽度还不是正好 1920 时，那一次轻轻的缩放仍然存在，只是不叫浪费。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 片源 7680×3840 是不是眼前这一小块的分辨率？</summary>
+      <p>不是。它是整张 360 视频的一帧，盖住整个球。眼前只用到其中一窗。这一窗里有多少真实像素，要到下一篇换成「每度多少像素」再数。眼缓冲才是这一窗洗成的那张平面图。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>三张图的宽已经分开了。下一篇给它们一个共同的单位：每度多少像素。片源铺在整个球上，屏幕铺在你眼前这一锥里。换成「一度里有几个点」之后，才知道这一窗里的真细节是比屏幕多，还是比屏幕少。第 4 篇、第 5 篇再把 7680×3840 和 5248×2624 代进具体视场。</p>
+    <p><a href="02-ppd.html">第 2 篇 · 每度多少像素</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="00-why.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="02-ppd.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var SOFT = "#fde8df";
+      var TEAL_SOFT = "#e5f3f1";
+      var SCREEN_W = 1920;
+
+      var canvas = document.getElementById("pipe-demo");
+      var eyeEl = document.getElementById("eye-w");
+      var eyeOut = document.getElementById("eye-w-out");
+      var readout = document.getElementById("pipe-readout");
+      var presets = Array.prototype.slice.call(document.querySelectorAll("[data-eye]"));
+
+      function kindOf(screenW, eye) {
+        if (eye < screenW) return "放大";
+        if (eye * 10 <= screenW * 13) return "合适";
+        return "浪费";
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 460;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        var radius = Math.max(0, Math.min(r, w / 2, h / 2));
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      function drawGrid(ctx, x, y, w, h, cols, rows, color, lineWidth) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.beginPath();
+        for (var i = 1; i < cols; i++) {
+          var xx = x + (w * i) / cols;
+          ctx.moveTo(xx, y);
+          ctx.lineTo(xx, y + h);
+        }
+        for (var j = 1; j < rows; j++) {
+          var yy = y + (h * j) / rows;
+          ctx.moveTo(x, yy);
+          ctx.lineTo(x + w, yy);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawBlocks(ctx, x, y, size, n, mode) {
+        var gap = Math.min(2.2, size / n * 0.18);
+        var cell = size / n;
+        for (var i = 0; i < n; i++) {
+          for (var j = 0; j < n; j++) {
+            var invented = mode === "浪费" && (i + j) % 3 === 0;
+            if (mode === "放大") ctx.fillStyle = "#f0b79a";
+            else if (mode === "合适") ctx.fillStyle = "#b7ddd8";
+            else ctx.fillStyle = invented ? "#f6d0c2" : "#e4d2c0";
+            ctx.fillRect(
+              x + i * cell + gap / 2,
+              y + j * cell + gap / 2,
+              Math.max(0.5, cell - gap),
+              Math.max(0.5, cell - gap)
+            );
+          }
+        }
+      }
+
+      function arrow(ctx, x0, x1, y, color, width) {
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = width || 2;
+        ctx.beginPath();
+        ctx.moveTo(x0, y);
+        ctx.lineTo(x1 - 8, y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x1, y);
+        ctx.lineTo(x1 - 9, y - 5);
+        ctx.lineTo(x1 - 9, y + 5);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function arrowDown(ctx, x, y0, y1, color) {
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, y0);
+        ctx.lineTo(x, y1 - 8);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y1);
+        ctx.lineTo(x - 5, y1 - 9);
+        ctx.lineTo(x + 5, y1 - 9);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function pill(ctx, x, y, text, bg, fg) {
+        ctx.font = "700 14px Palatino Linotype, Songti SC, serif";
+        var tw = ctx.measureText(text).width;
+        var w = tw + 22;
+        var h = 28;
+        roundRect(ctx, x - w / 2, y - h / 2, w, h, 14);
+        ctx.fillStyle = bg;
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = fg;
+        ctx.stroke();
+        ctx.fillStyle = fg;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(text, x, y + 0.5);
+      }
+
+      function syncButtons(eye) {
+        presets.forEach(function (btn) {
+          btn.classList.toggle("primary", Number(btn.getAttribute("data-eye")) === eye);
+        });
+      }
+
+      function readoutText(eye, ratio, kind) {
+        var r = ratio.toFixed(2);
+        if (kind === "放大") {
+          return "现在眼缓冲是 " + eye + "，屏幕固定 1920，大约 " + r + " 倍，比 1 小。相片比相框窄，塞进去要放大。一个点被拉成更大的一块，边缘发虚，画面变糊。图上暖色标出的就是这次多余的放大。片源那一整张并没有变，变的只是中间洗出来的宽。";
+        }
+        if (eye === 1920) {
+          return "现在眼缓冲和屏幕一样宽，都是 1920，倍数是 1.00。相片和相框一样宽，这一步不用再放大或缩小。这是合适。镜片网格仍会轻轻再取一次颜色，那一小步留到第 9 篇；宽度已经对齐，所以不再另标一次缩放。";
+        }
+        if (kind === "合适") {
+          return "现在眼缓冲是 " + eye + "，大约是屏幕的 " + r + " 倍，落在 1.0～1.3 倍里（1920～2496）。这是合适余量。相片只比相框宽一点点，缩小很轻，多出来的留给滤波和镜片。因为宽度还不是正好 1920，图上仍用暖色标出「多了一次缩放」，这一次缩得少，不算浪费。";
+        }
+        return "现在眼缓冲是 " + eye + "，大约是屏幕的 " + r + " 倍，已经超过 1.3 倍（2496）。这是浪费。相片比相框宽出一截，必须缩小才能塞进 1920。若眼前这一窗里的片源并没有这么多真实像素，多出来的是插出来的点。插完再缩小，常常更软，GPU 还把这些点都画了一遍。";
+      }
+
+      function draw() {
+        var eye = Number(eyeEl.value);
+        eyeOut.textContent = String(eye);
+        syncButtons(eye);
+        var kind = kindOf(SCREEN_W, eye);
+        var ratio = eye / SCREEN_W;
+        var extra = eye !== SCREEN_W;
+        var narrow = (canvas.clientWidth || 640) < 560;
+        var wantH = narrow ? "720px" : "";
+        if (canvas.style.height !== wantH) canvas.style.height = wantH;
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var w = S.width;
+        var h = S.height;
+        var small = narrow || w < 560;
+        var titleSize = small ? 14 : 15;
+        var subSize = 12;
+
+        var boxes;
+        if (small) {
+          var pad = 10;
+          var vGap = 36;
+          var colW = w - pad * 2;
+          var colH = (h - pad * 2 - vGap * 2) / 3;
+          boxes = [0, 1, 2].map(function (i) {
+            return { x: pad, y: pad + i * (colH + vGap), w: colW, h: colH };
+          });
+        } else {
+          var padX = 12;
+          var gap = 16;
+          var top = 10;
+          var foot = 62;
+          var boxW = (w - padX * 2 - gap * 2) / 3;
+          var boxH = h - top - foot;
+          boxes = [0, 1, 2].map(function (i) {
+            return { x: padX + i * (boxW + gap), y: top, w: boxW, h: boxH };
+          });
+        }
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        function station(index, title, edge, fill) {
+          var b = boxes[index];
+          roundRect(ctx, b.x, b.y, b.w, b.h, 12);
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.lineWidth = index === 0 ? 1.2 : 2;
+          ctx.strokeStyle = edge;
+          ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.font = "700 " + titleSize + "px Palatino Linotype, Songti SC, serif";
+          ctx.fillText(title, b.x + b.w / 2, b.y + 18);
+        }
+
+        station(0, "片源纹理", "#2a241c", "#fffdf8");
+        station(1, "眼缓冲", extra ? WAVE : TEAL, extra ? "#fff7f3" : "#f4fbfa");
+        station(2, "面板像素", extra ? WAVE : TEAL, extra ? "#fff7f3" : "#f4fbfa");
+
+        var b0 = boxes[0];
+        var b1 = boxes[1];
+        var b2 = boxes[2];
+        var innerTop = b2.y + 32;
+        var innerBottom = b2.y + b2.h - 46;
+        var innerH = Math.max(40, innerBottom - innerTop);
+        var grow = 3200 / SCREEN_W;
+        var panelSide = Math.min((b2.w - 24) / grow, innerH / grow);
+        panelSide = Math.max(32, panelSide);
+        var eyeSide = panelSide * (eye / SCREEN_W);
+        var maxSide = Math.max(panelSide, eyeSide);
+        var shelf = innerTop + (innerH + maxSide) / 2;
+        if (shelf > innerBottom) shelf = innerBottom;
+        var panelX = b2.x + (b2.w - panelSide) / 2;
+        var panelY = shelf - panelSide;
+        var eyeX = b1.x + (b1.w - eyeSide) / 2;
+        var eyeY = b1.y + (shelf - b2.y) - eyeSide;
+
+        var panoW = Math.min(b0.w - 28, Math.max(panelSide * 1.45, small ? 150 : 80));
+        var panoH = panoW / 2;
+        if (panoH > innerH) {
+          panoH = innerH;
+          panoW = panoH * 2;
+        }
+        var panoX = b0.x + (b0.w - panoW) / 2;
+        var panoY = b0.y + (panelY - b2.y) + (panelSide - panoH) / 2;
+        ctx.fillStyle = "#fffdf8";
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(panoX, panoY, panoW, panoH);
+        ctx.strokeRect(panoX, panoY, panoW, panoH);
+        drawGrid(ctx, panoX, panoY, panoW, panoH, 8, 4, "#cfc4b2", 1);
+        ctx.fillStyle = WAVE;
+        ctx.fillRect(panoX + panoW * 0.4, panoY + panoH * 0.27, panoW * 0.26, panoH * 0.46);
+        ctx.fillStyle = MUTED;
+        ctx.font = subSize + "px Palatino Linotype, Songti SC, serif";
+        ctx.fillText("7680×3840 · 整张球", b0.x + b0.w / 2, b0.y + b0.h - 30);
+        ctx.fillStyle = WAVE;
+        ctx.fillText("暖色才是眼前这一窗", b0.x + b0.w / 2, b0.y + b0.h - 14);
+
+        var cells = Math.max(3, Math.round(8 * eye / SCREEN_W));
+        drawBlocks(ctx, eyeX, eyeY, eyeSide, cells, kind);
+        ctx.strokeStyle = extra ? WAVE : TEAL;
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(eyeX, eyeY, eyeSide, eyeSide);
+        ctx.fillStyle = INK;
+        ctx.font = "700 " + subSize + "px Palatino Linotype, Songti SC, serif";
+        ctx.fillText(eye + " × " + eye, b1.x + b1.w / 2, b1.y + b1.h - 30);
+        ctx.fillStyle = MUTED;
+        ctx.font = subSize + "px Palatino Linotype, Songti SC, serif";
+        ctx.fillText(kind === "浪费" ? "多出来的点常常是插的" : "一只眼睛的平面图", b1.x + b1.w / 2, b1.y + b1.h - 14);
+
+        var panelCells = kind === "放大" ? Math.max(3, Math.round(cells * 0.85)) : (kind === "浪费" ? Math.min(14, cells) : 8);
+        drawBlocks(ctx, panelX, panelY, panelSide, panelCells, kind);
+        ctx.strokeStyle = extra ? WAVE : TEAL;
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(panelX, panelY, panelSide, panelSide);
+        ctx.fillStyle = TEAL;
+        ctx.font = "700 " + subSize + "px Palatino Linotype, Songti SC, serif";
+        ctx.fillText("1920 × 1920", b2.x + b2.w / 2, b2.y + b2.h - 30);
+        ctx.fillStyle = MUTED;
+        ctx.font = subSize + "px Palatino Linotype, Songti SC, serif";
+        ctx.fillText("相框大小不动", b2.x + b2.w / 2, b2.y + b2.h - 14);
+
+        var badge = extra ? "多了一次缩放 · " + kind : "宽度对齐 · 合适";
+        var badgeBg = extra ? SOFT : TEAL_SOFT;
+        var badgeFg = extra ? WAVE : TEAL;
+        if (small) {
+          var gapMid = (b0.y + b0.h + b1.y) / 2;
+          ctx.fillStyle = MUTED;
+          ctx.font = "12px Palatino Linotype, Songti SC, serif";
+          ctx.fillText("截取", w / 2 - 36, gapMid);
+          arrowDown(ctx, w / 2 + 28, b0.y + b0.h + 4, b1.y - 4, MUTED);
+          pill(ctx, w / 2, (b1.y + b1.h + b2.y) / 2, badge, badgeBg, badgeFg);
+        } else {
+          var flowY = panelY + panelSide / 2;
+          arrow(ctx, b0.x + b0.w + 2, b1.x - 2, flowY, MUTED);
+          ctx.fillStyle = MUTED;
+          ctx.font = "11px Palatino Linotype, Songti SC, serif";
+          ctx.fillText("截取", (b0.x + b0.w + b1.x) / 2, flowY - 14);
+          arrow(ctx, b1.x + b1.w + 2, b2.x - 2, flowY, extra ? WAVE : TEAL, extra ? 2.8 : 2);
+          pill(ctx, (b1.x + b1.w + b2.x) / 2, h - 34, badge, badgeBg, badgeFg);
+        }
+
+        readout.textContent = readoutText(eye, ratio, kind);
+      }
+
+      presets.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          eyeEl.value = btn.getAttribute("data-eye");
+          draw();
+        });
+      });
+      eyeEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

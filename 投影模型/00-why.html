@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 0 篇 · 同一条 8K，为什么有时糊、有时浪费</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        投影模型 · VR 全景
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="index.html">上一篇</a>
+        <a href="00-why.html" aria-current="page">第 0 篇</a>
+        <a href="01-three-resolutions.html">第 1 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 0 篇 · 先建立感觉 · 约 40 分钟</p>
+    <h1>同一条 8K，为什么有时糊、有时浪费</h1>
+    <p class="lede">同一条 8K 全景，有人戴上眼镜觉得糊，有人把画面分辨率开得很大，却并不更清楚，只是更吃机器。这一篇先不算角度。先用平面图上的 1000、1920、2560，把「拉大变糊、对齐最清楚、多出来的像素会浪费」看明白。</p>
+    <div class="meta">
+      <span class="pill">先读：会打开网页就行</span>
+      <span class="pill">下一篇：三条分辨率，不要加成一个数</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一条片子，有时糊、有时浪费</a></li>
+        <li><a href="#flat">平面图：一点对一点最清楚</a></li>
+        <li><a href="#window">全景每次只看一个窗口</a></li>
+        <li><a href="#three">同一块花纹的三种结果</a></li>
+        <li><a href="#formula">公式：屏幕宽除以片源宽</a></li>
+        <li><a href="#lens">镜片的视场先记一句</a></li>
+        <li><a href="#try">交互：拖动窗口里的片源像素</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一条片子，有时糊、有时浪费</h2>
+    <p>想象你拿到一条很漂亮的 8K 全景。文件名里写着 7680，听起来远比眼镜屏幕上的 1920 大。戴上之后，却可能出现两种委屈：</p>
+    <ul>
+      <li>画面发虚，细字糊成一团，像把一张小照片拼命放大；</li>
+      <li>或者你把播放分辨率再往上开，风扇更响，细字却还是那样，多花的像素像倒进满杯子里的水。</li>
+    </ul>
+    <p>同一条片子，两种结果。所以「文件有多大」回答不了「眼前清不清楚」。</p>
+    <p>先把 360 和眼镜放一边。用一件更熟的事当底子：洗照片。底片上的点和相纸上的点一样密，印出来最清楚。底片太粗，放大时每个点被撑胖，边缘发虚。底片很细，相纸的点却比较粗，细纹挤不进去，印出来也不会凭空更锐。</p>
+    <p>这一篇就用三个好记的正方形把这件事做实：</p>
+    <ul>
+      <li><strong>1000×1000</strong> 画到 <strong>1920×1920</strong> 的屏幕上：在拉大，会糊；</li>
+      <li><strong>1920×1920</strong> 画到 <strong>1920×1920</strong>：一点对一点，最清楚；</li>
+      <li><strong>2560×2560</strong> 再缩回 <strong>1920×1920</strong>：多出来的像素屏幕装不下；滤得不好，还会更软。</li>
+    </ul>
+    <p>高度和宽度是同一套道理。下面为了少记一个数，只盯着宽度。</p>
+
+    <h2 id="flat">平面图：一点对一点最清楚</h2>
+    <p>平面图最好比。一张 1920×1920 的图，贴到一块 1920×1920 的屏幕上。图上第 300 个点，就落在屏幕第 300 个点。没有人被拉长，也没有两个人挤一个座位。</p>
+    <p>这叫<strong>一点对一点</strong>。细格子还是细格子，细字的笔画还是那么细。这是平面图里最清楚的情况。</p>
+    <p>换成 1000×1000 呢？屏幕仍旧要 1920 个座位，片源只带来 1000 个人。平均下来，每个片源像素要撑成大约 1.92 个屏幕像素。格子变胖，笔画边缘发灰。你把照片捏得更大，也捏不出底片上没有的睫毛。拉大变不出新细节。</p>
+    <p>再换成 2560×2560。片源带来 2560 个人，屏幕只有 1920 个座位。多出来的大约 640 个像素宽，没有自己的格子。它们只好和邻居合成一格。合成得仔细，粗线条还算清楚，但比 1920 更细的那一层看不见。合成得毛糙，或者先把图插值画得更大再缩回来，细边还会发软，有时比「直接画到 1920」更糊。</p>
+    <p>怎么看见拉伸和缩小？看格子，看细字。粗格子告诉你「这还是同一幅图」。最细的那一排条纹告诉你「这档片源到底有多细」。拉大时细条变胖、发虚；缩小时细条被合成成灰，像细纹毛衣拍成小照片，纹路糊成一片。</p>
+    <figure>
+      <img src="assets/figures/ch00_fit_three.png" alt="1000、1920、2560 三种片源画到同一块 1920 屏幕后的放大对照">
+      <figcaption>图 0-1　同一块窗口里的花纹，分别用 1000、1920、2560 像素宽的片源，画到同样 1920 宽的屏幕上。图里是屏幕正中间大约 132 个像素见方的一块，放大来看。粗格子和「细」字按同一幅内容摆放。底下那排是这一档片源能画出的最细条：左格拉大后变胖发虚；中间一点对一点；右格多出来的细条被合成掉，画面并没有更清楚。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>先记住三句。1000 拉到 1920，糊，因为在凭空撑像素。1920 对 1920，清楚，因为一点对一点。2560 缩到 1920，多出来的细格子屏幕装不下；若先画大再缩小，可能更软。</p>
+    </div>
+
+    <h2 id="window">全景每次只看一个窗口</h2>
+    <p>平面图可以整张铺到屏幕上。360 全景不行。它贴在一个大球的内壁上，前后左右、头顶脚边都有画面。眼镜不是一块能摊开整个球的桌布。你每看一眼，只从球面上挖一块下来。</p>
+    <p>这块挖下来的地方，就叫<strong>窗口</strong>。头转向左边，窗口跟着挪到左边。你始终只看见窗口里的那一段，看不见后脑勺那边的像素。</p>
+    <p>所以拿来和屏幕比的，是窗口里的片源像素够不够填满屏幕。整张 7680 里还躺着你现在看不见的街道和地面，那些像素帮不上眼前这一块。</p>
+    <figure>
+      <img src="assets/figures/ch00_window.png" alt="整张全景展开成长条，眼睛只取其中一段窗口再画到 1920 的屏幕">
+      <figcaption>图 0-2　上：全景展开后是一条长带子，例如宽 7680。眼睛每次只框出其中一段，再画进宽 1920 的屏幕。下：同一条片子，窗口划得窄，框进来的片源格子变少，就要拉大，会糊；窗口差不多时，一格对一格；窗口划得宽，框进来的格子比屏幕更密，多出来的装不进去。</figcaption>
+    </figure>
+    <p>用门上的观察孔想这件事。门外贴着一幅很长的画。你从孔里看出去，只能看见画上的一小段。孔里清不清楚，要看这一小段里的笔触密不密，再看孔口的纱网有多细。拿整幅画的总宽度去和纱网比，比不出眼前糊不糊。</p>
+    <p>窗口是从那条长带子上框出来的一段。框得越宽，这段里数得到的像素越多；框得越窄，数得到的越少。屏幕上的格子个数不动。同一条 8K，窗口划得窄，框进来的像素填不满 1920，就得拉大，画面发糊。窗口划得宽，框进来的像素比屏幕还多，多出来的细节看不见；再把绘制分辨率往上堆，也是浪费。</p>
+    <div class="callout note">
+      <p>这一篇先不把角度算完。后面会用「像素/度」，把 7680×3840 和 5248×2624 代进去，看看某个窗口里到底有多少真实像素。这里只要先有这个感觉：比的是窗口，数的是这一小段里的格子。</p>
+    </div>
+
+    <h2 id="three">同一块花纹的三种结果</h2>
+    <p>把窗口里的花纹固定住，只改这一段里有多少片源像素，再画到同一块 1920 宽的屏幕上。三种结果就是图 0-1 的三格，也是下面交互里要拖出来的三种样子。</p>
+    <p><strong>片源比屏幕少。</strong>比如窗口里只有大约 1000 像素宽。屏幕有 1920 个格子，真实的点不够发。每个点被拉大，细字发虚，细条变胖。你看到的糊，是拉伸，不是眼镜脏了。</p>
+    <p><strong>两边差不多。</strong>窗口里也是大约 1920 像素宽。一个片源像素进一个屏幕像素。粗格子清楚，细字的边也利落。这是这一篇要找的舒服点。</p>
+    <p><strong>片源比屏幕多。</strong>比如窗口里有大约 2560 像素宽。多出来的细条，屏幕没有单独的格子给它们。画的时候先按更细的片源把花纹画出来，再缩到 1920，那些装不下的格子就被丢掉。缩完以后，粗字往往还行，但不会比「本来就是 1920」更清楚。</p>
+    <p>还有一条弯路。有人先把 2560 用插值画成一张更大的临时图，凭空造出一些中间色，再缩回 1920。这就像复印件再复印一次。假像素被滤掉的时候，真边缘也容易被抹软，结果可能比直接画到屏幕更软。</p>
+    <p>这张临时图，播放器里常叫<strong>眼缓冲</strong>：先在中间画一张给一只眼睛的图，再贴到屏幕上。它若比窗口里的真实像素还大，多出来的是算出来的，不是片子里新拍到的。它若比屏幕还小，贴上去时又会被拉大，回到第一种糊。第 1 篇再把片源、眼缓冲、屏幕这三张图按顺序走完。这一篇先记住：多缩放一次，就多一次变软的机会。</p>
+
+    <h2 id="formula">公式：屏幕宽除以片源宽</h2>
+    <p>前面的三种结果，可以收成一次除法。只除宽度就够，高度同一套。</p>
+    <p class="formula">k = W屏 / W窗</p>
+    <p>白话：<code>W屏</code> 是屏幕有多少像素宽，这一篇先把它想成 1920。<code>W窗</code> 是你眼前这个窗口里，片源真正有多少像素宽。k 是「每个片源像素要变成几个屏幕像素」。</p>
+    <ul>
+      <li>k 大于 1：在拉大。脚本里叫<strong>放大</strong>。格子被撑胖，画面发糊。</li>
+      <li>k 等于 1：对齐。一点对一点，最清楚。</li>
+      <li>k 小于 1：在缩小。脚本里叫<strong>缩小</strong>。页面上把它说成<strong>浪费</strong>：多出来的细格子没有座位，看不见；再往上堆临时图，也不增加真实细节。</li>
+    </ul>
+    <p>把三个例子代进去：</p>
+    <ul>
+      <li>1000：k = 1920 ÷ 1000 = 1.92。大于 1。每个真实像素要撑成将近两个屏幕像素，所以糊。</li>
+      <li>1920：k = 1920 ÷ 1920 = 1。正好对齐。</li>
+      <li>2560：k = 1920 ÷ 2560 = 0.75。小于 1。沿宽度看，（2560 − 1920）÷ 2560 = 0.25，大约四分之一的片源像素没有自己的格子。</li>
+    </ul>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>窗口里的片源宽</th>
+            <th class="num">屏幕宽</th>
+            <th class="num">k</th>
+            <th>怎么叫</th>
+            <th>看起来</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1000</td>
+            <td class="num">1920</td>
+            <td class="num">1.92</td>
+            <td>拉大（放大）</td>
+            <td>细字、细格发糊</td>
+          </tr>
+          <tr>
+            <td>1920</td>
+            <td class="num">1920</td>
+            <td class="num">1</td>
+            <td>对齐</td>
+            <td>一点对一点，最清楚</td>
+          </tr>
+          <tr>
+            <td>2560</td>
+            <td class="num">1920</td>
+            <td class="num">0.75</td>
+            <td>浪费（缩小）</td>
+            <td>多出来的细格被丢掉</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <figure>
+      <img src="assets/figures/ch00_scale.png" alt="三个例子的缩放倍数：1.92、1.00 和 0.75">
+      <figcaption>图 0-3　k = 1920 ÷ 片源宽。柱子高于 1，是拉大；贴着青色对齐线，是一点对一点；低于 1，是缩小，多出来的像素用不上。</figcaption>
+    </figure>
+
+    <h2 id="lens">镜片的视场先记一句</h2>
+    <p>头显镜片能看见的角度，大体是镜片定死的。为了更清楚把画面放大去填满镜片，会更糊。这件事后面再拆。</p>
+
+    <h2 id="try">交互：拖动窗口里的片源像素</h2>
+    <p>下面左边是窗口里的片源，右边是画进 1920 宽屏幕之后的样子。画布比 1920 小，只是把正中间一块放大给你看，方便看清格子。真正拿来除的，仍是滑块上的片源像素和固定的 1920。</p>
+    <p>拖到 1000，看右边发虚、细条变胖。拖到正好 1920，左右一样利落。拖到 2560，左边还有更密的细条，右边那些装不下的条子被合成掉，旁边会写「多出来的格子被丢掉」。</p>
+    <div class="playground">
+      <canvas id="fit-demo" class="demo stack" width="820" height="460" aria-label="窗口里的片源像素从 800 拖到 3200，对照 1920 宽的屏幕"></canvas>
+      <div class="actions">
+        <button type="button" data-src="1000" id="btn-1000">1000 拉大</button>
+        <button type="button" data-src="1920" id="btn-1920">1920 对齐</button>
+        <button type="button" data-src="2560" id="btn-2560">2560 浪费</button>
+      </div>
+      <div class="controls">
+        <label for="src-px">片源像素</label>
+        <input id="src-px" type="range" min="800" max="3200" step="20" value="1000">
+        <output id="src-out" for="src-px">1000</output>
+      </div>
+      <p class="readout" id="fit-readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 投影模型
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch00_why.py</code></pre>
+      <p>在「投影模型」文件夹里运行。会重画课文图 <code>ch00_fit_three.png</code>、<code>ch00_window.png</code>、<code>ch00_scale.png</code>，以及你的 <code>ch00_my_fit.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch00_why.py"><code>code/ch00_why.py</code></a>，只改文件顶部「改这里」里面的数。课文三格不会跟着变。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_SRC_WIDTH</code> 改成 1000，再运行。看 <code>ch00_my_fit.png</code>：标题里应是「放大」，细条变胖，和网页拖到 1000 是同一种糊。</li>
+        <li>改成 1920。标题里应是「对齐」。格子和「细」字最利落。</li>
+        <li>改成 2560。标题里应是「缩小」。最细的条子被合成，多出来的细节没有变得更清楚。</li>
+        <li>保持 2560，把 <code>MY_BAD_PATH</code> 改成 <code>True</code> 再运行。左格是直接缩小，右格是先插值放大再缩小。看细边哪一边更软，然后把 <code>MY_BAD_PATH</code> 改回 <code>False</code>。</li>
+      </ol>
+      <p>脚本标题用「放大 / 对齐 / 缩小」。页面口语用「拉大 / 对齐 / 浪费」。三档是同一件事：源宽小于屏幕、相等、大于屏幕。</p>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 为什么 1920×1920 的图画到 1920×1920 的屏幕上最清楚？</summary>
+      <p>一个片源像素正好落进一个屏幕像素，不用拉，也不用挤。细线还是细线。这就是一点对一点，缩放倍数 k = 1。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 1000 宽的图画到 1920 宽的屏幕上，为什么拉不大清楚？k 是多少？</summary>
+      <p>k = 1920 ÷ 1000 = 1.92，大于 1，是拉大。屏幕上多出来的格子没有新的真实像素，只能把原来的点撑胖，边缘发虚。拉大变不出细节。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 2560 缩到 1920，为什么不一定更清楚？先画大再缩小又会怎样？</summary>
+      <p>屏幕只有 1920 个格子，多出来的细格子会被合成、丢掉。先用插值画得比真实像素还大，多出来的是算出来的颜色，再缩回去又滤一次，可能比直接画到屏幕更软。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 同一条 7680 宽的全景，为什么不能直接和眼镜上的 1920 比清不清楚？</summary>
+      <p>全景铺在整个球面上，眼镜每次只看见其中一个窗口。要和屏幕比的，是这个窗口里的片源像素够不够。窗口划得窄，框进来的像素少，填不满屏幕，会发糊；窗口划得宽，框进来的像素多，屏幕装不下，就是浪费。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 为了填满镜片，把画面放大，会更清楚吗？</summary>
+      <p>镜片能看见的角度大体是定死的。把画面放大去填满镜片，等于把已有的像素再拉一次，会更糊。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>这一篇把「窗口里的片源」和「屏幕」放在一起比。真正播放时，中间还隔着一张临时画出来的眼缓冲。下一篇把这三条分辨率拆开，看多缩放一次会从哪里把画面弄软。</p>
+    <p><a href="01-three-resolutions.html">第 1 篇 · 三条分辨率，不要加成一个数</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="index.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="01-three-resolutions.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var SCREEN = 1920;
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var PAPER = "#fffdf8";
+      var PEACH = "#fde8df";
+      var MUTED = "#5c564c";
+
+      var canvas = document.getElementById("fit-demo");
+      var range = document.getElementById("src-px");
+      var out = document.getElementById("src-out");
+      var readout = document.getElementById("fit-readout");
+      var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-src]"));
+
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          range.value = btn.getAttribute("data-src");
+          draw();
+        });
+      });
+      range.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 460;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function paintSource(srcW, screenCrop) {
+        var srcCrop = srcW === SCREEN ? screenCrop : Math.max(2, Math.round(screenCrop * srcW / SCREEN));
+        var node = document.createElement("canvas");
+        node.width = srcCrop;
+        node.height = srcCrop;
+        var ctx = node.getContext("2d", { willReadFrequently: true });
+        var origin = (srcW - srcCrop) / 2;
+        function P(t) { return t * srcW - origin; }
+
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, srcCrop, srcCrop);
+
+        function grid(divisions, widthPx, color) {
+          ctx.beginPath();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = Math.max(1, widthPx);
+          for (var i = 0; i <= divisions; i++) {
+            var p = Math.round(P(i / divisions)) + 0.5;
+            ctx.moveTo(p, 0);
+            ctx.lineTo(p, srcCrop);
+            ctx.moveTo(0, p);
+            ctx.lineTo(srcCrop, p);
+          }
+          ctx.stroke();
+        }
+        grid(64, srcW / SCREEN, MUTED);
+        grid(32, 2.2 * srcW / SCREEN, INK);
+
+        var u0 = P(0.480);
+        var u1 = P(0.520);
+        var v0 = P(0.470);
+        var v1 = P(0.508);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(u0, v0, u1 - u0, v1 - v0);
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = Math.max(1, 3 * srcW / SCREEN);
+        ctx.strokeRect(u0, v0, u1 - u0, v1 - v0);
+        ctx.fillStyle = WAVE;
+        ctx.font = "600 " + Math.max(10, Math.round(0.022 * srcW)) + "px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("细", (u0 + u1) / 2, (v0 + v1) / 2);
+
+        var x0 = Math.max(0, P(0.42));
+        var x1 = Math.min(srcCrop, P(0.58));
+        var y0 = Math.max(0, P(0.514));
+        var y1 = Math.min(srcCrop, P(0.530));
+        if (y1 > y0 && x1 > x0) {
+          var yTop = Math.floor(y0);
+          var yBot = Math.ceil(y1);
+          ctx.fillStyle = PEACH;
+          ctx.fillRect(Math.floor(x0), yTop, Math.ceil(x1) - Math.floor(x0), yBot - yTop);
+          ctx.fillStyle = INK;
+          var start = Math.floor(origin + x0);
+          var end = Math.ceil(origin + x1);
+          for (var sx = start; sx < end; sx++) {
+            if ((sx & 1) !== 0) continue;
+            var lx = Math.round(sx - origin);
+            if (lx >= 0 && lx < srcCrop) ctx.fillRect(lx, yTop, 1, yBot - yTop);
+          }
+        }
+        return node;
+      }
+
+      function bilinear(data, sw, sh, fx, fy) {
+        fx = Math.max(0, Math.min(sw - 1, fx));
+        fy = Math.max(0, Math.min(sh - 1, fy));
+        var x0 = Math.floor(fx);
+        var y0 = Math.floor(fy);
+        var x1 = Math.min(sw - 1, x0 + 1);
+        var y1 = Math.min(sh - 1, y0 + 1);
+        var tx = fx - x0;
+        var ty = fy - y0;
+        function at(x, y, channel) {
+          return data[(y * sw + x) * 4 + channel];
+        }
+        function mix(channel) {
+          var a = at(x0, y0, channel) * (1 - tx) + at(x1, y0, channel) * tx;
+          var b = at(x0, y1, channel) * (1 - tx) + at(x1, y1, channel) * tx;
+          return a * (1 - ty) + b * ty;
+        }
+        return [mix(0), mix(1), mix(2)];
+      }
+
+      function box(data, sw, sh, x0, x1, y0, y1) {
+        var ix0 = Math.max(0, Math.floor(x0));
+        var iy0 = Math.max(0, Math.floor(y0));
+        var ix1 = Math.min(sw, Math.ceil(x1));
+        var iy1 = Math.min(sh, Math.ceil(y1));
+        var r = 0;
+        var g = 0;
+        var b = 0;
+        var wsum = 0;
+        for (var y = iy0; y < iy1; y++) {
+          var wy = Math.min(y + 1, y1) - Math.max(y, y0);
+          if (wy <= 0) continue;
+          for (var x = ix0; x < ix1; x++) {
+            var wx = Math.min(x + 1, x1) - Math.max(x, x0);
+            if (wx <= 0) continue;
+            var w = wx * wy;
+            var i = (y * sw + x) * 4;
+            r += data[i] * w;
+            g += data[i + 1] * w;
+            b += data[i + 2] * w;
+            wsum += w;
+          }
+        }
+        if (wsum <= 0) return [255, 253, 248];
+        return [r / wsum, g / wsum, b / wsum];
+      }
+
+      function resample(srcCanvas, screenCrop, srcW) {
+        var out = document.createElement("canvas");
+        out.width = screenCrop;
+        out.height = screenCrop;
+        var octx = out.getContext("2d");
+        if (srcW === SCREEN) {
+          octx.imageSmoothingEnabled = false;
+          octx.drawImage(srcCanvas, 0, 0);
+          return out;
+        }
+        var sw = srcCanvas.width;
+        var sh = srcCanvas.height;
+        var data = srcCanvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, sw, sh).data;
+        var img = octx.createImageData(screenCrop, screenCrop);
+        var dst = img.data;
+        var spp = sw / screenCrop;
+        var y;
+        var x;
+        var rgb;
+        var p;
+        if (spp < 1) {
+          for (y = 0; y < screenCrop; y++) {
+            var fy = (y + 0.5) * spp - 0.5;
+            for (x = 0; x < screenCrop; x++) {
+              rgb = bilinear(data, sw, sh, (x + 0.5) * spp - 0.5, fy);
+              p = (y * screenCrop + x) * 4;
+              dst[p] = rgb[0];
+              dst[p + 1] = rgb[1];
+              dst[p + 2] = rgb[2];
+              dst[p + 3] = 255;
+            }
+          }
+        } else {
+          for (y = 0; y < screenCrop; y++) {
+            var yA = y * spp;
+            var yB = (y + 1) * spp;
+            for (x = 0; x < screenCrop; x++) {
+              rgb = box(data, sw, sh, x * spp, (x + 1) * spp, yA, yB);
+              p = (y * screenCrop + x) * 4;
+              dst[p] = rgb[0];
+              dst[p + 1] = rgb[1];
+              dst[p + 2] = rgb[2];
+              dst[p + 3] = 255;
+            }
+          }
+        }
+        octx.putImageData(img, 0, 0);
+        return out;
+      }
+
+      function kindOf(src) {
+        if (src < SCREEN) return "拉大";
+        if (src === SCREEN) return "对齐";
+        return "浪费";
+      }
+
+      function draw() {
+        var src = Number(range.value);
+        out.textContent = String(src);
+        buttons.forEach(function (btn) {
+          btn.classList.toggle("primary", Number(btn.getAttribute("data-src")) === src);
+        });
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var margin = 12;
+        var labelH = 26;
+        var noteH = 28;
+        var legendH = 48;
+        var gap = 14;
+        var panelW = Math.floor((S.width - margin * 2 - gap) / 2);
+        var panelH = S.height - margin - labelH - noteH - legendH;
+        if (panelH < 80) {
+          legendH = 0;
+          panelH = S.height - margin - labelH - noteH;
+        }
+        var screenCrop = Math.max(48, Math.min(210, Math.floor(Math.min(panelW, panelH) / 2)));
+        var view = screenCrop * 2;
+        if (view > panelW || view > panelH) {
+          screenCrop = Math.max(32, Math.floor(Math.min(panelW, panelH)));
+          view = screenCrop;
+        }
+
+        var sourceCanvas = paintSource(src, screenCrop);
+        var screenCanvas = resample(sourceCanvas, screenCrop, src);
+        var y0 = margin + labelH;
+        var leftX = margin + Math.floor((panelW - view) / 2);
+        var rightX = margin + panelW + gap + Math.floor((panelW - view) / 2);
+        var mode = kindOf(src);
+        var modeColor = mode === "拉大" ? WAVE : (mode === "对齐" ? TEAL : INK);
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("窗口里的片源 · " + src, margin + panelW / 2, margin + 10);
+        ctx.fillText("画到 1920 的屏幕上", margin + panelW + gap + panelW / 2, margin + 10);
+
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(sourceCanvas, leftX, y0, view, view);
+        ctx.drawImage(screenCanvas, rightX, y0, view, view);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = MUTED;
+        ctx.strokeRect(leftX + 1, y0 + 1, view - 2, view - 2);
+        ctx.strokeStyle = modeColor;
+        ctx.strokeRect(rightX + 1, y0 + 1, view - 2, view - 2);
+
+        ctx.font = "600 14px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.fillStyle = modeColor;
+        var note = mode === "浪费"
+          ? "多出来的格子被丢掉"
+          : (mode === "拉大" ? "格子被拉大，边缘发虚" : "一点对一点");
+        ctx.fillText(note, rightX + view / 2, y0 + view + 16);
+
+        if (legendH > 0) {
+          var baseY = S.height - margin - 28;
+          var screenCell = 16;
+          var srcCell = Math.max(4, screenCell * SCREEN / src);
+          var legendX = margin;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.font = "14px Songti SC, STSong, Microsoft YaHei, sans-serif";
+          ctx.fillStyle = INK;
+          ctx.fillText("片源 1 格", legendX, baseY);
+          ctx.fillStyle = WAVE;
+          ctx.fillRect(legendX + 78, baseY - srcCell / 2, srcCell, srcCell);
+          ctx.fillStyle = INK;
+          ctx.fillText("屏幕 1 格", legendX + 78 + srcCell + 18, baseY);
+          var screenX = legendX + 78 + srcCell + 18 + 74;
+          ctx.fillStyle = TEAL;
+          ctx.fillRect(screenX, baseY - screenCell / 2, screenCell, screenCell);
+        }
+
+        var k = (SCREEN / src).toFixed(2);
+        if (src < SCREEN) {
+          readout.textContent = "现在是拉大。窗口里的片源只有 " + src + " 像素宽，屏幕是 1920。缩放倍数 = 1920 ÷ " + src + " = " + k + "，大于 1。每个片源像素要撑开去填屏幕，细字和细格子发糊。拉大变不出新的细节。";
+        } else if (src === SCREEN) {
+          readout.textContent = "现在是对齐。窗口里的片源和屏幕都是 1920 像素宽。缩放倍数 = 1。一点对一点，这是最清楚的情况。";
+        } else {
+          readout.textContent = "现在是浪费。窗口里有 " + src + " 像素宽，屏幕只有 1920。缩放倍数 = 1920 ÷ " + src + " = " + k + "，小于 1，属于缩小。多出来的格子被丢掉。若先把画面插值画得更大再缩回屏幕，可能比直接画到屏幕更软。";
+        }
+      }
+
+      draw();
+    })();
+  </script>
+</body>
+</html>

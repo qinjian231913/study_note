@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 2 篇 · 每度多少像素</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        投影模型 · VR 全景
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="01-three-resolutions.html">第 1 篇</a>
+        <a href="02-ppd.html" aria-current="page">第 2 篇</a>
+        <a href="03-erp.html">第 3 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 2 篇 · 窗口与密度 · 约 50 分钟</p>
+    <h1>每度多少像素</h1>
+    <p class="lede">上一篇把片源、眼缓冲、屏幕拆成三张图。这一篇给它们一把共同的尺子：每一度里面有多少像素。平面图里「1920 对 1920」的一点对一点，在全景里改写成一句：你眼前这个窗口里，片源的像素和屏幕的像素差不多一样多。</p>
+    <div class="meta">
+      <span class="pill">先读：第 1 篇 · 三条分辨率</span>
+      <span class="pill">下一篇：等距柱状图</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一批像素，窗口一宽就变稀</a></li>
+        <li><a href="#ppd">像素/度就是这一段角度里的像素</a></li>
+        <li><a href="#fig">并排看：窄角度和宽角度</a></li>
+        <li><a href="#one">平面图的一点对一点，改写成窗口</a></li>
+        <li><a href="#judge">三种判据：放大、对齐、缩小浪费</a></li>
+        <li><a href="#formula">两个公式，和一个 90° 的例子</a></li>
+        <li><a href="#try">交互：拖像素和度数</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一批像素，窗口一宽就变稀</h2>
+    <p>你有一张印着细格子的纸条。格子的个数是固定的，一张纸条就这么多。</p>
+    <p>把纸条贴在一扇窄门缝上。门缝只张开一个小角度。格子挤在一起。你从门缝望出去，每一小段风景上都压着好几格，边缘还认得清。</p>
+    <p>把同一张纸条拉宽，贴满一整面墙。墙对你张开的角度大得多。格子还是那些格子，彼此被拉开了。每一小段风景上只剩稀稀的几格。画面发虚，像少了东西。</p>
+    <p>格子没有被擦掉。角度变宽了，同一批格子被摊稀了。</p>
+    <p>全景视频就是这张纸条，而且更极端。整张图盖住你周围一圈，眼镜每次只给你看其中一个窗口。窗口张得多开，由视场决定。视场一宽，窗口里的像素就要去盖住更大的角度，每一度变稀。视场一窄，同一批像素挤回来，每一度变密。</p>
+    <div class="callout note">
+      <p>一袋 20 颗糖。分给 4 个小朋友，每人 5 颗。分给 20 个小朋友，每人 1 颗。糖还是那一袋。人数变多，每人变少。这里的小朋友是度数，糖是像素。</p>
+    </div>
+
+    <h2 id="ppd">像素/度就是这一段角度里的像素</h2>
+    <p>像素/度，就是<strong>这一段角度里有多少像素</strong>。先数这段角度里的像素，再数这段角度有多少度，两个数相除。</p>
+    <p>它是密度，像「一平方米里站着多少人」。单独甩出一句「这条视频是 21 像素/度」，还差半句话：哪一段角度，像素是沿角度铺匀的，还是只在看画面正中心。这两种数法后面都要算，得数不一样。</p>
+    <p>沿角度铺匀的时候，珠子之间的角度距离一样。公式就是除法：</p>
+    <p class="formula">像素/度 = 像素数 / 度数</p>
+    <p>白话：糖的颗数除以小朋友的人数。度数越宽，同一批像素被摊得越稀，像素/度变小。度数越窄，像素挤在一起，像素/度变大。像素变多、度数不动，像素/度也变大。</p>
+    <p>先记一个和后面整套笔记对齐的小数。1920 个像素铺在 90° 上，若沿角度铺匀：</p>
+    <p class="formula">1920 / 90 = 21.333… ≈ 21.3 像素/度</p>
+    <p>白话：90 个小朋友分 1920 颗糖，每人大约 21.3 颗。这个 21.3 会在后面反复出现。第 4、第 5 篇把 7680 和 5248 代进同一条除法，本篇先把 1920 和 90° 算熟。</p>
+
+    <h2 id="fig">并排看：窄角度和宽角度</h2>
+    <p>下面这张图把「同一批像素」画了两次。左边铺在 60° 上，右边铺在 120° 上。像素都是 1920 个。度数翻倍，所以每度的像素正好减半。</p>
+    <figure>
+      <img src="assets/figures/ch02_spread.png" alt="同一批 1920 像素铺在 60 度和 120 度上，右面的格子更疏">
+      <figcaption>图 2-1　同一批 1920 个像素。左：铺在 60° 上，1920÷60 = 32.0 像素/度。右：铺在 120° 上，1920÷120 = 16.0 像素/度。扇形上的 24 格各代表 80 个像素，右面每一格张得更开。下面把 1° 拉平，32 格对 16 格，格子宽了一倍。</figcaption>
+    </figure>
+    <p>看图时盯两处：</p>
+    <ul>
+      <li>上面的扇形。右面张开的角度是左面的两倍，每一格也宽了一倍。格更宽，就是这一度里的像素更少。</li>
+      <li>下面的横条。左右两条一样长，都代表 1°。左面挤进 32 格，右面只有 16 格。这就是「每度变稀」的意思，不用先看公式。</li>
+    </ul>
+    <p>60° 和 120° 取整，是为了让你一眼看见「正好一半」。换成课文那个 90°，算法一字不改：1920÷90≈21.3。交互那一节可以自己把 60、90、120 都拖一遍。</p>
+
+    <h2 id="one">平面图的一点对一点，改写成窗口</h2>
+    <p>普通照片贴到屏幕上，窗口就是整张图。比大小可以直接比宽度。</p>
+    <ul>
+      <li>1920 宽的图画到 1920 宽的屏幕上。一个片源像素落在一个屏幕像素上。清楚。这叫一点对一点，也叫 1:1。</li>
+      <li>1000 宽的图拉到 1920。片源只有一千来个格子，屏幕有一千九百多个位子。一个格子要盖住将近两个位子，空档里的颜色是算出来的。看着糊。</li>
+      <li>2560 宽的图挤进 1920。位子不够。多出来的细节没有格子可放。滤波器若比较糙，细线会发软；你一转头，细线还可能闪一下。</li>
+    </ul>
+    <p>全景不能整张拍到眼镜上。你看见的永远是球面上的一个窗口。窗口的角度由视场决定，视场也常写成 FOV。所以全景版的一点对一点，改写成这句话：</p>
+    <p class="formula">窗口里的片源像素 ≈ 屏幕像素</p>
+    <p>白话：眼睛这次真正用到的那一段片源，它的像素个数，和屏幕上用来画这段的像素个数，差不多一样多。</p>
+    <p>两边盖住的是同一段角度。可以先各自除以度数，得到两个像素/度，再相除：</p>
+    <p class="formula">比值 = （窗口里的片源像素/度）÷（屏幕像素/度）</p>
+    <p>白话：先问片源这一度里有几颗糖，再问屏幕这一度里有几个位子。糖 ÷ 位子，就是比值。度数相同，一除就消掉。所以这个比值，就是「窗口里的片源像素 ÷ 屏幕像素」。平面图的 1:1，是它的特例：那时窗口等于整张图，1920÷1920 = 1。</p>
+    <div class="callout note">
+      <p>上一篇用眼缓冲的宽度 ÷ 屏幕的宽度，从 1 到 1.3 叫「合适」。这一篇用窗口里的片源像素/度 ÷ 屏幕像素/度，同一段从 1 到 1.3 叫「对齐」。多出来的那一点，都是留给滤波和镜片再采样的。</p>
+    </div>
+
+    <h2 id="judge">三种判据：放大、对齐、缩小浪费</h2>
+    <p>比值算出来之后，看它落在哪一档。切口就两个数：1，和 1.3。</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>比值</th>
+            <th>判语</th>
+            <th>画面上发生的事</th>
+            <th>对照</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>小于 1</td>
+            <td>放大，糊</td>
+            <td>片源比屏幕稀。一个片源像素被拉去盖住更多屏幕像素，空档是算出来的。</td>
+            <td>1000 宽的图拉到 1920。1000÷1920≈0.52。</td>
+          </tr>
+          <tr>
+            <td>大约 1.0～1.3</td>
+            <td>对齐</td>
+            <td>窗口里的片源像素和屏幕像素差不多。多出来的一点留给滤波和镜片再采样。再高就亏。</td>
+            <td>1920 对 1920 是 1.0。2200÷1920≈1.15，仍在这一档。上沿是 2496，正好 1.3 倍。</td>
+          </tr>
+          <tr>
+            <td>大于 1.3</td>
+            <td>缩小浪费</td>
+            <td>片源比屏幕密得太多。多余细节屏幕看不见。滤得差会发软，或转头时起闪烁。</td>
+            <td>2560÷1920≈1.33，刚刚过线。再往上，浪费更明显。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>「明显小于 1」「明显大于 1.3」是说话的口气。判的时候切口是硬的：比 1 小，就算放大，0.9 也算，只是糊得轻；比 1.3 大，就算缩小浪费。1 和 1.3 本身算对齐。脚本里也是这么切的。</p>
+    <figure>
+      <img src="assets/figures/ch02_three.png" alt="三种比值：0.52 放大，1.15 对齐，1.33 缩小浪费">
+      <figcaption>图 2-2　同一个窗口，屏幕都按 1920 个像素画。左：片源 1000，比值 0.52，放大。中：片源 2200，比值 1.15，对齐。右：片源 2560，比值 1.33，缩小浪费。每格代表 40 个像素。上下两条一样长，格越宽，这一侧越稀。</figcaption>
+    </figure>
+    <p>眼缓冲夹在片源和屏幕中间。它自己相对屏幕，也停在大约 1.0～1.3 倍就好：留一点给滤波，再留一点给镜片把画面扳正时的再采样。片源这一侧的比值若已经小于 1，窗口里没有那么多真实像素。把眼缓冲开得比屏幕还大，只是把糊放大，变不出新的细节。</p>
+
+    <h2 id="formula">两个公式，和一个 90° 的例子</h2>
+    <p>上一节的除法，默认像素是<strong>沿角度铺匀</strong>的：每一度分到的像素一样多。普通透视照片不是这样铺的。它像隔着一块平板玻璃看窗外。</p>
+    <p>正中间，视线差不多垂直地穿过玻璃，格子还老实。越靠边，视线越斜着穿过去。同一度的风景，在玻璃上被拉成更长的一段，占掉更多像素。所以一张透视画面里，边缘的像素/度比中心高。你若只报一个平均数，中心实际比这个平均数稀。</p>
+    <p>只看画面中心时，用两步。第一步求焦距 f，单位仍是像素：</p>
+    <p class="formula">f = (宽 / 2) / tan(视场 / 2)</p>
+    <p>白话：从画面中心走到左右边缘，有多少像素，这个数是半宽。视场的一半是半角。tan 把这个半角折成「玻璃上的横向距离 ÷ 你到玻璃的距离」。半宽再除以这个折算，得到的 f 就是你到玻璃的距离，用像素当尺子。</p>
+    <p>第二步只量正中心的 1°。角度很小的时候，玻璃几乎没被拉斜，一小段弧度乘上 f，就是它在玻璃上的长度：</p>
+    <p class="formula">中心像素/度 = f × π / 180</p>
+    <p>白话：1° 换成弧度，是 π/180，大约 0.01745。正中心附近，这一小牙在玻璃上的像素，约等于焦距乘这牙的弧度。所以中心每一度占 f×π/180 个像素。</p>
+    <p>用同一组数把两个公式都走一遍。宽 1920，视场 90°。这组数和专题里锁定的例子一致。</p>
+    <div class="callout note">
+      <p><strong>铺匀。</strong>1920 ÷ 90 = 21.333…，约 <strong>21.3 像素/度</strong>。</p>
+      <p><strong>透视中心。</strong></p>
+      <ol>
+        <li>半宽 = 1920 ÷ 2 = 960。</li>
+        <li>半视场 = 90 ÷ 2 = 45°。</li>
+        <li>tan 45° = 1。偏 45° 时，玻璃上的横向距离刚好等于你到玻璃的距离。</li>
+        <li>f = 960 ÷ 1 = <strong>960</strong> 像素。</li>
+        <li>中心像素/度 = 960 × π/180 = <strong>16.755…</strong>。口头约 <strong>16.8 像素/度</strong>。计算器若把 π 收成 3.1416，会得到大约 16.752，和 16.755 只差在 π 取了几位。脚本用完整的 π，锁住 16.755。</li>
+      </ol>
+    </div>
+    <figure>
+      <img src="assets/figures/ch02_center.png" alt="90 度透视的半宽和半角，以及 21.3 与 16.8 两根柱">
+      <figcaption>图 2-3　宽 1920、视场 90°。半宽 960，半角 45°，tan 45° = 1，所以焦距 f = 960。中心像素/度 = 960×π/180 = 16.755，口头约 16.8。沿角度铺匀是 1920÷90 = 21.333。中心这根更矮：边缘被拉长，平均就被抬高。</figcaption>
+    </figure>
+    <p>21.3 和 16.8 描述的是同一张 1920 宽、90° 的图。21.3 是沿角度摊平以后的平均。16.8 只量正中心那 1°。中心更稀，因为边缘的 1° 被拉得更长，占掉了更多像素，平均数就被抬高。两个数差一截是正常的。第 6 篇再把「斜着穿过玻璃」画成曲线。这一篇只要记住：报像素/度的时候，先说清你报的是铺匀，还是只看透视中心。</p>
+    <p>同一块 1920 宽的屏，还是透视、还是只看中心：视场 90° 约 16.8 像素/度，100° 约 14.1，110° 约 11.7。视场更宽，中心每一度分到的像素更少。算法仍是上面那条 f，再乘 π/180。本篇把 90° 算完。100° 和 110° 是同一条公式的另外两个结果，后面讲头显视野时还会碰到。</p>
+    <div class="callout note">
+      <p>若拿这个例子里的两个数互相除：21.333 ÷ 16.755 ≈ 1.27。把分母收成口头上的 16.8，21.333 ÷ 16.8 仍约是 1.27。都落在 1.0～1.3，判语是对齐。交互的默认值就是这一组：分子用铺匀的 21.3，分母用屏幕中心的 16.8。</p>
+    </div>
+
+    <h2 id="try">交互：拖像素和度数</h2>
+    <p>左边三个滑块。上面两个决定片源：这些像素沿角度铺匀，盖住这么多度。第三个是屏幕每一度有多少像素，默认 16.8，对应一块 1920 宽的屏、视场 90°、透视、只看中心。</p>
+    <p>画布上方的扇形只表示角度张得多开。疏密看下面两排：每一列是 1°。陶土色是片源，青色是屏幕。格越瘦，这一度里的像素越多。读数给出铺匀像素/度、比值，以及三个判语之一：放大、对齐、缩小浪费。</p>
+    <div class="playground">
+      <canvas id="ppd-demo" class="demo stack" width="820" height="460" aria-label="像素数、度数和屏幕像素每度的交互"></canvas>
+      <div class="controls">
+        <label for="pixels">像素数</label>
+        <input id="pixels" type="range" min="400" max="3000" step="10" value="1920">
+        <output id="pixels-out" for="pixels">1920</output>
+
+        <label for="degrees">覆盖角度</label>
+        <input id="degrees" type="range" min="40" max="140" step="1" value="90">
+        <output id="degrees-out" for="degrees">90°</output>
+
+        <label for="screen-ppd">屏幕每度</label>
+        <input id="screen-ppd" type="range" min="4" max="80" step="0.1" value="16.8">
+        <output id="screen-out" for="screen-ppd">16.8</output>
+      </div>
+      <p class="readout" id="ppd-readout" aria-live="polite">拖动滑块后，这里给出铺匀像素/度、比值和判语。</p>
+    </div>
+    <p>打开页面时先别拖。1920 ÷ 90° ≈ 21.33 像素/度，再除以 16.8，比值约 1.27，判语是对齐。然后可以试这几组，看格子和判语一起变：</p>
+    <ul>
+      <li>像素保持 1920，角度拖到 60°。铺匀变成 32，比值约 1.90。判语变成缩小浪费。同一批像素挤进更窄的角度，每度变密，密过了屏幕。</li>
+      <li>角度拖到 140°。1920÷140≈13.7，比值约 0.82。判语变成放大。窗口一宽，格子被摊稀，屏幕要比片源更细，贴上去会糊。</li>
+      <li>像素拖到 1000，角度放回 90°。1000÷90≈11.1，比值约 0.66。这就是「1000 的图拉到更密的屏幕」。</li>
+      <li>像素拖到 3000，角度放到 40°。3000÷40 = 75 像素/度，比值大约 4.5。格子密成一片，屏幕根本看不见这么多细节。</li>
+    </ul>
+    <div class="callout note">
+      <p>角度滑块往小里拖，像素/度会变大，判语可能从「放大」变成「对齐」。这只是数学。头显镜片张开的角度是镜片定的。软件视场若比镜片窄，等于把已经画好的画面再放大，去填满镜片。世界的比例会错，而且更糊。视场用来和镜片对齐。清不清楚，看两边的像素/度够不够。</p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 投影模型
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch02_ppd.py</code></pre>
+      <p>会重画 <code>ch02_spread.png</code>、<code>ch02_three.png</code>、<code>ch02_center.png</code>，以及你的 <code>ch02_my_density.png</code>。结尾打印铺匀 21.333333、f = 960、中心像素/度 16.755161，然后打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch02_ppd.py"><code>code/ch02_ppd.py</code></a>，只改文件顶部「改这里」里面的三个数。课文那三张对照图用的是写死的 60°、120°、1000、2200、2560 和 1920×90°，不跟这三个数走。</p>
+    <figure>
+      <img src="assets/figures/ch02_my_density.png" alt="默认参数下片源每度约 21.3 像素，屏幕每度 16.8，判语对齐">
+      <figcaption>图 2-4　改这里的默认：1920 像素、90°、屏幕每度 16.8。铺匀约 21.33，比值约 1.27，判语对齐。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_PIXELS</code> 改成 1000，<code>MY_DEGREES</code> 保持 90，屏幕每度仍是 16.8。铺匀约 11.1，比值小于 1，图上的判语变成放大。对照正文里「1000 拉到 1920」。</li>
+        <li>改回 1920 和 90。比值约 1.27，回到对齐。这是课文的默认。</li>
+        <li>把 <code>MY_PIXELS</code> 改成 3000，角度仍是 90。3000÷90≈33.3，比值约 2.0，判语变成缩小浪费。格子会密成一片。</li>
+        <li>像素固定 1920，只把 <code>MY_DEGREES</code> 从 60 改成 120，各跑一次。像素/度从 32 掉到 16。度数翻倍，密度减半，和图 2-1 对得上。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 同一批 1920 个像素，从铺在 60° 改成铺在 120°，像素/度怎么变？</summary>
+      <p>从 32 变成 16，正好一半。像素数没变，度数翻倍，每一度分到的像素减半。图 2-1 下面那两条 1° 的格子，右面宽了一倍，就是这件事。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 1000 个片源像素画进 1920 个屏幕像素，比值大约多少？该判放大还是缩小？</summary>
+      <p>1000÷1920≈0.52，小于 1，判放大。屏幕比片源细，每个片源像素被拉去盖住更多位子，空档里的颜色是算出来的，所以糊。角度两边相同时，像素/度相除会得到同一个比值。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 比值 1.15 为什么还算对齐，1.33 为什么就开始叫缩小浪费？</summary>
+      <p>大约 1.0 到 1.3 这一小段留给滤波和镜片再采样，1 和 1.3 都算在里面。2200÷1920≈1.15，在这一段里，判对齐。2560÷1920≈1.33，过了 1.3，判缩小浪费：多余细节屏幕装不下，滤得差还会发软或闪。正好 1.3 倍是 2496 对 1920，仍算对齐。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 宽 1920、视场 90°。沿角度铺匀是多少像素/度？只看透视中心呢？两个数为什么不一样？</summary>
+      <p>铺匀是 1920÷90≈21.3。透视中心：半宽 960，半角 45°，tan 45°=1，所以 f=960；中心像素/度 = 960×π/180≈16.755，口头约 16.8。透视把边缘拉长，边缘一度占更多像素，平均数被抬高，正中心比平均数稀。第 6 篇再画这个拉长。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 全景里的「一点对一点」是哪句话？把角度滑块调窄，能靠这个变清楚吗？</summary>
+      <p>窗口里的片源像素大约等于屏幕像素。换成密度，就是片源像素/度 ÷ 屏幕像素/度 落在大约 1.0 到 1.3。角度滑块调窄，只是同一批像素在数学上挤进更窄的角度。镜片实际看见的角度若没有变窄，软件视场改窄等于把画面放大去填镜片，比例会错，而且更糊。视场跟镜片对齐；清不清楚，看两边的像素/度。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>下一篇看等距柱状图，就是那张宽高成 2:1 的 360 视频。横轴盖住 360°，纵轴盖住 180°。沿赤道把像素铺匀时，像素/度就是宽度除以 360，用的就是这一篇的第一条除法。7680 和 5248 代进去以后，视场和眼缓冲怎么配，放到第 4、第 5 篇再算。</p>
+    <p><a href="03-erp.html">第 3 篇 · 等距柱状图：那张 2:1 的 360 视频</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="01-three-resolutions.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="03-erp.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+
+      var canvas = document.getElementById("ppd-demo");
+      var pixEl = document.getElementById("pixels");
+      var degEl = document.getElementById("degrees");
+      var scrEl = document.getElementById("screen-ppd");
+      var pixOut = document.getElementById("pixels-out");
+      var degOut = document.getElementById("degrees-out");
+      var scrOut = document.getElementById("screen-out");
+      var readout = document.getElementById("ppd-readout");
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 460;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function judge(ratio) {
+        if (ratio < 1) {
+          return {
+            name: "放大",
+            bg: "#fde8df",
+            color: WAVE,
+            detail: "片源比屏幕稀，拉大以后会糊。像把大约 1000 宽的图拉到 1920。"
+          };
+        }
+        if (ratio <= 1.3 + 1e-9) {
+          return {
+            name: "对齐",
+            bg: "#e5f3f1",
+            color: TEAL,
+            detail: "窗口里的片源像素和屏幕像素差不多。多出来的一点留给滤波和镜片再采样。"
+          };
+        }
+        return {
+          name: "缩小浪费",
+          bg: "#fbf1dc",
+          color: WAVE,
+          detail: "片源比屏幕密得超过约 1.3 倍。多余细节屏幕看不见；滤得差会发软，或转头时闪一下。"
+        };
+      }
+
+      function drawFan(ctx, cx, cy, radius, degrees, color) {
+        var half = degrees / 2 * Math.PI / 180;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        var steps = 40;
+        for (var i = 0; i <= steps; i++) {
+          var v = -half + (2 * half) * (i / steps);
+          ctx.lineTo(cx + radius * Math.sin(v), cy - radius * Math.cos(v));
+        }
+        ctx.closePath();
+        ctx.fillStyle = "rgba(194, 77, 40, 0.10)";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = color;
+        ctx.stroke();
+
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = INK;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + radius * Math.sin(-half), cy - radius * Math.cos(-half));
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + radius * Math.sin(half), cy - radius * Math.cos(half));
+        ctx.stroke();
+
+        ctx.fillStyle = INK;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        var lx = cx + (radius + 16) * Math.sin(-half);
+        var ly = cy - (radius + 16) * Math.cos(-half);
+        var rx = cx + (radius + 16) * Math.sin(half);
+        var ry = cy - (radius + 16) * Math.cos(half);
+        ctx.fillText((-degrees / 2).toFixed(0) + "°", lx, ly);
+        ctx.fillText((degrees / 2).toFixed(0) + "°", rx, ry);
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+      }
+
+      function drawRow(ctx, x, y, w, h, nDeg, ppd, color) {
+        var colW = w / nDeg;
+        var cellW = colW / ppd;
+        for (var d = 0; d < nDeg; d++) {
+          var x0 = x + d * colW;
+          ctx.fillStyle = "#f7f1e8";
+          ctx.fillRect(x0, y, colW - 1, h);
+          if (cellW < 1.3) {
+            ctx.globalAlpha = 0.8;
+            ctx.fillStyle = color;
+            ctx.fillRect(x0 + 2, y + 6, Math.max(colW - 5, 1), h - 12);
+            ctx.globalAlpha = 1;
+          } else {
+            var full = Math.floor(ppd + 1e-9);
+            var frac = ppd - full;
+            var i;
+            for (i = 0; i < full; i++) {
+              ctx.fillStyle = color;
+              ctx.globalAlpha = i % 2 === 0 ? 0.92 : 0.46;
+              ctx.fillRect(x0 + i * cellW + cellW * 0.08, y + 6, Math.max(cellW * 0.84, 0.8), h - 12);
+            }
+            if (frac > 0.04) {
+              ctx.globalAlpha = 0.34;
+              ctx.fillStyle = color;
+              ctx.fillRect(x0 + full * cellW + 1, y + 6, Math.max(frac * cellW - 2, 1), h - 12);
+            }
+            ctx.globalAlpha = 1;
+          }
+          ctx.strokeStyle = "rgba(28,25,21,0.28)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x0 + 0.5, y + 0.5, colW - 1.5, h - 1);
+        }
+      }
+
+      function draw() {
+        var pixels = Number(pixEl.value);
+        var degrees = Number(degEl.value);
+        var screen = Number(scrEl.value);
+        var ppd = pixels / degrees;
+        var ratio = ppd / screen;
+        var verdict = judge(ratio);
+
+        pixOut.textContent = String(pixels);
+        degOut.textContent = degrees.toFixed(0) + "°";
+        scrOut.textContent = screen.toFixed(1);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(pixels + " ÷ " + degrees + "° = " + ppd.toFixed(2) + " 像素/度", 16, 24);
+        ctx.font = "600 14px sans-serif";
+        ctx.fillStyle = verdict.color;
+        ctx.fillText(verdict.name + "    比值 " + ratio.toFixed(2), 16, 46);
+
+        var radius = Math.min(H * 0.28, W * 0.28);
+        var cx = W * 0.5;
+        var cy = 58 + radius;
+        drawFan(ctx, cx, cy, radius, degrees, verdict.color);
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("扇形是这段角度。疏密看下面每一列（1°）", cx, cy + 18);
+        ctx.textAlign = "left";
+
+        var nDeg = W < 560 ? Math.min(3, degrees) : Math.min(4, degrees);
+        var rowTop = cy + 42;
+        var rowH = Math.max(48, (H - rowTop - 28) / 2 - 8);
+        var rowX = 58;
+        var rowW = W - rowX - 16;
+
+        ctx.fillStyle = WAVE;
+        ctx.font = "13px sans-serif";
+        ctx.fillText("片源", 14, rowTop + rowH * 0.55);
+        drawRow(ctx, rowX, rowTop, rowW, rowH, nDeg, ppd, WAVE);
+
+        var y2 = rowTop + rowH + 14;
+        ctx.fillStyle = TEAL;
+        ctx.fillText("屏幕", 14, y2 + rowH * 0.55);
+        drawRow(ctx, rowX, y2, rowW, rowH, nDeg, screen, TEAL);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        var hint = "放大其中 " + nDeg + "°，每一列是 1°。整段共 " + degrees + "°。格越瘦，这一度越密。";
+        ctx.fillText(hint, rowX, Math.min(H - 8, y2 + rowH + 16));
+
+        readout.style.background = verdict.bg;
+        readout.textContent =
+          "铺匀：" + pixels + " ÷ " + degrees + "° = " + ppd.toFixed(2) + " 像素/度。" +
+          "屏幕目标 " + screen.toFixed(1) + " 像素/度。" +
+          "比值 " + ppd.toFixed(2) + " ÷ " + screen.toFixed(1) + " = " + ratio.toFixed(2) + "。" +
+          "判语：" + verdict.name + "。" + verdict.detail;
+      }
+
+      pixEl.addEventListener("input", draw);
+      degEl.addEventListener("input", draw);
+      scrEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>
