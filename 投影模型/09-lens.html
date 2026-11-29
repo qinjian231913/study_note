@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 9 篇 · 镜片畸变和内容投影是两件事</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        投影模型 · VR 全景
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="08-resample.html">第 8 篇</a>
+        <a href="09-lens.html" aria-current="page">第 9 篇</a>
+        <a href="10-player.html">第 10 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 9 篇 · 镜片另一套弯 · 约 45 分钟</p>
+    <h1>镜片畸变和内容投影是两件事</h1>
+    <p class="lede">屏幕上的窗框是直的。戴上头显，镜片会把这些直线弯成桶的肚子：中间还算直，越靠边越往外鼓。运行时用一张网格，事先把画面往相反的方向挪一下，镜片再把它拔直。这套弯和全景存在哪种面上无关。换投影治不了镜片；换镜片校正也治不了极点浪费。</p>
+    <div class="meta">
+      <span class="pill">先读：第 8 篇 · 采样只采一次</span>
+      <span class="pill">下一篇：播放器旋钮对照表</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：直窗框，戴上眼镜变桶肚</a></li>
+        <li><a href="#photo">类比：相纸是直的，放大镜把边拉鼓</a></li>
+        <li><a href="#two">两件事：内容投影，和镜片这套弯</a></li>
+        <li><a href="#fig">并排看：k=0 和 k=0.3</a></li>
+        <li><a href="#formula">桶形公式，和一个锁定的点</a></li>
+        <li><a href="#grid">校正网格做相反的事</a></li>
+        <li><a href="#buffer">眼缓冲为什么略大于屏幕</a></li>
+        <li><a href="#try">交互：拖 k，看格子鼓起来</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：直窗框，戴上眼镜变桶肚</h2>
+    <p>把一块普通屏幕放到眼前。窗框是直的。桌沿是直的。格子是正方的。画面本身没有故意去弯。</p>
+    <p>戴上头显。眼睛和屏幕之间多了一块厚镜片。这块镜片要把屏幕上小小一块，放大成你眼前那一整片世界。放大镜不是处处一样卖力。正中间还算老实。越往边走，它越使劲往外拽。</p>
+    <p>于是直线变成桶的肚子。中间一段还认得是直的。两头往外鼓。窗框像被吹胀了。这叫<strong>桶形畸变</strong>。白话：格子中间还方，四周被撑成圆桶的侧面。</p>
+    <p>头显不会把这块鼓肚子交给你去忍。运行时会先准备一张<strong>校正网格</strong>。网格干的事很土：既然镜片要把点往外推，我就先把画面往里收一点。镜片再往外拉，你看到的才重新变直。</p>
+    <p>像两个人拉一根橡皮筋。一个往左拉，一个往右拉，长度刚好抵消，绳子看起来没动。画面在屏幕上其实是弯的，弯的方向和镜片相反。你隔着镜片看，才是直的。</p>
+    <div class="callout note">
+      <p>屏幕上你看不见的那一层，才是「已经收进去」的画面。你隔着镜片看见的，是收完再被拉回来的结果。所以拆开头盔看面板，格子可能是往里瘪的；戴上以后，格子才是方的。瘪是故意的。</p>
+    </div>
+
+    <h2 id="photo">类比：相纸是直的，放大镜把边拉鼓</h2>
+    <p>洗照片。相纸是平的，格子印得端端正正。你拿一个放大镜去看这张相纸。正中间还方。边上的格子被放大镜拉鼓，像桶肚子。</p>
+    <p>你不想看见鼓肚子。于是先在相纸上动手脚：把边上的格子往里收一点。放大镜再往外拉。两道手续对上，眼睛看到的又是正方格。</p>
+    <p>头显里的屏幕就是那张相纸。镜片就是那块放大镜。校正网格就是「先在相纸上往里收」。</p>
+    <p>相纸用什么纸，和放大镜怎么弯，是两套事。你换成更贵的相纸，放大镜该鼓还鼓。你换一块弯法不同的放大镜，相纸上印的地图也不会自己变直。</p>
+
+    <h2 id="two">两件事：内容投影，和镜片这套弯</h2>
+    <p>前面几篇讲的是<strong>内容投影</strong>：全景存在哪种面上。等距柱状图是一张 2:1 的长纸条。立方体是六张正方形。鱼眼是圆盘子。它们决定射线去片源的哪一格领颜色。第 8 篇说：领一次就停。</p>
+    <p>这一篇讲的是<strong>镜片畸变</strong>。颜色已经领到眼缓冲里了。还要过一块镜片，才能进眼睛。镜片不管你刚才领的是等距柱状图、立方体，还是鱼眼。它只看见眼前这块平面，然后按自己的弯法去推。</p>
+    <p>所以：</p>
+    <ul>
+      <li>等距柱状图、立方体、鱼眼，过镜片时都要再过一遍这张网格。投影换了，网格还在。</li>
+      <li>换投影治不了镜片。极点附近浪费像素，是等距柱状图自己的铺法。镜片校正不会把北极的格子变密。</li>
+      <li>换镜片校正也治不了极点浪费。网格只负责把直线拔直，不负责给片源补像素。</li>
+    </ul>
+    <p>像穿衣服和戴眼镜。衣服是内容投影：长袍、短褂、斗篷，决定布怎么裁。眼镜是镜片：度数不对，换一件衣服也看不清。衣服裁坏了，换一副眼镜也补不回少掉的布。</p>
+    <div class="callout note">
+      <p>有人把全景边缘的拉伸，和镜片边缘的鼓肚子混成一句话「畸变」。请拆开。透视边缘拉长，是第 6 篇那块平板玻璃。等距柱状图两极拉宽，是第 3 篇那张世界地图。桶肚，是这一篇的镜片。三套弯，三套治。</p>
+    </div>
+
+    <h2 id="fig">并排看：k=0 和 k=0.3</h2>
+    <p>下面这张图把同一张格子画了两次。左边 k = 0，镜片还没动手，格子是直的。这是你<strong>希望眼睛看到的</strong>。右边 k = 0.3，镜片把点从中心往外推。边上的直线鼓成桶肚。陶土色的点是锁定例子：原来在 (0.8, 0)，被推到大约 0.9536。</p>
+    <figure>
+      <img src="assets/figures/ch09_barrel.png" alt="左边 k=0 的直格子，右边 k=0.3 的桶形格子">
+      <figcaption>图 9-1　同一张从 −1 到 1 的格子。左：k = 0，点不动，窗框是直的。右：k = 0.3，离中心越远推得越远，直线鼓成桶肚。红点是 (0.8, 0) 被推到的位置。</figcaption>
+    </figure>
+    <p>看图时盯两处：</p>
+    <ul>
+      <li>正中间。左右几乎一样。桶形在中心几乎不推。所以「中间还算直」不是错觉。</li>
+      <li>四个角和最外边的那一圈。右边明显往外鼓。同一条竖线，两端比腰更靠外。这就是桶肚子。</li>
+    </ul>
+    <p>k 不是某一款头显的出厂参数。它只是这一篇用来把「往外推」说清楚的一个数。真头显的网格更密，弯法也更绕。课文只锁一阶，够你把方向认准。</p>
+
+    <h2 id="formula">桶形公式，和一个锁定的点</h2>
+    <p>把画面中心当原点。横、纵都用 −1 到 1 来衡量。左边缘是 x = −1，右边缘是 x = 1，上边缘是 y = 1，下边缘是 y = −1。中心是 (0, 0)。</p>
+    <p>某一点到中心的距离平方：</p>
+    <p class="formula">r² = x² + y²</p>
+    <p>白话：横着走了多少、竖着走了多少，两个数各自乘自己，再加起来。不用开根号。离中心越远，r² 越大。正中心 r² = 0。点 (0.8, 0) 的 r² = 0.64。四个角大约是 1 + 1 = 2，比边上的中点更远，所以角被推得更凶。</p>
+    <p>桶形把点沿自己原来的方向往外推：</p>
+    <p class="formula">x' = x × (1 + k × r²)</p>
+    <p class="formula">y' = y × (1 + k × r²)</p>
+    <p>白话：k = 0 时，括号里是 1，点不动，格子还是直的。k 大于 0，离中心越远（r² 越大），这一点被乘上的数越大，就被推得越远。边上的直线就鼓成桶肚。x 和 y 乘的是同一个数，所以点只沿「从中心指向自己」的那条射线滑，不会横着跳到另一条射线上。</p>
+    <p>锁定例子。k = 0.3，点 (0.8, 0)。</p>
+    <div class="callout note">
+      <p><strong>第一步。</strong>r² = 0.8² + 0² = 0.64。</p>
+      <p><strong>第二步。</strong>括号 = 1 + 0.3 × 0.64 = 1 + 0.192 = 1.192。</p>
+      <p><strong>第三步。</strong>x' = 0.8 × 1.192 = <strong>0.9536</strong>。y' 仍是 0，因为原来就在横轴上。</p>
+      <p>点从 0.8 被推到 0.9536，更靠近画面边缘。k = 0 时，同一点停在 0.8，脚本里用来自检「没弯」。</p>
+    </div>
+    <p>k 再大，边上会被推出 −1 到 1 的画框。真头显不会让你看见画框外面。网格会把要用的点都收在面板里。课文只让你看见「推」这件事。</p>
+
+    <h2 id="grid">校正网格做相反的事</h2>
+    <p>眼睛希望看到的，是直线上的点 (x', y')。屏幕上不能直接把这个点画在 (x', y')，否则镜片再一推，它会跑到更外面。网格去屏幕上采一个<strong>更靠里</strong>的点，先把路留出来给镜片推。</p>
+    <p>一阶示意（不是严格反函数，也不是某一款头显的出厂表）：</p>
+    <p class="formula">x ≈ x' / (1 + k × r'²)</p>
+    <p class="formula">y ≈ y' / (1 + k × r'²)</p>
+    <p>其中 r'² = x'² + y'²。白话：刚才是乘上 (1 + k × r²) 往外推。现在改成除以一个长得很像的括号，把点往里收。r' 用的是「希望看到的那个点」到中心的距离，不是原来的 r。所以这一步只是方向对了，除完不会恰好回到出发的地方。</p>
+    <p>把锁定例子走完。希望看到 x' = 0.9536，y' = 0。</p>
+    <div class="callout note">
+      <p>r'² = 0.9536² ≈ 0.909353。</p>
+      <p>括号 = 1 + 0.3 × 0.909353 ≈ 1.2728。</p>
+      <p>示意反查：0.9536 / 1.2728 ≈ <strong>0.7492</strong>。比原来的 0.8 更靠里。</p>
+      <p>正着推：0.8 → 0.9536。倒着除：0.9536 → 0.7492。没有回到 0.8。正文要你记住这件事：<strong>一阶除法只是方向，不是严格反函数</strong>。真网格用查表、用更高阶的多项式、用光学车间测出来的点，目的只有一个——让镜片推完以后，落点刚好是直线。</p>
+    </div>
+    <p>网格本身是一张查找表。眼缓冲上每一格，写着「去屏幕哪一列哪一行领颜色」。中心附近，格子几乎一对一。越靠边，领的位置越往里挪。第 8 篇的射线采样发生在「从片源领到眼缓冲」。这一篇的网格发生在「从眼缓冲领到面板」。又是一次采样。</p>
+    <p>又是一次采样，就会又软一档。所以下一节要给眼缓冲留余量。</p>
+
+    <h2 id="buffer">眼缓冲为什么略大于屏幕</h2>
+    <p>网格在中心也要再采一次样。就算中心几乎一对一，滤波窗口仍会碰到邻居。第 8 篇用黑白四格说过：多缩一次会变软。细线被左右邻居一平均，就变成灰。</p>
+    <p>所以眼缓冲常常比面板略大一点，给这次再采样留余量。余量大约是屏幕的 <strong>1.0～1.3 倍</strong>。再大，屏幕看不见，算力白花。</p>
+    <p>屏幕宽按 1920 锁死，和前面几篇同一块屏：</p>
+    <p class="formula">1920 × 1.0 = 1920</p>
+    <p>白话：眼缓冲和屏幕一样宽。刚刚够一对一。滤波和网格再采的时候，余量是 0，细线容易发软。</p>
+    <p class="formula">1920 × 1.3 = 2496</p>
+    <p>白话：眼缓冲大约 2496 宽。多出来的 576 个像素，不是拿来「看起来更清楚」的广告数，是留给滤波和镜片网格的垫子。1.3 这一端仍算合适。</p>
+    <p class="formula">2560 ÷ 1920 ≈ 1.333</p>
+    <p>白话：2560 刚刚过了 1.3。不要为了镜片就开到 2560。多出来的那一截，面板上没有格子可放。滤得差还会发软，和第 2 篇「缩小浪费」是同一句话。</p>
+    <figure>
+      <img src="assets/figures/ch09_margin.png" alt="数轴上标 1920、2496、2560，1920 到 2496 是青色余量，2560 是陶土色过线">
+      <figcaption>图 9-2　一块 1920 宽的屏。青色一段是 1920 到 2496，眼缓冲停在这里叫留余量。2560 用陶土色标成过线：2560÷1920≈1.333，比 1.3 大一截，多出来看不见。</figcaption>
+    </figure>
+    <p>这段余量和片源是不是 8K，<strong>不是同一件事</strong>。</p>
+    <ul>
+      <li>片源够不够，看第 4、第 5 篇的像素/度。窗口里真实像素够不够填屏幕，那是片源的事。</li>
+      <li>镜片只要求眼缓冲不要比屏幕小，也不要大过大约 1.3 倍。那是给网格再采样留垫子。</li>
+    </ul>
+    <p>像做菜。米够不够，看家里来了几个人（片源像素/度）。锅比盘子略大一圈，是怕炒的时候米粒蹦出去（眼缓冲余量）。你不会因为锅略大，就去买两倍的米；也不会因为米是名贵品种，就把锅开到脸盆那么大。</p>
+    <p>片源已经不够时，把眼缓冲开到 2496，只是把糊放大，变不出新睫毛。片源很够时，把眼缓冲开到 2560，屏幕仍然只有 1920 个位子，多出来的细节还是进不去眼睛。</p>
+    <div class="callout note">
+      <p>第 2 篇把「窗口里的片源像素 ÷ 屏幕像素」落在 1.0～1.3 叫对齐。这一篇把「眼缓冲 ÷ 屏幕」落在 1.0～1.3 叫给镜片留余量。切口是同一对数字。问的对象不同：一个问片源，一个问眼缓冲。不要把 8K 的广告宽度，直接当成眼缓冲该开的数。</p>
+    </div>
+
+    <h2 id="try">交互：拖 k，看格子鼓起来</h2>
+    <p>一个滑块 k，从 0 到 0.6，步进 0.01，默认 0.3。画布左边是直格子，那是希望眼睛看到的。右边是桶形推出去之后的格子，那是镜片里的样子。陶土色的点仍是 (0.8, 0)。</p>
+    <p>读数写出 k、这一点被推到的 x'，以及 1920 屏的 1.0 倍和 1.3 倍眼缓冲。这两段缓冲数不跟 k 走。k 再怎么拖，1920 和 2496 都在那里。好让你记住：镜片弯多少，和眼缓冲开到几倍，是两句相邻但不相同的话。</p>
+    <div class="playground">
+      <canvas id="lens-demo" class="demo stack" width="820" height="420" aria-label="桶形系数 k 的交互：左边直格子，右边鼓肚子"></canvas>
+      <div class="controls">
+        <label for="k">桶形系数 k</label>
+        <input id="k" type="range" min="0" max="0.6" step="0.01" value="0.3">
+        <output id="k-out" for="k">0.30</output>
+      </div>
+      <p class="readout" id="lens-readout" aria-live="polite">拖动滑块后，这里给出 k、点 (0.8, 0) 的 x'，以及 1920 屏的眼缓冲余量。</p>
+    </div>
+    <p>打开页面时先别拖。k = 0.3，点 (0.8, 0) 的 x' = 0.9536。左边直，右边鼓。然后可以试这几组：</p>
+    <ul>
+      <li>k 拖到 0。两边格子重合，都是直的。x' 回到 0.8。这就是公式里「乘 1，点不动」。</li>
+      <li>k 拖到 0.15。右边微微鼓。x' 大约 0.8768。中间几乎看不出差别，边上开始有肚子。</li>
+      <li>k 拖到 0.6。右边鼓得很夸张。x' = 0.8 × (1 + 0.6 × 0.64) = 0.8 × 1.384 = 1.1072，已经超出原来的画框边。真头显不会把画面推出面板，课文只让你看见「推得过头」长什么样。</li>
+    </ul>
+    <div class="callout note">
+      <p>软件视场不要为了「看起来更清楚」改得比镜片窄。那是把已经画好的画面再放大，去填满镜片。世界的比例会错，而且更糊。第 2 篇说过同一句。镜片张开的角度是光学定的。网格负责把这只角里的直线拔直，不负责靠裁切来假装更清楚。</p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 投影模型
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch09_lens.py</code></pre>
+      <p>会重画 <code>ch09_barrel.png</code>、<code>ch09_margin.png</code>，以及你的 <code>ch09_my_k.png</code>。结尾打印 k=0.3 时 x'=0.9536、1920 与 2496、2560÷1920 大于 1.3，然后打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch09_lens.py"><code>code/ch09_lens.py</code></a>，只改文件顶部「改这里」里面的 <code>MY_K</code>。课文那两张对照图用的是写死的 k=0、k=0.3，以及 1920 / 2496 / 2560，不跟这个数走。</p>
+    <figure>
+      <img src="assets/figures/ch09_my_k.png" alt="默认 k=0.3 时的桶形格子，点 (0.8, 0) 被推到约 0.9536">
+      <figcaption>图 9-3　改这里的默认：k = 0.3。点 (0.8, 0) 被推到 x' = 0.9536。示意反查大约 0.7492，回不到 0.8。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_K</code> 改成 0，再跑一次。格子变直，点停在 0.8。对照正文「k=0 时点不动」。</li>
+        <li>改回 0.3。x' 回到 0.9536。这是课文的默认，也是自检锁住的数。</li>
+        <li>改成 0.6。x' = 1.1072，点被推出原来的右边缘。图上会看到最外圈鼓得很开。</li>
+        <li>改成 0.15。鼓得轻。把三张「你的图」在脑子里过一遍：0 直、0.3 课文、0.6 过头。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 屏幕上窗框是直的，戴上头显为什么变成桶肚？校正网格干什么？</summary>
+      <p>眼睛和屏幕之间多了一块厚镜片。镜片中间还算老实，越靠边越往外拽，直线鼓成桶肚子。校正网格事先把画面往里收。镜片再往外拉，眼睛看到的才重新变直。拆开头盔看面板，格子可能是往里瘪的，瘪是故意的。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 换等距柱状图成立方体，能治镜片鼓肚子吗？把镜片网格调准，能治北极浪费像素吗？</summary>
+      <p>都不能。内容投影决定全景存在哪种面上，射线去片源哪一格领颜色。镜片畸变发生在颜色已经进了眼缓冲之后，过镜片进眼睛。等距柱状图、立方体、鱼眼过镜片都要再过一遍网格。极点浪费是铺法的事，网格只负责把直线拔直，不补像素。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. k=0.3，点 (0.8, 0)。r² 是多少？x' 是多少？一阶反查会不会回到 0.8？</summary>
+      <p>r² = 0.64。x' = 0.8 × (1 + 0.3 × 0.64) = 0.8 × 1.192 = 0.9536。示意反查：0.9536 / (1 + 0.3 × 0.9536²) ≈ 0.7492，比 0.8 更靠里。一阶除法只是方向，不是严格反函数。真网格用查表或更高阶的式子，让推完以后刚好落在直线上。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 1920 宽的屏，眼缓冲 1.0 倍、1.3 倍各是多少？2560 为什么不要为了镜片去开？</summary>
+      <p>1.0 倍是 1920。1.3 倍是 2496。2560÷1920≈1.333，刚刚过了 1.3。多出来的细节面板装不下，还可能滤软。镜片只要求眼缓冲不要比屏幕小，也不要大过大约 1.3 倍。这段余量和片源是不是 8K 不是同一件事。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 片源不够 8K 的像素/度时，把眼缓冲开到 2496，画面会变清楚吗？</summary>
+      <p>不会。片源够不够看第 4、第 5 篇的像素/度。眼缓冲略大于屏幕，只是给网格再采样留垫子。片源已经稀了，垫子只能把糊放大，变不出新细节。米不够，锅略大一圈也煮不出更多饭。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>下一篇把播放器上那些旋钮摊开：投影类型、视场、画面分辨率、单目还是左右、上下立体。左右或上下立体会把宽或高拆成两半，像素/度跟着减半，第 4 篇的数要重算。表里写清楚：动这个旋钮，清晰度、视场、几何谁变。</p>
+    <p><a href="10-player.html">第 10 篇 · 播放器旋钮对照表</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="08-resample.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="10-player.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+
+      var canvas = document.getElementById("lens-demo");
+      var kEl = document.getElementById("k");
+      var kOut = document.getElementById("k-out");
+      var readout = document.getElementById("lens-readout");
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 420;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function barrel(x, y, k) {
+        var r2 = x * x + y * y;
+        var s = 1 + k * r2;
+        return { x: x * s, y: y * s };
+      }
+
+      function drawGrid(ctx, ox, oy, size, k, color) {
+        var n = 9;
+        var samples = 48;
+        var lim = 1.45;
+        var scale = size / (2 * lim);
+
+        function map(x, y) {
+          return {
+            x: ox + size / 2 + x * scale,
+            y: oy + size / 2 - y * scale
+          };
+        }
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(ox, oy, size, size);
+        ctx.clip();
+
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(ox, oy, size, size);
+
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        var origin = map(0, 0);
+        var r = scale;
+        ctx.arc(origin.x, origin.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        var l = map(-1.05, 0);
+        var rr = map(1.05, 0);
+        ctx.moveTo(l.x, l.y);
+        ctx.lineTo(rr.x, rr.y);
+        var b = map(0, -1.05);
+        var t = map(0, 1.05);
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(t.x, t.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.35;
+        var i, s, u, p, q, start;
+        for (i = 0; i < n; i++) {
+          u = -1 + (2 * i) / (n - 1);
+          ctx.beginPath();
+          for (s = 0; s < samples; s++) {
+            var tval = -1 + (2 * s) / (samples - 1);
+            p = barrel(u, tval, k);
+            q = map(p.x, p.y);
+            if (s === 0) ctx.moveTo(q.x, q.y);
+            else ctx.lineTo(q.x, q.y);
+          }
+          ctx.stroke();
+          ctx.beginPath();
+          for (s = 0; s < samples; s++) {
+            tval = -1 + (2 * s) / (samples - 1);
+            p = barrel(tval, u, k);
+            q = map(p.x, p.y);
+            if (s === 0) ctx.moveTo(q.x, q.y);
+            else ctx.lineTo(q.x, q.y);
+          }
+          ctx.stroke();
+        }
+
+        start = barrel(0.8, 0, k);
+        q = map(start.x, start.y);
+        ctx.fillStyle = WAVE;
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+
+        ctx.restore();
+
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(ox + 0.5, oy + 0.5, size - 1, size - 1);
+      }
+
+      function draw() {
+        var k = Number(kEl.value);
+        var p = barrel(0.8, 0, k);
+        kOut.textContent = k.toFixed(2);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText("k = " + k.toFixed(2) + "　　(0.8, 0) → x' = " + p.x.toFixed(4), 16, 24);
+
+        var top = 40;
+        var gap = 18;
+        var size = Math.min((W - 32 - gap) / 2, H - top - 36);
+        var y0 = top + Math.max(0, (H - top - 36 - size) / 2);
+        var xLeft = (W - (size * 2 + gap)) / 2;
+
+        drawGrid(ctx, xLeft, y0, size, 0, TEAL);
+        drawGrid(ctx, xLeft + size + gap, y0, size, k, WAVE);
+
+        ctx.fillStyle = TEAL;
+        ctx.font = "13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("希望眼睛看到的（直）", xLeft + size / 2, y0 + size + 18);
+        ctx.fillStyle = WAVE;
+        ctx.fillText("镜片推出去之后（桶）", xLeft + size + gap + size / 2, y0 + size + 18);
+
+        var buf1 = 1920;
+        var buf13 = 2496;
+        readout.style.background = "#e5f3f1";
+        readout.textContent =
+          "k = " + k.toFixed(2) + "。" +
+          "点 (0.8, 0) 被推到 x' = " + p.x.toFixed(4) + "。" +
+          "1920 屏的 1.0 倍眼缓冲 = " + buf1 + "，1.3 倍 = " + buf13 + "。" +
+          "2560÷1920≈1.333，过了 1.3，不要为了镜片开到 2560。";
+      }
+
+      kEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

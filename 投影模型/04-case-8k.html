@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>算例：7680×3840 配 1920×1920</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        投影模型 · VR 全景
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="03-erp.html">第 3 篇</a>
+        <a href="04-case-8k.html" aria-current="page">第 4 篇</a>
+        <a href="05-case-5k.html">第 5 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 4 篇 · 八千全景 · 约 55 分钟</p>
+    <h1>算例：7680×3840 配 1920×1920</h1>
+    <p class="lede">把一张 7680 宽的等距柱状全景，塞进一块 1920 宽的屏。只盯画面正中心：要和片源密度 1:1，光学视场大约 76°；若把同一批屏幕像素沿角度铺匀，正好盖住 90°。头显常见 90°～110°，比 76° 宽，屏幕每度更稀，片源已经够用甚至有富余——眼缓冲仍停在屏幕附近，别开到 2560。</p>
+    <div class="meta">
+      <span class="pill">先读：第 3 篇 · 等距柱状图</span>
+      <span class="pill">下一篇：5248×2624 配 1920×1920</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#scene">现象：一张八千全景，一块一千九百屏</a></li>
+        <li><a href="#density">片源赤道：7680 ÷ 360 ≈ 21.3</a></li>
+        <li><a href="#match">中心 1:1：焦距约 1222，视场约 76°</a></li>
+        <li><a href="#uniform">铺匀正好 90°</a></li>
+        <li><a href="#fig-match">并排看：76° 和 90°</a></li>
+        <li><a href="#cases">分情况：90°、100°、110°</a></li>
+        <li><a href="#eye">眼缓冲：别开到 2560</a></li>
+        <li><a href="#fov-warn">软件视场别比镜片窄</a></li>
+        <li><a href="#try">交互：拖光学视场</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="scene">现象：一张八千全景，一块一千九百屏</h2>
+    <p>你手里有一张超宽的墙纸。横着 7680 格，竖着 3840 格。墙纸围成一圈，盖住你周围 360°，上下再盖住 180°。这就是等距柱状的八千全景。</p>
+    <p>头显屏幕只有 1920 格那么宽。眼镜每次只给你看墙纸上的一扇小窗。小窗张得多开，由光学视场决定——镜片真正能看见的那一段角度。</p>
+    <p>问题很具体：这扇窗开多大，墙纸上的格子和屏幕上的位子才对得上？开得太宽，同一批格子被摊稀，糊。开得刚好，一点对一点。开完之后，中间那张「眼缓冲」该画多大？是不是越大越清楚？</p>
+    <p>本篇只代一组数：片源 7680×3840，屏幕 1920×1920。只看画面正中心（赤道、朝前看）。第 5 篇再换一条更稀的 2:1 全景。</p>
+    <div class="callout note">
+      <p>把墙纸想成一长条印着细格子的糖纸。屏幕是一扇固定宽度的窗。窗开得窄，糖纸格子挤在窗里，密。窗开得宽，同样多格子要盖住更大角度，稀。本篇就是在算：这扇窗开到几度，密和稀才对得上。</p>
+    </div>
+
+    <h2 id="density">片源赤道：7680 ÷ 360 ≈ 21.3</h2>
+    <p>等距柱状图沿赤道把像素铺匀。横轴盖住整整一圈 360°。所以赤道上每一度有多少像素，就是宽度除以 360：</p>
+    <p class="formula">像素/度 = 7680 / 360 = 21.333333… ≈ 21.3</p>
+    <p>白话：360 个小朋友分 7680 颗糖，每人正好 21 又 1/3 颗。口头说「大约 21.3」。后面所有比值，分子都锁死在这个数上。</p>
+    <p>只盯正中心时，我们拿这个 21.3 去跟屏幕中心的像素/度比。屏幕中心怎么算，第 2 篇讲过。本篇会再走一遍，并代进 7680。</p>
+
+    <h2 id="match">中心 1:1：焦距约 1222，视场约 76°</h2>
+    <p>透视画面像隔着一块平板玻璃看窗外。正中间，视线差不多垂直穿过玻璃。若希望<strong>正中心</strong>每一度的像素，和片源赤道每一度一样多，焦距就要和片源密度对上。</p>
+    <p>第一步：把「每度 21.333… 个像素」换成透视用的焦距 f。1° 换成弧度是 π/180。正中心附近，一小段弧度乘上 f，就是它在玻璃上的长度。反过来：</p>
+    <p class="formula">f = （像素/度）× 180 / π = (7680/360) × 180 / π = 3840 / π ≈ 1222.310</p>
+    <p>白话：片源每一度有 21.333… 个像素。要让透视中心也每一度摊这么多，你到玻璃的距离（用像素当尺子）就得是 3840÷π。演算里写全是 <strong>1222.310</strong>。口头说「约 1222」。</p>
+    <p>第二步：屏幕宽 1920，半宽是 960。从中心走到左右边缘，是 960 个像素。半角的正切等于「半宽 ÷ 焦距」：</p>
+    <p class="formula">视场 = 2 · arctan(960 / f) ≈ 2 · arctan(960 / 1222.310) ≈ 76.292°</p>
+    <p>白话：半宽 960，焦距约 1222。半角大约 38.146°。上下合起来，整段视场大约 <strong>76.292°</strong>。口头说「大约 76°」。</p>
+    <p>这就是「中心 1:1」的光学视场。光学视场正好是大约 76° 时，正中心的像素密度和片源赤道对上了。眼缓冲用 1920×1920 就够——窗口里片源和屏幕几乎一样密。</p>
+
+    <h2 id="uniform">铺匀正好 90°</h2>
+    <p>还有另一种数法：不管透视把边缘拉长这件事，假装 1920 个屏幕像素沿角度铺得均匀。那这段角度是多少？</p>
+    <p class="formula">1920 / (7680/360) = 1920 / 21.333333… = 90°</p>
+    <p>白话：屏幕有 1920 个位子。片源每一度贡献 21.333… 个真实像素。1920 除以 21.333…，<strong>正好 90</strong>。不是大约，是整除后的干净结果。</p>
+    <p>76° 和 90° 为什么差一截？因为透视不是铺匀的。边缘的 1° 被斜着拉长，占掉更多像素。平均数被抬高。所以「沿角度铺匀」报出来的窗口更宽（90°），「只看正中心 1:1」更窄（约 76°）。两个数都对，问的不是同一件事。</p>
+    <div class="callout note">
+      <p>糖纸类比：铺匀是「整袋糖平均每人几颗」。中心 1:1 是「正中间那一桌每人几颗」。透视把边缘的桌子拉大了，边上的人分到更多位子，正中间反而比平均数稀一点。所以要对齐正中间，窗口得收窄一点。</p>
+    </div>
+
+    <h2 id="fig-match">并排看：76° 和 90°</h2>
+    <p>左图把焦距约 1222、半宽 960、视场约 76° 画在一起。右图把「中心 1:1」和「铺匀正好 90°」摆成两条色带，对照同一把角度尺。</p>
+    <figure>
+      <img src="assets/figures/ch04_match.png" alt="焦距约 1222、半宽 960、视场约 76 度，以及铺匀正好 90 度">
+      <figcaption>图 4-1　左：透视中心 1:1。f = 3840/π ≈ 1222.310，半宽 960，视场 ≈ 76.292°，口头约 76°。右：同一批 1920 个屏幕像素，沿角度铺匀正好盖住 90°。中心 1:1 更窄，因为透视把边缘拉长了。</figcaption>
+    </figure>
+
+    <h2 id="cases">分情况：90°、100°、110°</h2>
+    <p>头显镜片很少刚好停在 76°。更常见的是 90°、100°、110°。屏幕始终 1920 宽，仍是透视，仍只看中心。公式和第 2 篇一样，再走一遍：</p>
+    <p class="formula">f = (1920 / 2) / tan(视场 / 2)</p>
+    <p>白话：半宽 960，除以半视场的正切，得到焦距。</p>
+    <p class="formula">中心像素/度 = f × π / 180</p>
+    <p>白话：正中心那 1° 换成弧度，乘上焦距，就是这一度占几个像素。</p>
+    <p>比值仍是：</p>
+    <p class="formula">比值 = 片源赤道像素/度 ÷ 屏幕中心像素/度 = 21.333… ÷ （中心像素/度）</p>
+    <p>白话：片源这一度有几颗糖，屏幕这一度有几个位子。糖 ÷ 位子。小于 1 放大，1 到 1.3（含两端）对齐，大于 1.3 缩小浪费。</p>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>光学视场</th>
+            <th>焦距 f</th>
+            <th>屏幕中心像素/度</th>
+            <th>比值（21.333÷中心）</th>
+            <th>判语</th>
+            <th>窗口里大约多少真实像素宽</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>约 76°</td>
+            <td>≈ 1222</td>
+            <td>≈ 21.33（和片源几乎一样）</td>
+            <td>≈ 1.00</td>
+            <td>对齐</td>
+            <td>≈ 1920（中心 1:1）</td>
+          </tr>
+          <tr>
+            <td>90°</td>
+            <td>960</td>
+            <td>960×π/180 ≈ 16.755，口头 16.8</td>
+            <td>21.333÷16.755 ≈ 1.273</td>
+            <td>对齐</td>
+            <td>1920×1.273 ≈ 2445（精确 2444.62）</td>
+          </tr>
+          <tr>
+            <td>100°</td>
+            <td>f = 960/tan(50°) ≈ 806.0</td>
+            <td>≈ 14.059，口头约 14.1</td>
+            <td>≈ 1.52</td>
+            <td>缩小浪费</td>
+            <td>片源更富余</td>
+          </tr>
+          <tr>
+            <td>110°</td>
+            <td>f = 960/tan(55°) ≈ 672.0</td>
+            <td>≈ 11.732，口头约 11.7</td>
+            <td>≈ 1.82</td>
+            <td>缩小浪费</td>
+            <td>片源更富余</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>把 90° 这一行按步展开，免得只记口头数：</p>
+    <div class="callout note">
+      <ol>
+        <li>半宽 = 1920 ÷ 2 = 960。</li>
+        <li>半视场 = 90 ÷ 2 = 45°。tan 45° = 1。</li>
+        <li>f = 960 ÷ 1 = <strong>960</strong> 像素。</li>
+        <li>中心像素/度 = 960 × π/180 = <strong>16.755160819145566</strong>。口头约 <strong>16.8</strong>。</li>
+        <li>比值 = 21.333333… ÷ 16.755… ≈ <strong>1.273</strong>。落在 1.0～1.3，判<strong>对齐</strong>。</li>
+        <li>按中心密度折算，窗口里大约有 1920 × 1.273 ≈ <strong>2445</strong> 个真实像素宽（精确 <strong>2444.62</strong>）。屏幕只有 1920。片源略富余，多出来的留给滤波和镜片再采样。</li>
+      </ol>
+    </div>
+
+    <p>100° 和 110° 同理。视场一宽，tan(半角) 变大，f 变小，中心每一度分到的像素变少。片源还是 21.3，比值被抬上去，过了 1.3，判语变成「缩小浪费」——不是说画面糊，而是说片源细节多过了屏幕装得下的量。</p>
+    <figure>
+      <img src="assets/figures/ch04_cases.png" alt="76、90、100、110 度四根柱对比片源 21.3 水平线">
+      <figcaption>图 4-2　四根柱是屏幕中心像素/度。虚线是片源赤道 21.333。约 76° 时柱高几乎碰到虚线。90° 柱矮一截，比值约 1.27，仍对齐。100°、110° 更矮，比值约 1.52、1.82，片源更富余。</figcaption>
+    </figure>
+
+    <h2 id="eye">眼缓冲：别开到 2560</h2>
+    <p>眼缓冲是夹在片源和屏幕中间的那张图。它相对屏幕，合适的余量大约是 <strong>1.0～1.3 倍</strong>。1.3 × 1920 = <strong>2496</strong>。再大就是浪费。</p>
+    <p>本篇的落点，请反复看这几句：</p>
+    <ul>
+      <li><strong>光学 FOV 就是大约 76°</strong> 时，中心已经 1:1。眼缓冲用 <strong>1920×1920</strong>。</li>
+      <li><strong>头显常见 90°～110°</strong>，比 76° 宽。屏幕每度更稀（16.8、14.1、11.7…）。片源 21.3 已经够用，甚至有富余。比值在 1.27、1.52、1.82 这一带。</li>
+      <li>片源再富余，屏幕也只有 1920 个位子。眼缓冲仍停在屏幕分辨率附近，大约 1.0～1.3 倍。1.3 倍是 <strong>2496</strong>。<strong>不要开到 2560</strong>。</li>
+      <li>2560 ÷ 1920 ≈ 1.33，刚刚超过 1.3。多出来的不是新细节，是插值。拉大再缩小，细线会更软。</li>
+    </ul>
+    <p>建议眼缓冲的规则，和交互、脚本同一套：</p>
+    <ul>
+      <li>始终不要超过 2496，所以不要建议 2560。</li>
+      <li>片源比屏幕富余或对齐（比值 ≥ 1）时，建议 <strong>1920</strong>。读数里可以注一句：最多到 2496，再大就亏。</li>
+      <li>片源比屏幕稀（比值 &lt; 1）时，眼缓冲仍是 <strong>1920</strong>。再画大也变不出细节——窗口里根本没有那么多真实像素。</li>
+    </ul>
+    <div class="callout note">
+      <p>像复印：原件只有这么清楚。你把中间稿印到比屏幕还大，再缩回屏幕，边缘不会凭空长出新字，只会发糊。7680 这条片源在 90°～110° 下其实够密；浪费发生在把眼缓冲开得比 1.3 倍还大的时候。</p>
+    </div>
+
+    <h2 id="fov-warn">软件视场别比镜片窄</h2>
+    <p>还有一件容易做错的事：为了「更清晰」，把软件里的 FOV 改得比镜片窄。</p>
+    <p>镜片张开的角度是光学定的。软件视场若比镜片窄，等于把已经画好的画面再放大，去填满镜片看见的那一块。世界的比例会错，而且更糊——你在放大一张已经定稿的图，不是在加细节。</p>
+    <p>FOV 用来对齐镜片。清不清楚，看两边的每度像素：片源赤道有没有赶上屏幕中心。本篇 7680 这条，在常见头显视场下片源已经够；别用「收窄软件 FOV」去换假清晰。</p>
+
+    <h2 id="try">交互：拖光学视场</h2>
+    <p>滑块是光学视场，从 60° 到 120°，默认 90°。片源密度锁死 7680/360 ≈ 21.333。屏幕宽锁死 1920。画布上两根柱：陶土色是片源赤道每度，青色是屏幕中心每度。读数给出屏幕中心像素/度、比值、判语，以及建议眼缓冲。</p>
+    <div class="playground">
+      <canvas id="case8k-demo" class="demo stack" width="820" height="420" aria-label="光学视场与片源屏幕密度对比"></canvas>
+      <div class="controls">
+        <label for="fov">光学视场</label>
+        <input id="fov" type="range" min="60" max="120" step="0.1" value="90">
+        <output id="fov-out" for="fov">90°</output>
+      </div>
+      <p class="readout" id="case8k-readout" aria-live="polite">拖动滑块后，这里给出屏幕中心像素/度、比值、判语和建议眼缓冲。</p>
+    </div>
+    <p>打开页面时先别拖。默认 90°：屏幕中心约 16.76 像素/度，比值约 <strong>1.27</strong>，判语对齐，建议眼缓冲 <strong>1920</strong>。然后可以试：</p>
+    <ul>
+      <li>拖到 76.3°。两根柱几乎一样高，比值靠近 1.0，判语对齐。这是中心 1:1 的位置（精确约 76.292°）。</li>
+      <li>拖到 100°。屏幕中心掉到约 14.06，比值约 1.52，判语变成缩小浪费。片源更富余，建议眼缓冲仍是 1920。</li>
+      <li>拖到 110°。中心约 11.73，比值约 1.82。更富余，眼缓冲照样别开到 2560。</li>
+      <li>往 60° 拖。屏幕中心变密，比值可能掉到 1 以下，判语变成放大。这时窗口变窄了——但真实镜片若仍是 90°～110°，你不能靠软件把视场收这么窄来「变清楚」。本交互只是让你看见数学。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 投影模型
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch04_case_8k.py</code></pre>
+      <p>会重画 <code>ch04_match.png</code>、<code>ch04_cases.png</code>，以及你的 <code>ch04_my_fov.png</code>。结尾打印片源赤道 21.333333、f ≈ 1222.310、中心 1:1 视场 ≈ 76.292°、铺匀正好 90°，然后打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch04_case_8k.py"><code>code/ch04_case_8k.py</code></a>，只改文件顶部「改这里」里面的光学视场。片源密度和屏幕宽在脚本里锁死。课文那两张对照图用的是写死的 76° / 90° / 100° / 110°，不跟这个数走。</p>
+    <figure>
+      <img src="assets/figures/ch04_my_fov.png" alt="默认光学视场 90 度，比值约 1.27，建议眼缓冲 1920">
+      <figcaption>图 4-3　改这里的默认：光学视场 90°。片源 21.333，屏幕中心 16.755，比值约 1.27，判语对齐，建议眼缓冲 1920。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_FOV_DEG = 90</code>，先跑一次。比值约 1.27，建议眼缓冲 1920。对照正文表格。</li>
+        <li>改成 <code>76.3</code>（或 76）。两根柱几乎齐平，比值靠近 1。这是中心 1:1。</li>
+        <li>改成 <code>100</code>。中心约 14.06，比值约 1.52，判语缩小浪费。建议眼缓冲仍是 1920，不要改成 2560。</li>
+        <li>改成 <code>110</code>。中心约 11.73，比值约 1.82。眼缓冲上限仍是 2496。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 7680×3840 的等距柱状全景，赤道上每一度有多少像素？口头怎么说？</summary>
+      <p>7680 ÷ 360 = 21.333333…。口头约 21.3 像素/度。整张图盖住 360°×180°，沿赤道铺匀时就是这条除法。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 透视中心要和 21.333… 像素/度 1:1，焦距是多少？屏幕半宽 960 时，视场大约几度？</summary>
+      <p>f = (7680/360)×180/π = 3840/π ≈ 1222.310，口头约 1222。视场 = 2·arctan(960/f) ≈ 76.292°，口头约 76°。这是中心 1:1 的光学视场；这时眼缓冲用 1920×1920。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 1920 个屏幕像素沿角度铺匀，盖住多少度？为什么必须说「正好 90」？</summary>
+      <p>1920 ÷ (7680/360) = 1920 ÷ 21.333333… = 90，正好。这是除法的干净结果，不是四舍五入。它和中心 1:1 的约 76° 不同：铺匀不管透视边缘被拉长，中心 1:1 只盯正中间。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 光学 90°、屏幕 1920 宽、只看中心。中心像素/度多少？比值多少？窗口里大约多少真实像素宽？判什么？</summary>
+      <p>f = 960，中心 = 960×π/180 ≈ 16.755，口头约 16.8。比值 21.333÷16.755 ≈ 1.273，落在 1.0～1.3，判对齐。窗口里大约 1920×1.273 ≈ 2445 个真实像素宽（精确约 2444.62），屏幕只有 1920，片源略富余。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 头显光学 100° 或 110° 时，为什么眼缓冲仍不要开到 2560？</summary>
+      <p>视场更宽，屏幕中心更稀（约 14.06、11.73），片源 21.3 更富余，比值约 1.52、1.82。屏幕仍只有 1920 个位子。眼缓冲合适余量是 1.0～1.3 倍，上限 2496。2560÷1920≈1.33，超过了。多出来的是插值不是新细节，拉大再缩小会更软。</p>
+    </details>
+    <details class="quiz">
+      <summary>6. 为了更清晰，能不能把软件 FOV 改得比镜片窄？</summary>
+      <p>不能。镜片张开的角度是光学定的。软件视场改窄，等于把已经画好的画面放大去填镜片，世界比例会错，而且更糊。FOV 用来对齐镜片；清晰度看片源和屏幕两边的每度像素。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>换一条更稀的 2:1 全景，下一篇算。</p>
+    <p><a href="05-case-5k.html">第 5 篇 · 算例：5248×2624 配 1920×1920</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="03-erp.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="05-case-5k.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+
+      var SRC_PPD = 7680 / 360;
+      var SCREEN_W = 1920;
+      var EYE_CAP = 2496;
+
+      var canvas = document.getElementById("case8k-demo");
+      var fovEl = document.getElementById("fov");
+      var fovOut = document.getElementById("fov-out");
+      var readout = document.getElementById("case8k-readout");
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 420;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function centerPpd(fovDeg) {
+        var half = (fovDeg / 2) * Math.PI / 180;
+        var f = (SCREEN_W / 2) / Math.tan(half);
+        return f * Math.PI / 180;
+      }
+
+      function judge(ratio) {
+        if (ratio < 1) {
+          return {
+            name: "放大",
+            bg: "#fde8df",
+            color: WAVE,
+            detail: "片源比屏幕稀。再把眼缓冲画大也变不出细节；软件视场不要为此改得比镜片窄。"
+          };
+        }
+        if (ratio <= 1.3 + 1e-9) {
+          return {
+            name: "对齐",
+            bg: "#e5f3f1",
+            color: TEAL,
+            detail: "窗口里片源和屏幕差不多。多出来的一点留给滤波和镜片再采样。"
+          };
+        }
+        return {
+          name: "缩小浪费",
+          bg: "#fbf1dc",
+          color: WAVE,
+          detail: "片源比屏幕密得超过约 1.3 倍。多余细节屏幕看不见；眼缓冲仍停在 1920 附近。"
+        };
+      }
+
+      function suggestEye(ratio) {
+        // 始终建议 1920；上限 2496；绝不建议 2560。
+        return SCREEN_W;
+      }
+
+      function drawBar(ctx, x, y, w, h, value, maxVal, color, label) {
+        var barH = Math.max(4, (value / maxVal) * (h - 36));
+        var bx = x;
+        var by = y + h - barH;
+        ctx.fillStyle = "#f7f1e8";
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = color;
+        ctx.globalAlpha = 0.9;
+        ctx.fillRect(bx + 8, by, w - 16, barH);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = "rgba(28,25,21,0.28)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(value.toFixed(2), x + w / 2, by - 8);
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText(label, x + w / 2, y + h + 18);
+        ctx.textAlign = "left";
+      }
+
+      function drawRow(ctx, x, y, w, h, ppd, color) {
+        var nDeg = 3;
+        var colW = w / nDeg;
+        var cellW = colW / ppd;
+        for (var d = 0; d < nDeg; d++) {
+          var x0 = x + d * colW;
+          ctx.fillStyle = "#f7f1e8";
+          ctx.fillRect(x0, y, colW - 1, h);
+          if (cellW < 1.2) {
+            ctx.globalAlpha = 0.8;
+            ctx.fillStyle = color;
+            ctx.fillRect(x0 + 2, y + 5, Math.max(colW - 5, 1), h - 10);
+            ctx.globalAlpha = 1;
+          } else {
+            var full = Math.floor(ppd + 1e-9);
+            var frac = ppd - full;
+            var i;
+            for (i = 0; i < full; i++) {
+              ctx.fillStyle = color;
+              ctx.globalAlpha = i % 2 === 0 ? 0.92 : 0.46;
+              ctx.fillRect(x0 + i * cellW + cellW * 0.08, y + 5, Math.max(cellW * 0.84, 0.8), h - 10);
+            }
+            if (frac > 0.04) {
+              ctx.globalAlpha = 0.34;
+              ctx.fillStyle = color;
+              ctx.fillRect(x0 + full * cellW + 1, y + 5, Math.max(frac * cellW - 2, 1), h - 10);
+            }
+            ctx.globalAlpha = 1;
+          }
+          ctx.strokeStyle = "rgba(28,25,21,0.28)";
+          ctx.strokeRect(x0 + 0.5, y + 0.5, colW - 1.5, h - 1);
+        }
+      }
+
+      function draw() {
+        var fov = Number(fovEl.value);
+        var screen = centerPpd(fov);
+        var ratio = SRC_PPD / screen;
+        var verdict = judge(ratio);
+        var eye = suggestEye(ratio);
+
+        fovOut.textContent = (Math.abs(fov - Math.round(fov)) < 1e-9 ? fov.toFixed(0) : fov.toFixed(1)) + "°";
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px sans-serif";
+        ctx.textAlign = "left";
+        var fovLabel = Math.abs(fov - Math.round(fov)) < 1e-9 ? fov.toFixed(0) : fov.toFixed(1);
+        ctx.fillText("光学视场 " + fovLabel + "°　　屏幕中心 " + screen.toFixed(2) + " 像素/度", 16, 24);
+        ctx.font = "600 14px sans-serif";
+        ctx.fillStyle = verdict.color;
+        ctx.fillText(verdict.name + "　　比值 " + ratio.toFixed(2) + "　　建议眼缓冲 " + eye, 16, 46);
+
+        var maxVal = Math.max(SRC_PPD, screen) * 1.25;
+        var barTop = 64;
+        var barH = Math.min(200, H * 0.42);
+        var barW = Math.min(120, W * 0.18);
+        var gap = 36;
+        var left = (W - (barW * 2 + gap)) / 2;
+
+        drawBar(ctx, left, barTop, barW, barH, SRC_PPD, maxVal, WAVE, "片源赤道");
+        drawBar(ctx, left + barW + gap, barTop, barW, barH, screen, maxVal, TEAL, "屏幕中心");
+
+        // 参考线：片源高度
+        var srcBarH = (SRC_PPD / maxVal) * (barH - 36);
+        var lineY = barTop + barH - srcBarH;
+        ctx.strokeStyle = WAVE;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(left - 10, lineY);
+        ctx.lineTo(left + barW * 2 + gap + 10, lineY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = WAVE;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("片源 21.3", left + barW * 2 + gap + 14, lineY + 4);
+
+        var rowTop = barTop + barH + 40;
+        var rowH = Math.max(40, Math.min(56, H - rowTop - 36));
+        var rowX = 70;
+        var rowW = W - rowX - 20;
+
+        ctx.fillStyle = WAVE;
+        ctx.font = "13px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("片源", 14, rowTop + rowH * 0.55);
+        drawRow(ctx, rowX, rowTop, rowW, rowH, SRC_PPD, WAVE);
+
+        var y2 = rowTop + rowH + 12;
+        if (y2 + rowH < H - 8) {
+          ctx.fillStyle = TEAL;
+          ctx.fillText("屏幕", 14, y2 + rowH * 0.55);
+          drawRow(ctx, rowX, y2, rowW, rowH, screen, TEAL);
+          ctx.fillStyle = MUTED;
+          ctx.font = "12px sans-serif";
+          ctx.fillText("下面放大 3°，每一列是 1°。格越瘦，这一度越密。", rowX, Math.min(H - 8, y2 + rowH + 16));
+        }
+
+        var eyeNote;
+        if (ratio >= 1) {
+          eyeNote = "建议眼缓冲 " + eye + "（最多到 " + EYE_CAP + "，再大就亏；不要开到 2560）。";
+        } else {
+          eyeNote = "建议眼缓冲 " + eye + "：再画大也变不出细节，而且软件视场不要为此改得比镜片窄。";
+        }
+
+        readout.style.background = verdict.bg;
+        readout.textContent =
+          "片源赤道锁死 " + SRC_PPD.toFixed(3) + " 像素/度。" +
+          "屏幕宽锁死 " + SCREEN_W + "。" +
+          "光学视场 " + fovLabel + "° → 屏幕中心 " + screen.toFixed(2) + " 像素/度。" +
+          "比值 " + SRC_PPD.toFixed(3) + " ÷ " + screen.toFixed(2) + " = " + ratio.toFixed(2) + "。" +
+          "判语：" + verdict.name + "。" + verdict.detail + " " + eyeNote;
+      }
+
+      fovEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

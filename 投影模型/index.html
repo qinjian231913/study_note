@@ -21,12 +21,12 @@
       </nav>
     </header>
 
-    <p class="kicker">大纲 · 待确认后再写正文</p>
+    <p class="kicker">全 12 篇 · 可以按顺序读</p>
     <h1>投影模型：VR 里看 360 全景</h1>
     <p class="lede">拼接专题第 9 篇只回答「一圈照片往平面、柱面还是球面上贴」。这一套换一个问题：片子已经是全景了，戴上 VR 眼镜时，眼前这一小块该用哪种投影、FOV 和画面分辨率怎么配，上屏才清晰，又不把像素浪费掉。</p>
 
     <div class="callout note">
-      <p>当前状态：第 0–2 篇已写。第 3–5 篇正在写。其余篇章仍是目录。</p>
+      <p>当前状态：第 0–11 篇都已写完，可以从第 0 篇读起。</p>
     </div>
 
     <h2>这套笔记要算清的事</h2>
@@ -75,51 +75,51 @@
         <h2>每度多少像素：全景版的一点对一点</h2>
         <p>用像素/度代替「图宽对屏宽」。1:1、被放大、被缩小，三种情况各长什么样。</p>
       </a>
-      <div class="card">
-        <span class="pill">第 3 篇 · 约 50 分钟 · 待写</span>
+      <a class="card" href="03-erp.html">
+        <span class="pill">第 3 篇 · 约 50 分钟 · 已写</span>
         <h2>等距柱状图：那张 2:1 的 360 视频</h2>
         <p>7680×3840 怎么盖住 360°×180°。赤道为什么最诚实，抬头看天为什么像素变挤。</p>
-      </div>
-      <div class="card">
-        <span class="pill">第 4 篇 · 约 55 分钟 · 待写</span>
+      </a>
+      <a class="card" href="04-case-8k.html">
+        <span class="pill">第 4 篇 · 约 55 分钟 · 已写</span>
         <h2>算例：7680×3840 配 1920×1920</h2>
         <p>中心对齐约 76°，铺匀大约 90°。光学 FOV 已经更宽时，眼缓冲该停在屏幕附近，而不是跟着片源放大。</p>
-      </div>
-      <div class="card">
-        <span class="pill">第 5 篇 · 约 50 分钟 · 待写</span>
+      </a>
+      <a class="card" href="05-case-5k.html">
+        <span class="pill">第 5 篇 · 约 50 分钟 · 已写</span>
         <h2>算例：5248×2624 配 1920×1920</h2>
         <p>同样是 2:1 全景，但只有约 14.6 像素/度。中心对齐大约 98°。镜片若是 90°，片子先不够，加大眼缓冲也不会更清晰。</p>
-      </div>
-      <div class="card">
-        <span class="pill">第 6 篇 · 约 50 分钟 · 待写</span>
+      </a>
+      <a class="card" href="06-perspective.html">
+        <span class="pill">第 6 篇 · 约 50 分钟 · 已写</span>
         <h2>透视投影：边缘为什么被拉长</h2>
         <p>平面投影用 tan。视场一大，边缘一度占的像素暴增，直线还在，形状已经夸张。这是 76° 和 90° 有差距的原因。</p>
-      </div>
-      <div class="card">
-        <span class="pill">第 7 篇 · 约 55 分钟 · 待写</span>
+      </a>
+      <a class="card" href="07-family.html">
+        <span class="pill">第 7 篇 · 约 55 分钟 · 已写</span>
         <h2>立方体、EAC、鱼眼、金字塔</h2>
         <p>播放 360 时常见的几种面。谁在画面中心更省像素，谁换头会糊，谁必须带着投影参数才不会扭。</p>
-      </div>
-      <div class="card">
-        <span class="pill">第 8 篇 · 约 55 分钟 · 待写</span>
+      </a>
+      <a class="card" href="08-resample.html">
+        <span class="pill">第 8 篇 · 约 55 分钟 · 已写</span>
         <h2>畸变怎么处理，什么处理不了</h2>
         <p>用射线反查片源，配 mipmap，避免多缩一次。极点浪费和镜片校不正的几何，不要靠锐化硬救。</p>
-      </div>
-      <div class="card">
-        <span class="pill">第 9 篇 · 约 45 分钟 · 待写</span>
+      </a>
+      <a class="card" href="09-lens.html">
+        <span class="pill">第 9 篇 · 约 45 分钟 · 已写</span>
         <h2>镜片畸变和内容投影是两件事</h2>
         <p>头显镜片会把屏幕像桶一样弯。运行时用网格把它扳回来。这段和全景存在哪种面上无关，眼缓冲要略留余量也来自这里。</p>
-      </div>
-      <div class="card">
-        <span class="pill">第 10 篇 · 约 45 分钟 · 待写</span>
+      </a>
+      <a class="card" href="10-player.html">
+        <span class="pill">第 10 篇 · 约 45 分钟 · 已写</span>
         <h2>播放器旋钮对照表</h2>
         <p>FOV、投影类型、眼缓冲、上下/左右立体，各改哪一个会变糊、变小或浪费解码。立体片会把某一边的像素/度直接砍半。</p>
-      </div>
-      <div class="card">
-        <span class="pill">第 11 篇 · 约 50 分钟 · 待写</span>
+      </a>
+      <a class="card" href="11-calculator.html">
+        <span class="pill">第 11 篇 · 约 50 分钟 · 已写</span>
         <h2>自己算：改三个数就出建议</h2>
         <p>页面滑块加 Python 脚本。输入片源宽高、覆盖角度、屏幕分辨率和光学 FOV，输出眼缓冲和「够不够清晰」。</p>
-      </div>
+      </a>
     </div>
 
     <h2>建议阅读顺序</h2>
@@ -155,70 +155,70 @@
       <li id="ch03">
         <span class="no">第 3 篇</span>
         <span>
-          <strong>等距柱状图</strong>
+          <strong><a href="03-erp.html">等距柱状图</a></strong>
           <span class="goal">横轴 360°、纵轴 180°，所以 2:1。7680/360 = 3840/180 ≈ 21.3 像素/度，这只在赤道附近老实。越靠近两极，同一行像素挤在越小的圈上。抬头、低头时画质下降，不是眼镜坏了。</span>
         </span>
       </li>
       <li id="ch04">
         <span class="no">第 4 篇</span>
         <span>
-          <strong>算例：7680×3840 与 1920×1920</strong>
+          <strong><a href="04-case-8k.html">算例：7680×3840 与 1920×1920</a></strong>
           <span class="goal">透视投影中心：焦距（像素）= 像素/度 × 180/π ≈ 1222，视场 = 2·arctan((1920/2)/1222) ≈ 76°。像素沿角度铺匀则是 1920/21.3 ≈ 90°。然后分情况：光学 FOV 就是这个数，眼缓冲用 1920；光学 FOV 更宽（100°、110°），屏幕每度更稀，片源已经富余，眼缓冲仍约 1920，不要开到 2560。软件 FOV 不要为了清晰改得比镜片窄。</span>
         </span>
       </li>
       <li id="ch05">
         <span class="no">第 5 篇</span>
         <span>
-          <strong>算例：5248×2624 与 1920×1920</strong>
+          <strong><a href="05-case-5k.html">算例：5248×2624 与 1920×1920</a></strong>
           <span class="goal">5248/2624 = 2，按等距柱状图盖住 360°×180°。5248/360 = 2624/180 ≈ 14.6 像素/度，横竖一样密。透视中心：焦距 ≈ 835 像素，视场 = 2·arctan(960/835) ≈ 98°，这时眼缓冲用 1920×1920。光学 FOV 若是 90°，屏幕中心约 16.8 像素/度，片子更稀，窗口里真实细节大约只有 1670 像素宽，画到 1920 会略糊，眼缓冲不要超过 1920。光学 FOV 若是 100°～110°，屏幕比片子更稀，又回到「眼缓冲约 1920、不要开到 2560」。</span>
         </span>
       </li>
       <li id="ch06">
         <span class="no">第 6 篇</span>
         <span>
-          <strong>透视投影的畸变</strong>
+          <strong><a href="06-perspective.html">透视投影的畸变</a></strong>
           <span class="goal">画面坐标大约是焦距乘 tan(角度)。一度所占用的像素随偏离中心变多，边缘被拉长，直线仍直。视场接近 90° 以上越来越亏。解释第 4 篇里 76° 与 90° 为什么不同：76° 只保证中心 1:1，边缘已经在放大片源。</span>
         </span>
       </li>
       <li id="ch07">
         <span class="no">第 7 篇</span>
         <span>
-          <strong>立方体、EAC、鱼眼、金字塔</strong>
+          <strong><a href="07-family.html">立方体、EAC、鱼眼、金字塔</a></strong>
           <span class="goal">立方体六个 90° 面，接缝处像素更密、脸中心更稀。EAC 把角度铺匀，同样像素下中心更清楚。鱼眼要带模型（等距、等立体角等），参数错了会扭。金字塔 / 偏置立方体把像素堆在眼前，转头快时背面糊。每种给优点、缺点和适合的播放场景。</span>
         </span>
       </li>
       <li id="ch08">
         <span class="no">第 8 篇</span>
         <span>
-          <strong>畸变怎么处理</strong>
+          <strong><a href="08-resample.html">畸变怎么处理</a></strong>
           <span class="goal">正确做法是反投影：眼睛射出一条射线，换算成片源坐标再采样，并开 mipmap，让缩小的地方不要闪。不要先拉成一张平面大图再贴第二次。极点缺的细节、透视边缘多花掉的像素，换投影或换存储方式才解决，锐化只让边缘更硬，不增加真实像素。</span>
         </span>
       </li>
       <li id="ch09">
         <span class="no">第 9 篇</span>
         <span>
-          <strong>镜片畸变</strong>
+          <strong><a href="09-lens.html">镜片畸变</a></strong>
           <span class="goal">桶形来自镜片，校正网格在运行时做。它不改变「全景存在哪种面上」。眼缓冲常常要比面板略大一点，是因为网格在中心会再采样一次。这段余量和片源 8K 不是同一件事。</span>
         </span>
       </li>
       <li id="ch10">
         <span class="no">第 10 篇</span>
         <span>
-          <strong>播放器旋钮对照表</strong>
+          <strong><a href="10-player.html">播放器旋钮对照表</a></strong>
           <span class="goal">投影类型、FOV、画面分辨率、单目 / 左右 / 上下。左右或上下立体会把宽或高拆成两半，像素/度跟着减半，第 4 篇的数要重算。表里写：动这个旋钮，清晰度、视场、几何谁变。</span>
         </span>
       </li>
       <li id="ch11">
         <span class="no">第 11 篇</span>
         <span>
-          <strong>自己算</strong>
+          <strong><a href="11-calculator.html">自己算</a></strong>
           <span class="goal">交互页输入片源宽高、横向覆盖角、纵向覆盖角、屏幕宽高、光学 FOV、是否立体。输出：片源像素/度、屏幕像素/度、建议眼缓冲、中心是否 1:1、富余还是不够。脚本用同一套公式，改顶部参数出图。</span>
         </span>
       </li>
     </ol>
 
     <footer class="site-foot">
-      <p>第 0–2 篇可以读。后面的篇章写完后会补上链接。</p>
+      <p>第 0–11 篇都可以读。从第 0 篇开始，或直接打开第 4、第 5、第 11 篇算配置。</p>
     </footer>
   </div>
 </body>

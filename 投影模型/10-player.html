@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 10 篇 · 播放器旋钮对照表</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        投影模型 · VR 全景
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="09-lens.html">第 9 篇</a>
+        <a href="10-player.html" aria-current="page">第 10 篇</a>
+        <a href="11-calculator.html">第 11 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 10 篇 · 动哪个会变糊 · 约 45 分钟</p>
+    <h1>播放器旋钮对照表</h1>
+    <p class="lede">播放器上有一排旋钮。动错一个，要么画面扭，要么变糊，要么视场变小。这一篇做一张对照表：动这个，清晰度、视场、几何谁变。再把立体片怎么把第 4 篇的 21.3 砍半，一步一步算明白。左右砍的是横向，上下砍的是纵向，两件事不要混。</p>
+    <div class="meta">
+      <span class="pill">先读：第 4 篇 · 7680 配 1920</span>
+      <span class="pill">下一篇：自己算</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：厨房里拧错旋钮</a></li>
+        <li><a href="#table">对照表：五个旋钮，三列结果</a></li>
+        <li><a href="#proj">投影类型：几何会变，视场不该变</a></li>
+        <li><a href="#fov">视场：必须对齐镜片</a></li>
+        <li><a href="#eye">画面分辨率：停在 1.0～1.3 倍</a></li>
+        <li><a href="#sbs">左右立体：宽度拆成两只眼</a></li>
+        <li><a href="#tb">上下立体：高度拆成两只眼</a></li>
+        <li><a href="#math">锁定算例：7680 被怎么砍</a></li>
+        <li><a href="#window">和屏幕 16.755 比：左右会糊</a></li>
+        <li><a href="#try">交互：单目、左右、上下</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：厨房里拧错旋钮</h2>
+    <p>灶台上有一排旋钮。有的管火，有的管灯，有的管抽油烟机。</p>
+    <p>你想把汤煮开。却去拧了灯。灯亮了，汤还是凉的。</p>
+    <p>播放器也是一排旋钮。名字看起来都和「画面」有关，干的活不一样。</p>
+    <p>投影类型管的是：球面上的点，怎么摊到一张扁图上。选错了，电线弯成弧，月亮变成椭圆。像把世界地图印成了另一套投影，海岸线会扭。</p>
+    <p>视场管的是：这一眼张开多大。它必须跟头显镜片张开的角度对齐。你把它拧窄，不是把格子挤密，是把已经画好的画再拉大，去填满镜片。世界会显得更大、更近，而且更糊。</p>
+    <p>画面分辨率管的是：中间那张眼缓冲画多大。太大，屏幕装不下，多出来的是插值。太小，位子不够，也糊。</p>
+    <p>立体管的是：一张文件里藏了两只眼。左右并排放，宽度被拆成两半。上下叠放，高度被拆成两半。一只眼实际拿到的像素变少。第 4 篇按整张 7680 算出的 21.3，这里要重算。</p>
+    <p>拧错旋钮的典型下场有三种：画面扭、画面糊、视场看起来变小。对照表就是为了少拧错。</p>
+    <figure>
+      <img src="assets/figures/ch10_knobs.png" alt="五个旋钮卡片：投影类型、视场、画面分辨率、左右立体、上下立体">
+      <figcaption>图 10-1　五个旋钮，各用一句话写「动它，谁变」。投影改几何。视场必须对齐镜片。分辨率停在屏幕附近。左右砍横向密度。上下砍纵向密度。</figcaption>
+    </figure>
+
+    <h2 id="table">对照表：五个旋钮，三列结果</h2>
+    <p>表有三列结果：清晰度、视场、几何。格子里写「会变」或「不该变」。下面每一行再拆开讲。</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>旋钮</th>
+            <th>清晰度</th>
+            <th>视场</th>
+            <th>几何</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>投影类型<br>（等距柱状、立方体、EAC、鱼眼）</td>
+            <td>会变：像素分配变了。EAC 比普通立方体的脸中心更密。</td>
+            <td>不该变。这个旋钮不负责张开角度。</td>
+            <td>会变。选错了，直线弯、圆变椭。</td>
+          </tr>
+          <tr>
+            <td>视场 FOV</td>
+            <td>间接会变：改窄等于把画面放大去填镜片，更糊，不是更清。</td>
+            <td>会变。必须对齐镜片，不要为了清晰去拧它。</td>
+            <td>世界的比例会错：东西显得更大或更小。</td>
+          </tr>
+          <tr>
+            <td>画面分辨率 / 眼缓冲</td>
+            <td>会变。停在屏幕的 1.0～1.3 倍。再大就亏。</td>
+            <td>不该变。它不管镜片张开多大。</td>
+            <td>一般不变。它不管直线弯不弯。</td>
+          </tr>
+          <tr>
+            <td>左右立体</td>
+            <td>会变。横向像素/度减半。第 4 篇的 21.3 变成 10.7。</td>
+            <td>不该变。两只眼仍看同一段角度。</td>
+            <td>一般不变。变的是每只眼拿到多少格子。</td>
+          </tr>
+          <tr>
+            <td>上下立体</td>
+            <td>会变。纵向像素/度减半。横向仍是原来的数。</td>
+            <td>不该变。</td>
+            <td>一般不变。不要把上下也说成「横向也砍半」。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>记一句口诀：投影管形状，视场管张角，分辨率管中间那张纸有多大，立体管一张纸怎么撕成两半。</p>
+
+    <h2 id="proj">投影类型：几何会变，视场不该变</h2>
+    <p>这一格写的是文件怎么把球面摊平。常见名字：等距柱状、立方体、等角立方体（EAC）、鱼眼。</p>
+    <p>选错了，播放器会按另一套摊法去读像素。墙上的直线会弯。圆会变成椭圆。像把一张墨卡托地图，硬按地球仪的经纬去贴，海岸对不齐。</p>
+    <p>清晰度也会跟着变，但变的不是「总共有多少像素」，而是「像素花在哪儿」。第 7 篇说过：普通立方体的脸中心更稀，边角更密；EAC 把同一面按角度重新铺，脸中心更密。所以换投影，正前方可能变清楚，也可能变糊，取决于你换成哪一种。</p>
+    <p>视场本身不该这个旋钮改。张开多大，是镜片的事，加上后面那个 FOV 旋钮。投影只回答：这一点在扁图的哪一个格子里。</p>
+    <div class="callout note">
+      <p>文件写的是等距柱状，播放器却当成立方体去拆六张脸。格子全对错位。这不是眼缓冲太小，是投影类型拧错了。</p>
+    </div>
+
+    <h2 id="fov">视场：必须对齐镜片</h2>
+    <p>头显镜片已经张开一个固定的角度。软件视场要跟它对上。</p>
+    <p>有人觉得画面糊，就把软件视场拧小。格子在数学上挤进更窄的角度，像素/度变大，看起来「更密」。这只是数学。镜片实际看见的角度没有变窄。</p>
+    <p>结果是：已经画好的那一块，被拉大去填满镜片。像把一张拍好的照片，用投影仪打到比照片更宽的墙上。墙上每一个人显得更大，边缘发虚。世界的比例错了，而且更糊。</p>
+    <p>专题从第 2 篇就锁死这句：视场用来和镜片对齐。清不清楚，看两边的像素/度够不够。不要为了清晰去改 FOV。</p>
+    <p class="formula">软件视场应对齐光学视场（镜片）</p>
+    <p>白话：这一眼张开多大，由眼镜说了算。播放器跟着报同一个数。报小了，不是变清晰，是把画放大。</p>
+
+    <h2 id="eye">画面分辨率：停在 1.0～1.3 倍</h2>
+    <p>眼缓冲是夹在片源和屏幕中间的那张图。播放器上常叫「画面分辨率」「渲染分辨率」「Eye Buffer」。</p>
+    <p>它相对屏幕，合适的余量大约是 <strong>1.0～1.3 倍</strong>。屏幕宽 1920 时：</p>
+    <p class="formula">1.3 × 1920 = 2496</p>
+    <p>白话：中间这张纸，最多比屏幕宽出三成。再大，屏幕没有位子可放，多出来的不是新细节，是插值。</p>
+    <p>和第 4 篇同一口径：</p>
+    <ul>
+      <li>始终不要超过 2496，所以 <strong>不要开到 2560</strong>。2560÷1920≈1.33，刚刚过线。</li>
+      <li>片源比屏幕富余或对齐（比值 ≥ 1）时，建议 <strong>1920</strong>。最多到 2496，再大就亏。</li>
+      <li>片源比屏幕稀（比值 &lt; 1）时，眼缓冲仍是 <strong>1920</strong>。再画大也变不出细节——窗口里根本没有那么多真实像素。</li>
+    </ul>
+    <p>像复印：原件只有这么清楚。你把中间稿印到比屏幕还大，再缩回屏幕，边缘不会凭空长出新字，只会发糊。</p>
+    <p>片源比屏幕稀的时候，加大眼缓冲救不了。立体把横向砍半之后，常常就会掉进这一档。下面两节把账算清楚。</p>
+
+    <h2 id="sbs">左右立体：宽度拆成两只眼</h2>
+    <p>左右立体，常写成 side-by-side。一张扁图里，左边是左眼，右边是右眼。像一本摊开的书，左右两页各画一只眼看见的世界。</p>
+    <p>文件总宽度没变。每一只眼只能拿到一半的宽度。高度不动。</p>
+    <p>拿锁定的片子：7680×3840，等距柱状，盖住 360°×180°。</p>
+    <p>单目时，整张给一只眼。横向像素沿 360° 铺匀：</p>
+    <p class="formula">7680 / 360 = 21.333333… ≈ 21.3 像素/度</p>
+    <p>白话：360 个小朋友分 7680 颗糖，每人 21 又 1/3 颗。这就是第 4 篇反复用的 21.3。</p>
+    <p>左右立体时，每只眼宽是一半：</p>
+    <p class="formula">7680 / 2 = 3840</p>
+    <p>高度仍是 3840。横向再除一次 360°：</p>
+    <p class="formula">3840 / 360 = 10.666666… ≈ 10.7 像素/度</p>
+    <p>白话：小朋友人数没变，糖只剩一半。每人正好少一半。10.666… 是 21.333… 的一半，不是大约一半，是整除后的干净结果。</p>
+    <p>纵向呢？高度没被拆，仍是 3840 盖住 180°：</p>
+    <p class="formula">3840 / 180 = 21.333333…</p>
+    <p>白话：抬头、低头这一边，格子还是原来那么密。被砍的只是左右转头那一边。</p>
+    <div class="callout note">
+      <p>左右立体 = 宽砍半，高不动。所以横向像素/度减半，纵向不动。第 4 篇拿 21.3 去跟屏幕比，立体片要把分子换成 10.7 再比一次。</p>
+    </div>
+
+    <h2 id="tb">上下立体：高度拆成两只眼</h2>
+    <p>上下立体，常写成 top-bottom。一张扁图里，上半是一只眼，下半是另一只眼。像上下铺的两张床，各睡一只眼。</p>
+    <p>文件总高度没变。每一只眼只能拿到一半的高度。宽度不动。</p>
+    <p>每只眼宽仍是 7680，高是一半：</p>
+    <p class="formula">3840 / 2 = 1920</p>
+    <p>横向仍按 360° 铺：</p>
+    <p class="formula">7680 / 360 = 21.333333…</p>
+    <p>白话：左右转头这一边，糖一颗都没少。和第 4 篇同一个 21.3。</p>
+    <p>纵向按 180° 铺：</p>
+    <p class="formula">1920 / 180 = 10.666666… ≈ 10.7 像素/度</p>
+    <p>白话：抬头、低头的那 180 个小朋友，糖只剩一半。纵向变稀。横向没有砍半。</p>
+    <p>常见口误：看见「立体」，就把横向也说成砍半。上下立体不是这样。它撕的是上下，不是左右。</p>
+    <div class="callout note">
+      <p>像切蛋糕。左右立体是竖着一刀，每一块变窄。上下立体是横着一刀，每一块变矮。窄了，左右方向的格子变少。矮了，上下方向的格子变少。不要把横刀说成竖刀。</p>
+    </div>
+
+    <h2 id="math">锁定算例：7680 被怎么砍</h2>
+    <p>把三行并排写一次。文件始终是 7680×3840，等距柱状，盖住 360°×180°。</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th></th>
+            <th>每只眼宽×高</th>
+            <th>横向像素/度</th>
+            <th>纵向像素/度</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>单目</td>
+            <td>7680×3840</td>
+            <td>7680÷360 = 21.333…</td>
+            <td>3840÷180 = 21.333…</td>
+          </tr>
+          <tr>
+            <td>左右</td>
+            <td>3840×3840</td>
+            <td>3840÷360 = 10.666…</td>
+            <td>3840÷180 = 21.333…（不动）</td>
+          </tr>
+          <tr>
+            <td>上下</td>
+            <td>7680×1920</td>
+            <td>7680÷360 = 21.333…（不动）</td>
+            <td>1920÷180 = 10.666…</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>10.666… 出现两次，位置不同。左右把它放在横向。上下把它放在纵向。判糊不糊的时候，我们拿<strong>横向</strong>去跟屏幕中心比。所以左右立体会改判语，上下立体不会改这条横向判语。</p>
+    <figure>
+      <img src="assets/figures/ch10_stereo.png" alt="三根柱：单目 21.3、左右横向 10.7、上下纵向 10.7，虚线是屏幕中心 16.8">
+      <figcaption>图 10-2　三根柱。左：单目横向 21.3。中：左右横向 10.7。右：上下纵向 10.7。青色虚线是屏幕中心约 16.8。左右那根矮过虚线，横向不够，会糊。上下那根画的是纵向；它的横向仍是 21.3，没有画在这三根里。</figcaption>
+    </figure>
+
+    <h2 id="window">和屏幕 16.755 比：左右会糊</h2>
+    <p>屏幕锁死：宽 1920，透视，视场 90°，只看中心。第 2 篇、第 4 篇用过同一组数。</p>
+    <p>半宽 960，半角 45°，tan 45° = 1，所以焦距 f = 960。中心每一度：</p>
+    <p class="formula">中心像素/度 = 960 × π / 180 ≈ 16.75516082</p>
+    <p>白话：正中间那 1°，大约摊到 16.8 个屏幕像素。口头说 16.8。脚本用完整的 π，锁住 16.755。</p>
+    <p>比值永远是这一句：</p>
+    <p class="formula">比值 = 横向像素/度 ÷ 屏幕中心像素/度</p>
+    <p>白话：片源左右方向这一度有几颗糖，屏幕这一度有几个位子。糖 ÷ 位子。切口和第 2 篇、第 4 篇相同：小于 1 放大；1 到 1.3（含两端）对齐；大于 1.3 缩小浪费。</p>
+    <h3>单目：和第 4 篇一致</h3>
+    <p class="formula">21.333333… ÷ 16.75516082 ≈ 1.27324</p>
+    <p>白话：约 1.27，落在 1.0～1.3，判<strong>对齐</strong>。窗口按中心密度折算的真实宽度：</p>
+    <p class="formula">1920 × 1.27324… ≈ 2445</p>
+    <p>屏幕只有 1920 个位子，片源略富余。这就是第 4 篇 90° 那一行。</p>
+    <h3>左右立体：分子砍半</h3>
+    <p class="formula">10.666666… ÷ 16.75516082 = 2 / π ≈ 0.63662</p>
+    <p>白话：糖只有位子的六成多。小于 1，判<strong>放大</strong>，会糊。2/π 不是凑巧，是 3840/360 再除以 960×π/180 化简后的干净分数。</p>
+    <p>窗口按中心密度折算的真实宽度：</p>
+    <p class="formula">1920 × 2 / π ≈ 1222.31</p>
+    <p>白话：这一眼真正用到的片源，左右大约只有 1222 个真实像素，却要去填 1920 个位子。像把 1222 宽的图拉到 1920。空档里的颜色是算出来的。</p>
+    <p>眼缓冲仍建议 <strong>1920</strong>。再加大也变不出细节。窗口里根本没有 1920 个真实横向像素。不要为了这个去把软件视场拧得比镜片窄，那是把糊再放大一遍。</p>
+    <h3>上下立体：横向没砍</h3>
+    <p>横向仍是 21.333…，比值仍约 <strong>1.273</strong>，判语仍是对齐。和第 4 篇同一行。</p>
+    <p>变的是纵向：10.666… 像素/度。抬头、俯仰那一边更稀。你若经常看天、看地，会觉得那一方向发虚。左右转头那一边，密度还是单目的数。</p>
+    <p>两种拆法要分开说。左右改横向比值。上下改纵向密度，不改这条横向比值。</p>
+
+    <h2 id="try">交互：单目、左右、上下</h2>
+    <p>三个按钮，默认单目。画布画出文件被怎么切，并写出横向像素/度、纵向像素/度、与 16.755 的横向比值、判语、建议眼缓冲 1920。</p>
+    <p>打开页面时先别点。单目比值约 <strong>1.27</strong>，判语对齐。再点「左右」：比值约 <strong>0.64</strong>，判语放大。点「上下」：横向比值回到约 1.27，纵向变成 10.67。</p>
+    <div class="playground">
+      <div class="actions">
+        <button type="button" id="btn-mono" class="primary">单目</button>
+        <button type="button" id="btn-sbs">左右</button>
+        <button type="button" id="btn-tb">上下</button>
+      </div>
+      <canvas id="player-demo" class="demo stack" width="820" height="460" aria-label="单目、左右、上下立体怎么切文件"></canvas>
+      <p class="readout" id="player-readout" aria-live="polite">点按钮后，这里给出横向像素/度、纵向像素/度、比值、判语和建议眼缓冲。</p>
+    </div>
+    <p>试这三下：</p>
+    <ul>
+      <li>停在单目。每只眼 7680×3840。横向 21.33，纵向 21.33。21.33÷16.76≈1.27，对齐。建议眼缓冲 1920。</li>
+      <li>点左右。每只眼 3840×3840。横向 10.67，纵向 21.33。10.67÷16.76≈0.64，放大。窗口折算宽约 1222。眼缓冲仍是 1920，再大变不出细节。</li>
+      <li>点上下。每只眼 7680×1920。横向仍 21.33，纵向 10.67。横向比值仍约 1.27，对齐。变稀的是抬头那一边。</li>
+    </ul>
+    <div class="callout note">
+      <p>判语切口是硬的：比值小于 1 放大；1 到 1.3 含端点对齐；大于 1.3 缩小浪费。比的始终是横向像素/度 ÷ 屏幕中心像素/度。上下立体纵向再稀，这条横向判语也不改口。</p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 投影模型
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch10_player.py</code></pre>
+      <p>会重画 <code>ch10_knobs.png</code>、<code>ch10_stereo.png</code>，以及你的 <code>ch10_my_stereo.png</code>。结尾打印单目比值约 1.27324、左右比值 2/π、窗口约 1222.31，然后打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch10_player.py"><code>code/ch10_player.py</code></a>，只改文件顶部「改这里」里面的 <code>MY_STEREO</code>。只能填「单目」「左右」「上下」。课文那两张对照图用写死的五个旋钮和三根柱，不跟这个值走。</p>
+    <figure>
+      <img src="assets/figures/ch10_my_stereo.png" alt="默认左右立体：文件竖切，横向约 10.67，比值约 0.64，判放大">
+      <figcaption>图 10-3　改这里的默认：左右。每只眼 3840×3840。横向 10.667，纵向 21.333，比值约 0.64，判放大，建议眼缓冲 1920。改成单目或上下再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_STEREO = "左右"</code>，先跑一次。横向约 10.67，比值约 0.64，判放大。对照正文 2/π 和窗口约 1222。</li>
+        <li>改成 <code>"单目"</code>。横向、纵向都是 21.33，比值约 1.27，回到对齐。这和第 4 篇 90° 那一行一致。</li>
+        <li>改成 <code>"上下"</code>。横向仍 21.33，比值仍约 1.27，对齐。纵向变成 10.67。图上三根柱里，中间那根纵向会矮下去。</li>
+        <li>不要改眼缓冲的建议。三种方式脚本都打印 1920。左右再稀，也不要把建议改成 2560。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 软件视场拧得比镜片窄，画面会更清晰吗？</summary>
+      <p>不会。镜片张开的角度没变。软件视场改窄，等于把已经画好的画面放大去填镜片。世界的比例会错，而且更糊。视场用来和镜片对齐。清不清楚，看两边的像素/度。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 屏幕 1920 宽，眼缓冲开到 2560 为什么亏？正确停在哪一段？</summary>
+      <p>合适余量是屏幕的 1.0～1.3 倍。1.3×1920=2496。2560÷1920≈1.33，过了 1.3。多出来的是插值不是新细节，拉大再缩小会更软。片源比屏幕稀时，加大也变不出细节。建议仍是 1920，不要开到 2560。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 7680×3840 的等距柱状，左右立体之后，每只眼的横向、纵向像素/度各是多少？</summary>
+      <p>每只眼 3840×3840。横向 3840÷360=10.666…，正好是单目 21.333… 的一半。纵向仍是 3840÷180=21.333…。被砍的只是横向。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 同一条片子改成上下立体，横向像素/度会砍半吗？判语跟左右一样吗？</summary>
+      <p>不会砍半。上下拆的是高度：每只眼 7680×1920。横向仍是 7680÷360=21.333…。纵向变成 1920÷180=10.666…。横向比值仍约 1.27，判对齐。左右立体横向比值约 0.64，判放大。两种拆法不要混。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 1920 宽、90° 透视、只看中心。左右立体的比值为什么等于 2/π？窗口折算宽大约多少？</summary>
+      <p>横向 3840÷360=10.666…。屏幕中心 960×π/180≈16.755。两数相除化简就是 2/π≈0.63662，小于 1，判放大。窗口折算宽 1920×2/π≈1222.31。眼缓冲仍建议 1920，再大变不出这 1222 之外的细节。</p>
+    </details>
+    <details class="quiz">
+      <summary>6. 投影类型这个旋钮，会改视场吗？它改的是什么？</summary>
+      <p>不该改视场。它改几何：选错了，直线弯、圆变椭。清晰度的像素分配也会变，例如 EAC 比普通立方体的脸中心更密。张开多大，留给视场那个旋钮去和镜片对齐。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>下一篇把这一篇的旋钮收成一个小计算器。改三个数：片源有多大、盖住多少度、屏幕和光学视场是多少，再勾上是否立体，直接给出像素/度、比值、建议眼缓冲。公式还是这一套，不再换口径。</p>
+    <p><a href="11-calculator.html">第 11 篇 · 自己算：改三个数就出建议</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="09-lens.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="11-calculator.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fffdf8";
+
+      var SRC_W = 7680;
+      var SRC_H = 3840;
+      var SCREEN_W = 1920;
+      var EYE = 1920;
+      var EYE_CAP = 2496;
+      var SCREEN_PPD = 960 * Math.PI / 180;
+
+      var canvas = document.getElementById("player-demo");
+      var readout = document.getElementById("player-readout");
+      var buttons = {
+        "单目": document.getElementById("btn-mono"),
+        "左右": document.getElementById("btn-sbs"),
+        "上下": document.getElementById("btn-tb")
+      };
+      var mode = "单目";
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 460;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function judge(ratio) {
+        if (ratio < 1) {
+          return {
+            name: "放大",
+            bg: "#fde8df",
+            color: WAVE,
+            detail: "横向比屏幕稀。一个片源像素被拉去盖住更多屏幕像素，会糊。"
+          };
+        }
+        if (ratio <= 1.3 + 1e-9) {
+          return {
+            name: "对齐",
+            bg: "#e5f3f1",
+            color: TEAL,
+            detail: "横向和屏幕中心差不多。多出来的一点留给滤波和镜片再采样。"
+          };
+        }
+        return {
+          name: "缩小浪费",
+          bg: "#fbf1dc",
+          color: WAVE,
+          detail: "横向比屏幕密得超过约 1.3 倍。多余细节屏幕看不见。"
+        };
+      }
+
+      function pack(kind) {
+        var eyeW = SRC_W;
+        var eyeH = SRC_H;
+        var split = "整张给一只眼";
+        if (kind === "左右") {
+          eyeW = SRC_W / 2;
+          split = "宽度拆成两半";
+        } else if (kind === "上下") {
+          eyeH = SRC_H / 2;
+          split = "高度拆成两半";
+        }
+        var hPpd = eyeW / 360;
+        var vPpd = eyeH / 180;
+        var ratio = hPpd / SCREEN_PPD;
+        return {
+          kind: kind,
+          eyeW: eyeW,
+          eyeH: eyeH,
+          split: split,
+          hPpd: hPpd,
+          vPpd: vPpd,
+          ratio: ratio,
+          windowW: SCREEN_W * ratio,
+          verdict: judge(ratio)
+        };
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        var rr = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rr);
+        ctx.arcTo(x + w, y + h, x, y + h, rr);
+        ctx.arcTo(x, y + h, x, y, rr);
+        ctx.arcTo(x, y, x + w, y, rr);
+        ctx.closePath();
+      }
+
+      function drawFile(ctx, x, y, w, h, p) {
+        ctx.fillStyle = "#f7f1e8";
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.5;
+        roundRect(ctx, x, y, w, h, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        if (p.kind === "左右") {
+          ctx.fillStyle = "rgba(194, 77, 40, 0.55)";
+          ctx.fillRect(x + 1, y + 1, w / 2 - 1, h - 2);
+          ctx.fillStyle = "rgba(14, 107, 102, 0.28)";
+          ctx.fillRect(x + w / 2, y + 1, w / 2 - 1, h - 2);
+          ctx.strokeStyle = INK;
+          ctx.beginPath();
+          ctx.moveTo(x + w / 2, y);
+          ctx.lineTo(x + w / 2, y + h);
+          ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.font = "13px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("左眼 3840×3840", x + w / 4, y + h / 2);
+          ctx.fillText("右眼 3840×3840", x + 3 * w / 4, y + h / 2);
+        } else if (p.kind === "上下") {
+          ctx.fillStyle = "rgba(194, 77, 40, 0.55)";
+          ctx.fillRect(x + 1, y + 1, w - 2, h / 2 - 1);
+          ctx.fillStyle = "rgba(14, 107, 102, 0.28)";
+          ctx.fillRect(x + 1, y + h / 2, w - 2, h / 2 - 1);
+          ctx.strokeStyle = INK;
+          ctx.beginPath();
+          ctx.moveTo(x, y + h / 2);
+          ctx.lineTo(x + w, y + h / 2);
+          ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.font = "13px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("上眼 7680×1920", x + w / 2, y + h / 4);
+          ctx.fillText("下眼 7680×1920", x + w / 2, y + 3 * h / 4);
+        } else {
+          ctx.fillStyle = "rgba(14, 107, 102, 0.32)";
+          ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+          ctx.fillStyle = INK;
+          ctx.font = "14px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("单目整张 7680×3840", x + w / 2, y + h / 2);
+        }
+      }
+
+      function drawBar(ctx, x, y, maxW, h, value, maxVal, color, label) {
+        var w = Math.max(8, (value / maxVal) * maxW);
+        ctx.fillStyle = "#f7f1e8";
+        ctx.fillRect(x, y, maxW, h);
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = "rgba(28,25,21,0.28)";
+        ctx.strokeRect(x + 0.5, y + 0.5, maxW - 1, h - 1);
+        ctx.fillStyle = INK;
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, x, y - 10);
+        ctx.textAlign = "right";
+        ctx.fillText(value.toFixed(2), x + maxW, y - 10);
+      }
+
+      function draw() {
+        var p = pack(mode);
+        var v = p.verdict;
+
+        Object.keys(buttons).forEach(function (key) {
+          buttons[key].className = key === mode ? "primary" : "";
+        });
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(mode + "　" + p.split + "　每只眼 " + p.eyeW.toFixed(0) + "×" + p.eyeH.toFixed(0), 16, 24);
+        ctx.font = "600 14px sans-serif";
+        ctx.fillStyle = v.color;
+        ctx.fillText(v.name + "　　横向比值 " + p.ratio.toFixed(2) + "　　建议眼缓冲 " + EYE, 16, 46);
+
+        var boxW = Math.min(W - 32, 720);
+        var boxH = Math.min(H * 0.38, 168);
+        var boxX = (W - boxW) / 2;
+        var boxY = 62;
+        drawFile(ctx, boxX, boxY, boxW, boxH, p);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("文件 7680×3840，等距柱状，盖住 360°×180°", W / 2, boxY + boxH + 18);
+
+        var barX = 110;
+        var barW = W - barX - 24;
+        var barH = 22;
+        var y0 = boxY + boxH + 48;
+        var maxVal = 24;
+        drawBar(ctx, barX, y0, barW, barH, p.hPpd, maxVal, WAVE, "横向像素/度");
+        drawBar(ctx, barX, y0 + 52, barW, barH, p.vPpd, maxVal, MUTED, "纵向像素/度");
+        drawBar(ctx, barX, y0 + 104, barW, barH, SCREEN_PPD, maxVal, TEAL, "屏幕中心 16.755");
+
+        var markX = barX + (SCREEN_PPD / maxVal) * barW;
+        ctx.strokeStyle = TEAL;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(markX, y0 - 6);
+        ctx.lineTo(markX, y0 + 104 + barH + 4);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        readout.style.background = v.bg;
+        readout.textContent =
+          mode + "。每只眼 " + p.eyeW.toFixed(0) + "×" + p.eyeH.toFixed(0) + "。" +
+          "横向 " + p.hPpd.toFixed(3) + " 像素/度，纵向 " + p.vPpd.toFixed(3) + " 像素/度。" +
+          "屏幕中心 " + SCREEN_PPD.toFixed(3) + "。" +
+          "横向比值 " + p.hPpd.toFixed(3) + " ÷ " + SCREEN_PPD.toFixed(3) + " = " + p.ratio.toFixed(3) + "。" +
+          "窗口折算宽约 " + p.windowW.toFixed(1) + "。" +
+          "判语：" + v.name + "。" + v.detail +
+          "建议眼缓冲 " + EYE + "（最多到 " + EYE_CAP + "，不要开到 2560）。";
+      }
+
+      Object.keys(buttons).forEach(function (key) {
+        buttons[key].addEventListener("click", function () {
+          mode = key;
+          draw();
+        });
+      });
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

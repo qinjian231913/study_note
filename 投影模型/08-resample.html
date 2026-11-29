@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 8 篇 · 畸变怎么处理，什么处理不了</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        投影模型 · VR 全景
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="07-family.html">第 7 篇</a>
+        <a href="08-resample.html" aria-current="page">第 8 篇</a>
+        <a href="09-lens.html">第 9 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 8 篇 · 采样只采一次 · 约 55 分钟</p>
+    <h1>畸变怎么处理，什么处理不了</h1>
+    <p class="lede">有人先把全景拉成一张很大的平面图，再缩小贴到眼镜上。画面变软，细条还会闪。锐化滤镜把边缘加硬，细节并没有回来。这一篇把正确做法说成一句话：眼缓冲里每一个像素，先问「这一眼望向哪」，从片源只采一次。缩小的地方开 mipmap。极点缺的睫毛、透视边缘多花掉的空档，换存储或换投影才治；锐化治不了。</p>
+    <div class="meta">
+      <span class="pill">先读：第 3 篇 · 等距柱状图，第 7 篇 · 投影家族</span>
+      <span class="pill">下一篇：镜片畸变</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：先拉平再缩小，画面变软还闪</a></li>
+        <li><a href="#ray">正确做法：反投影，只采一次</a></li>
+        <li><a href="#erp">等距柱状图：经纬度怎么换成 x、y</a></li>
+        <li><a href="#once">并排看：一条射线，对上两次缩放</a></li>
+        <li><a href="#mip">缩小的地方要开 mipmap</a></li>
+        <li><a href="#stripe">好算的小例子：黑白黑白变成灰</a></li>
+        <li><a href="#cant">什么处理不了</a></li>
+        <li><a href="#try">交互：只采一次，还是先放大再缩小</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：先拉平再缩小，画面变软还闪</h2>
+    <p>你戴上眼镜，播一条 360 视频。有人想了个「省事」的办法：先把整张全景像摊饼一样拉成一张很大的平面图，再把这张大图缩小、裁一块，贴到眼前的屏幕上。</p>
+    <p>画面立刻变软。远处的电线、窗框、字幕边缘发虚。头稍微转一下，细条纹还会一闪一闪，像旧电视的细格子在抖。</p>
+    <p>于是有人再加一道锐化滤镜。边缘是硬了，像用铅笔把轮廓描粗。可是电线中间缺掉的那一截没有回来。描粗不是把格子补回去。</p>
+    <p>这件事和第 1 篇说的是同一句话，只是把原因说成<strong>采样次数</strong>：中间多缩放一次，细节就被平均掉一次。第 1 篇用相片和相框讲「变软」。这一篇用黑白四格，把「平均掉」算给你看。</p>
+    <div class="callout note">
+      <p>采样，就是到一张图的某个位置，问它是什么颜色。问一次，还是原来那一格。问完再缩放、再问一次，两次的答案会被揉在一起。揉过的细条，锐化也变不回黑白相间。</p>
+    </div>
+
+    <h2 id="ray">正确做法：反投影，只采一次</h2>
+    <p>眼镜里真正要画的，是第 1 篇说的那张<strong>眼缓冲</strong>：一只眼睛一张平面图。正确做法不是先把球摊成一张更大的平面，而是反过来问。</p>
+    <p>眼缓冲里每一个像素，都先问一句：「这一眼望向哪？」</p>
+    <ol>
+      <li>从眼睛射出一条射线。像用手电筒从瞳孔往外照。</li>
+      <li>射线撞上球面。撞到的那一点，有经度，有纬度。</li>
+      <li>经度和纬度换成片源上的坐标。片源是那张包住地球仪的皮。</li>
+      <li>只在这个坐标上采一次颜色，写进眼缓冲这一格。</li>
+    </ol>
+    <p>这一串叫<strong>反投影</strong>。白话：不要把世界先洗成一张大照片再缩小。要让每一格屏幕像素自己去球上领颜色。领一次就停。</p>
+    <p>像在图书馆找一句话。正确做法是按目录翻到那一页，抄这一句。错误做法是先把整架书复印成一本更厚的合订本，再从合订本里缩印一页给你。多复印一次，字就会糊一档。</p>
+
+    <h2 id="erp">等距柱状图：经纬度怎么换成 x、y</h2>
+    <p>第 3 篇把那张 2:1 的 360 图叫等距柱状图。横轴盖住一圈 360°，纵轴盖住从北极到南极的 180°。射线撞到球面上的那一点，经度写成 λ（lambda），纬度写成 φ（phi）。图宽 W，图高 H。像素坐标是：</p>
+    <p class="formula">x = (λ + 180) / 360 × W</p>
+    <p>白话：横向把一圈 360° 铺满图宽。经度从 −180° 数到 180°。加上 180 是为了让最左边从 0 开始。再除以 360，得到「走到了图宽的几分之几」，乘上 W，就是第几列。</p>
+    <p class="formula">y = (90 − φ) / 180 × H</p>
+    <p>白话：纵向把从北极到南极的 180° 铺满图高。北极 φ = 90 落在 y = 0，也就是图的最上一行。赤道 φ = 0 落在 y = H/2，图的半腰。南极 φ = −90 落在 y = H，最下一行。用 90 去减纬度，是因为图从上往下数，而纬度从上往下是从 90 降到 −90。</p>
+    <p>举例锁死。W = 7680，H = 3840。这就是口头上常说的 8K 全景。</p>
+    <div class="callout note">
+      <p><strong>正前方。</strong>λ = 0，φ = 0。</p>
+      <ul>
+        <li>x = (0 + 180) / 360 × 7680 = 180/360 × 7680 = 0.5 × 7680 = <strong>3840</strong></li>
+        <li>y = (90 − 0) / 180 × 3840 = 90/180 × 3840 = 0.5 × 3840 = <strong>1920</strong></li>
+      </ul>
+      <p>图的正中心。你脸朝前、眼看地平线，射线打在赤道上、经度 0 那一点。</p>
+      <p><strong>正东方。</strong>λ = 90，φ = 0。</p>
+      <ul>
+        <li>x = (90 + 180) / 360 × 7680 = 270/360 × 7680 = 0.75 × 7680 = <strong>5760</strong></li>
+        <li>y 仍是 <strong>1920</strong>。还在赤道上，只是往右走了四分之一圈。</li>
+      </ul>
+      <p><strong>北极。</strong>φ = 90，经度随便。</p>
+      <ul>
+        <li>y = (90 − 90) / 180 × 3840 = <strong>0</strong></li>
+      </ul>
+      <p>整行都是同一个点。第 3 篇说过：极点不是像素更少，是一整行像素浪费地挤在一个小圈上。公式在这里对上了——不管 λ 填多少，y 都是 0，你采到的都是图最上面那一行里的格子，它们在球面上挤成一个点。</p>
+    </div>
+    <p>经度变、纬度不变，点在图上左右滑。纬度变、经度不变，点在图上上下滑。北极那一行比较特别：左右滑只是在同一点上换列，风景不会变出新的睫毛。</p>
+
+    <h2 id="once">并排看：一条射线，对上两次缩放</h2>
+    <p>左边是反投影。眼睛、球面、片源排成一条线。每一格只问一次。右边是错误流水线：片源先被拉成一张很大的平面图，再缩进眼缓冲。多出来的那一次缩放，就是变软和闪的入口。</p>
+    <figure>
+      <img src="assets/figures/ch08_once.png" alt="左边射线直接采片源，右边先拉成大平面再缩到眼缓冲">
+      <figcaption>图 8-1　左：眼缓冲每一格射出一条射线，撞上球面，换成片源坐标，只采一次。右：先把全景拉成很大的平面图，再缩小贴到眼缓冲。箭头写的是「拉大」和「再缩小」。不要用真实照片，格子本身就能说明次数。</figcaption>
+    </figure>
+    <p>看图时盯两处：</p>
+    <ul>
+      <li>左边只有一支陶土色箭头，从眼睛通到片源。次数是 1。</li>
+      <li>右边有两支箭头。第一次把图拉大，第二次把图缩小。每一次都会把邻近格子的颜色揉一揉。揉两次，细条先裂开，再被平均成灰。</li>
+    </ul>
+
+    <h2 id="mip">缩小的地方要开 mipmap</h2>
+    <p>就算你已经改成反投影，还有一种糊和闪会从「缩得太狠」里冒出来。</p>
+    <p>有时候这一眼要看的范围，比片源上一个像素大得多。比如你远远看一条很密的百叶窗。眼缓冲这一格，对应片源上好长一串黑白格子。若你只在大图上跳着采——这里戳一下、隔几格再戳一下——采到的可能是黑，下一帧头微微一动，又采到白。细条纹就随着头的微小转动一闪一闪。</p>
+    <p>mipmap 的白话：事先做好一叠越来越小的副本，像一叠缩小的地图。最大的那张是原图。下一张把每 2×2 格合成 1 格。再下一张再合成。这一眼要看的范围比一个像素大得多时，去拿已经合并好的那一层，而不是在大图上跳着采。</p>
+    <p>像看城市地图。你若要看整个区，不会拿 1:500 的巷子图用眼睛跳着扫。你会抽出那张已经印好的区级图。区级图上，每条小巷已经被印成一条灰线，不会这一帧看见黑墙、下一帧看见白窗。</p>
+    <div class="callout note">
+      <p>mipmap 救的是「缩得太狠时的闪」。它不能把极点上并不存在的睫毛变出来。缩小用对的层，是为了不跳着采；极点那一行本来就是同一个点被拉成一行，换一层副本也变不出新细节。</p>
+    </div>
+    <p>不要先拉成一张平面大图再贴第二次。每多缩放一次，细节就被平均掉一次。第 1 篇把这句话说成流水线。这里把它说成采样次数：只采一次，是上限；中间多问一次，就多平均一次。</p>
+
+    <h2 id="stripe">好算的小例子：黑白黑白变成灰</h2>
+    <p>不拿真实照片。用四个数就够。</p>
+    <p>假设真实细节是 4 个像素里的黑白相间：<strong>黑白黑白</strong>。写成数：0、1、0、1。0 是黑，1 是白。</p>
+    <ul>
+      <li><strong>只采一次。</strong>盯住这四格，还是黑白黑白。细条还在。</li>
+      <li><strong>先放大到 8 格再缩回 4 格。</strong>放大时每格裂成两格：黑黑、白白、黑黑、白白。缩回来时，滤波窗口常常骑在黑白交界上：左边那格的右半边，碰上右边那格的左半边，两两取平均。0 和 1 的平均是 0.5。四格都变成灰。细条没了。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch08_stripe.png" alt="黑白黑白放大成八格再平均成灰色">
+      <figcaption>图 8-2　第一行 4 格：0 1 0 1。第二行裂成 8 格：0 0 1 1 0 0 1 1。第三行缩回 4 格，相邻平均之后四个 0.5。标出的是数字，不是照片。锐化会把灰块的边描硬，变不回 0 和 1。</figcaption>
+    </figure>
+    <p>这就是「画面变软」在算术里的样子。细条不是被擦掉，是被两边的颜色拽到中间。锐化滤镜看见一块灰，只能把灰块的边加硬。它不知道原来是黑白黑白。</p>
+    <p>脚本里把这个小数组画出来。交互那一节可以按两个按钮，看「细条还在」和「细条被平均掉了」来回切换。</p>
+
+    <h2 id="cant">什么处理不了</h2>
+    <p>反投影加 mipmap，处理的是「采的方式」。下面三件事，不是采的方式能变出来的。</p>
+    <h3>极点缺的细节</h3>
+    <p>等距柱状图把一整行像素贴在一个点上。第 3 篇「为什么抬头会糊」写过口诀：赤道老实，两极浪费；糊在抬头，不在缺行。</p>
+    <p>那些多出来的像素是拉伸，不是新的睫毛。北极在球面上就是一个点。图的最上一行有 7680 个格子，它们说的是同一句话。锐化只让边缘更硬，不增加真实像素。要换存储方式——比如第 7 篇的立方体、EAC——才能少浪费。少浪费的意思是：别再拿一整行去描述一个点，把格子分给真正张开的那一段风景。</p>
+    <h3>透视边缘多花掉的像素</h3>
+    <p>第 2 篇和第 6 篇讲过：透视画面边上一度占了更多屏幕像素，片源那一度并没有变多。多出来的是空档里算出来的颜色。</p>
+    <p>像隔着一块平板玻璃看窗外。正中间格子还老实。越靠边，视线越斜，同一度风景在玻璃上被拉得更长。屏幕在边上很密，片子在边上没有变密。锐化救不回来。换投影或换存储，才能让中心少吃亏——把格子从边上挪回你常看的正前方。</p>
+    <h3>镜片校不正的几何</h3>
+    <p>镜片是另一套弯。它把你看见的形状扭一扭，像透过玻璃瓶底看格子。这一套弯不能靠换全景投影来治。播放器会另铺一张网格去扳。怎么扳，留给第 9 篇。这里只要记住：片源怎么存在球上，和镜片怎么把屏扭弯，是两件事。</p>
+    <div class="callout note">
+      <p>能处理的：采几次、缩的时候用哪一层地图。处理不了的：片子里本来就没有的细节，以及镜片自己的弯。锐化不属于「能处理」，它只改边缘的软硬。</p>
+    </div>
+
+    <h2 id="try">交互：只采一次，还是先放大再缩小</h2>
+    <p>上面两个按钮管 8 列小格子。原始细节是黑白相间的 4 格。按「只采一次」，仍是黑白黑白，读数写「细条还在」。按「先放大再缩小」，先显示裂成 8 格，再显示平均后的 4 格灰色，读数写「细条被平均掉了」。</p>
+    <p>下面两个滑块是这一眼的经度和纬度。默认都是 0，对应正前方、看地平线。读数写出等距柱状图上的 x、y。图宽 7680，图高 3840。默认 x = 3840，y = 1920。画布下半部分用一个 2:1 的长方形标出这个点。</p>
+    <div class="playground">
+      <div class="actions">
+        <button type="button" id="mode-once" class="primary">只采一次</button>
+        <button type="button" id="mode-twice">先放大再缩小</button>
+      </div>
+      <canvas id="resample-demo" class="demo stack" width="820" height="460" aria-label="采样次数和经纬度换算"></canvas>
+      <div class="controls">
+        <label for="lon">经度 λ</label>
+        <input id="lon" type="range" min="-180" max="180" step="1" value="0">
+        <output id="lon-out" for="lon">0°</output>
+
+        <label for="lat">纬度 φ</label>
+        <input id="lat" type="range" min="-90" max="90" step="1" value="0">
+        <output id="lat-out" for="lat">0°</output>
+      </div>
+      <p class="readout" id="stripe-readout" aria-live="polite">细条还在。</p>
+      <p class="readout" id="erp-readout" aria-live="polite">W=7680，H=3840。x=3840，y=1920。</p>
+    </div>
+    <p>打开页面时先别拖。按钮停在「只采一次」，滑块都是 0。格子是黑白黑白，点在长方形正中心。然后可以试这几组：</p>
+    <ul>
+      <li>按「先放大再缩小」。上面出现 8 格黑黑白白，下面变成四块灰。读数改成「细条被平均掉了」。</li>
+      <li>经度拖到 90，纬度不动。x 变成 5760，y 仍是 1920。点沿赤道滑到右侧四分之三处。这就是正东方。</li>
+      <li>纬度拖到 90，经度随便拖。y 始终是 0，点贴在长方形最上沿。左右拖只换列，不换点——整行都是北极那一个点。</li>
+      <li>纬度拖到 −90。y 变成 3840，点贴在最下沿。南极同样是一行挤成一个点。</li>
+    </ul>
+    <div class="callout note">
+      <p>滑块把纬度调到 90，x 仍会随经度变。这是图上的列号在变，不是球上出现了新的风景。第 3 篇已经强调过：极点是像素浪费地挤在小圈上，不是像素更少。</p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 投影模型
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch08_resample.py</code></pre>
+      <p>会重画 <code>ch08_once.png</code>、<code>ch08_stripe.png</code>，以及你的 <code>ch08_my_ray.png</code>。结尾打印正前方 3840、1920，正东方 5760、1920，北极 y=0，以及四个 0.5，然后打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch08_resample.py"><code>code/ch08_resample.py</code></a>，只改文件顶部「改这里」里面的两个数。课文那两张对照图用写死的黑白格子和左右对照，不跟这两个数走。</p>
+    <figure>
+      <img src="assets/figures/ch08_my_ray.png" alt="默认经度 0 纬度 0 时，等距柱状图坐标 x=3840、y=1920">
+      <figcaption>图 8-3　改这里的默认：经度 0°、纬度 0°。射线打在赤道正前方，x = 3840，y = 1920。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_LON</code> 改成 90，<code>MY_LAT</code> 保持 0。x 变成 5760，y 仍是 1920。对照正文里的正东方。</li>
+        <li>改回 0 和 0。回到图的正中心。这是课文的默认。</li>
+        <li>把 <code>MY_LAT</code> 改成 90，经度改成 45 或 −120，各跑一次。两次的 y 都是 0。北极那一行，经度怎么改都在图的最上沿。</li>
+        <li>把 <code>MY_LAT</code> 改成 −90。y 变成 3840。南极在最下一行。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 有人先把全景拉成一张很大的平面图，再缩小贴到眼镜上。画面为什么变软？锐化为什么救不回来？</summary>
+      <p>每多缩放一次，邻近格子的颜色就会被平均一次。细条先裂开，再被揉成灰。锐化只让灰块的边缘更硬，不把 0.5 变回 0 和 1，也不增加真实像素。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 反投影在干什么？请按「眼睛 → 射线 → 球面 → 片源」说一遍。</summary>
+      <p>眼缓冲里每一个像素先问「这一眼望向哪」。从眼睛射出一条射线，射线撞上球面，得到经度和纬度，再换算成片源上的坐标，只采一次。不要先摊成大平面再贴第二次。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. W=7680，H=3840。正前方 λ=0、φ=0 的 x、y 是多少？正东方 λ=90、φ=0 呢？</summary>
+      <p>正前方：x = (0+180)/360×7680 = 3840，y = (90−0)/180×3840 = 1920，图的正中心。正东方：x = (90+180)/360×7680 = 5760，y 仍是 1920。还在赤道上，往右走了四分之一圈。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 北极 φ=90，为什么说「整行都是同一个点」？这和「抬头糊是因为极点没像素」冲突吗？</summary>
+      <p>y = (90−90)/180×H = 0。不管经度是多少，都落在图的最上一行。球面上北极是一个点，一行格子挤在这个点上。第 3 篇的口径是：不是像素更少，是像素浪费地挤在小圈上。那些多出来的格子是拉伸，不是新的睫毛。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 真实细节是 0、1、0、1。只采一次还是什么？先裂成 8 格再两两平均呢？</summary>
+      <p>只采一次仍是黑白黑白，细条还在。先放大成 0 0 1 1 0 0 1 1，再相邻平均，得到四个 0.5，细条被平均掉了。这就是中间多缩放一次会变软，在四个数上的样子。</p>
+    </details>
+    <details class="quiz">
+      <summary>6. mipmap 是什么？它能补上极点缺的睫毛吗？透视边缘多花掉的像素呢？</summary>
+      <p>事先做好一叠越来越小的副本。这一眼要看的范围比一个像素大得多时，去拿已经合并好的那一层，避免在大图上跳着采、细条闪烁。补不了极点：那里本来就没有新细节。也补不了透视边缘：边上多出来的是空档里算出来的颜色。这两件事要换存储或换投影。镜片那一套弯留给第 9 篇，不能靠换全景投影来治。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>下一篇把镜片单独拆开。桶形来自镜片，校正网格在运行时做。它不改变「全景存在哪种面上」。眼缓冲常常要比面板略大一点，是因为网格在中心会再采样一次。这段余量和片源 8K 不是同一件事。</p>
+    <p><a href="09-lens.html">第 9 篇 · 镜片畸变和内容投影是两件事</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="07-family.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="09-lens.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var W = 7680;
+      var H = 3840;
+
+      var canvas = document.getElementById("resample-demo");
+      var btnOnce = document.getElementById("mode-once");
+      var btnTwice = document.getElementById("mode-twice");
+      var lonEl = document.getElementById("lon");
+      var latEl = document.getElementById("lat");
+      var lonOut = document.getElementById("lon-out");
+      var latOut = document.getElementById("lat-out");
+      var stripeRead = document.getElementById("stripe-readout");
+      var erpRead = document.getElementById("erp-readout");
+      var mode = "once";
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 460;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function cellColor(v) {
+        if (v <= 0.05) return INK;
+        if (v >= 0.95) return "#f4efe6";
+        return "#9aa0a0";
+      }
+
+      function drawRow(ctx, x, y, w, h, values, labels) {
+        var n = values.length;
+        var cw = w / 8;
+        var span = (n === 8) ? 1 : 2;
+        var i;
+        for (i = 0; i < n; i++) {
+          var x0 = x + i * span * cw;
+          var ww = span * cw - 6;
+          ctx.fillStyle = cellColor(values[i]);
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1.2;
+          roundRect(ctx, x0 + 3, y, ww, h, 8);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = values[i] <= 0.05 ? "#f4efe6" : INK;
+          ctx.font = "12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(labels[i], x0 + 3 + ww / 2, y + h / 2);
+        }
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        var rr = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rr);
+        ctx.arcTo(x + w, y + h, x, y + h, rr);
+        ctx.arcTo(x, y + h, x, y, rr);
+        ctx.arcTo(x, y, x + w, y, rr);
+        ctx.closePath();
+      }
+
+      function erpXY(lon, lat) {
+        var x = (lon + 180) / 360 * W;
+        var y = (90 - lat) / 180 * H;
+        return { x: x, y: y };
+      }
+
+      function drawErp(ctx, left, top, rw, rh, lon, lat) {
+        ctx.fillStyle = "#fffdf8";
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(left, top, rw, rh);
+        ctx.strokeRect(left, top, rw, rh);
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(left + rw / 2, top);
+        ctx.lineTo(left + rw / 2, top + rh);
+        ctx.moveTo(left, top + rh / 2);
+        ctx.lineTo(left + rw, top + rh / 2);
+        ctx.stroke();
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText("−180°", left + 22, top + rh + 16);
+        ctx.fillText("0°", left + rw / 2, top + rh + 16);
+        ctx.fillText("180°", left + rw - 18, top + rh + 16);
+        ctx.textAlign = "right";
+        ctx.fillText("北极", left - 8, top + 12);
+        ctx.fillText("赤道", left - 8, top + rh / 2 + 4);
+        ctx.fillText("南极", left - 8, top + rh - 2);
+
+        var u = (lon + 180) / 360;
+        var v = (90 - lat) / 180;
+        var px = left + u * rw;
+        var py = top + v * rh;
+        ctx.fillStyle = WAVE;
+        ctx.beginPath();
+        ctx.arc(px, py, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      function draw() {
+        var lon = Number(lonEl.value);
+        var lat = Number(latEl.value);
+        var xy = erpXY(lon, lat);
+        lonOut.textContent = lon.toFixed(0) + "°";
+        latOut.textContent = lat.toFixed(0) + "°";
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var width = S.width;
+        var height = S.height;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(mode === "once" ? "只采一次" : "先放大再缩小", 16, 24);
+
+        var rowX = 16;
+        var rowW = width - 32;
+        var rowH = 44;
+        if (mode === "once") {
+          ctx.fillStyle = MUTED;
+          ctx.font = "12px sans-serif";
+          ctx.fillText("原始 4 格，盯住不放", 16, 48);
+          drawRow(ctx, rowX, 58, rowW, rowH, [0, 1, 0, 1], ["0 黑", "1 白", "0 黑", "1 白"]);
+          stripeRead.style.background = "#e5f3f1";
+          stripeRead.textContent = "细条还在。盯住这四格，还是黑白黑白。采样次数是 1。";
+        } else {
+          ctx.fillStyle = MUTED;
+          ctx.font = "12px sans-serif";
+          ctx.fillText("中间一步：裂成 8 格", 16, 48);
+          drawRow(ctx, rowX, 56, rowW, 36, [0, 0, 1, 1, 0, 0, 1, 1], ["0", "0", "1", "1", "0", "0", "1", "1"]);
+          ctx.fillText("缩回来：两两平均，四格全灰", 16, 108);
+          drawRow(ctx, rowX, 116, rowW, 36, [0.5, 0.5, 0.5, 0.5], ["0.5", "0.5", "0.5", "0.5"]);
+          stripeRead.style.background = "#fde8df";
+          stripeRead.textContent = "细条被平均掉了。先放大再缩小，0 和 1 揉成 0.5。锐化加硬边缘，变不回黑白。";
+        }
+
+        var boxTop = mode === "once" ? 128 : 172;
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("等距柱状图上的点　7680 × 3840", 16, boxTop);
+
+        var left = 64;
+        var top = boxTop + 14;
+        var rw = width - left - 20;
+        var rh = Math.max(70, height - top - 28);
+        rh = Math.min(rh, rw / 2);
+        drawErp(ctx, left, top, rw, rh, lon, lat);
+
+        var note = "λ=" + lon.toFixed(0) + "°，φ=" + lat.toFixed(0) + "°  →  x=" + xy.x.toFixed(1) + "，y=" + xy.y.toFixed(1);
+        if (lat === 90) {
+          note += "。北极：整行都是同一个点。";
+        } else if (lat === -90) {
+          note += "。南极：整行都是同一个点。";
+        }
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(note, 16, Math.min(height - 8, top + rh + 18));
+
+        erpRead.style.background = "#e5f3f1";
+        erpRead.textContent =
+          "W=7680，H=3840。x = (λ+180)/360×W = " + xy.x.toFixed(1) +
+          "，y = (90−φ)/180×H = " + xy.y.toFixed(1) +
+          "。" + (lat === 90 || lat === -90 ? "极点那一行是拉伸，不是新的睫毛。" : "默认正前方是 x=3840，y=1920。");
+      }
+
+      function setMode(next) {
+        mode = next;
+        btnOnce.className = next === "once" ? "primary" : "";
+        btnTwice.className = next === "twice" ? "primary" : "";
+        draw();
+      }
+
+      btnOnce.addEventListener("click", function () { setMode("once"); });
+      btnTwice.addEventListener("click", function () { setMode("twice"); });
+      lonEl.addEventListener("input", draw);
+      latEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>自己算：改数字就出建议</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        投影模型 · VR 全景
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="10-player.html">第 10 篇</a>
+        <a href="11-calculator.html" aria-current="page">第 11 篇</a>
+        <a href="index.html">目录</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 11 篇 · 把前面的公式收进一台计算器 · 约 50 分钟</p>
+    <h1>自己算：改数字就出建议</h1>
+    <p class="lede">前面十篇把尺子磨好了。7680 配 90° 是对齐，5248 配 90° 是放大，左右立体会把横向密度砍半。这一篇不再讲新投影，只把这些公式收进一台计算器。你改片源、覆盖角、屏幕、视场、立体，它立刻给出像素/度、比值、判语、真实宽、中心 1:1 视场，以及建议眼缓冲。打开页面时，默认就是第 4 篇那组数。</p>
+    <div class="meta">
+      <span class="pill">先读：第 10 篇 · 播放器里怎么设</span>
+      <span class="pill">本专题最后一篇</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一组数，换一张片源就全变</a></li>
+        <li><a href="#inputs">每个输入是什么</a></li>
+        <li><a href="#stereo">立体：谁被对半切开</a></li>
+        <li><a href="#formula">公式：从滑块走到建议</a></li>
+        <li><a href="#default">默认打开：7680 单目、90°</a></li>
+        <li><a href="#three">三个预设：7680、5248、左右</a></li>
+        <li><a href="#eye">眼缓冲停在屏幕附近</a></li>
+        <li><a href="#try">交互：一台计算器</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一组数，换一张片源就全变</h2>
+    <p>你已经算过两张常见全景。</p>
+    <p>一张 7680×3840，盖住 360°×180°。赤道上大约 21.3 像素/度。塞进 1920 宽的屏、光学视场 90°，屏幕中心大约 16.8 像素/度。21.3 除以 16.8，比值大约 1.27，落在对齐这一档。窗口里按中心密度折算，大约有 2445 个真实像素宽。中心要 1:1，视场大约 76°。</p>
+    <p>换一张 5248×2624。赤道上大约 14.6 像素/度。还是那块屏、还是 90°。比值掉到大约 0.87，判语变成放大。真实宽大约 1670，比 1920 少一截。中心要 1:1，视场得放到大约 98°。</p>
+    <p>同一张 7680，若包装成左右立体，一只眼只分到一半宽度。横向像素/度变成大约 10.7。比值大约 0.64，更糊。</p>
+    <p>三组数用的是同一套除法。换的只是输入。这一篇把输入摊开，让你自己改。</p>
+    <div class="callout note">
+      <p>计算器不是新理论。它是第 2 篇的像素/度、第 4 篇和第 5 篇的算例、第 6 篇的透视中心，再加上立体对半，装进同一张表。软件视场仍然不要为了清晰改得比镜片窄。那句话到结尾都不会改。</p>
+    </div>
+
+    <h2 id="inputs">每个输入是什么</h2>
+    <p>滑块出现以前，先把每个格子的意思说清楚。格子里填错，后面全错。</p>
+    <p><strong>片源宽、片源高。</strong>整张全景图有多少个像素。等距柱状图通常是 2:1，例如 7680×3840、5248×2624。这是整张球的一帧，不是眼前那一小窗。</p>
+    <p><strong>横向覆盖角、纵向覆盖角。</strong>这张图盖住多大一块球。完整等距柱状是 360°×180°。若你手里其实是一段 180° 的半景，横向覆盖就不是 360，像素/度会变密。计算器默认仍是 360 和 180，和前面各篇对齐。</p>
+    <p><strong>屏幕宽、屏幕高。</strong>眼镜里那块屏，一行有多少像素。本篇横向比较只用屏幕宽。高度一起显示，默认也是 1920，方便你对照「1920×1920」这种写法。判比值、算真实宽、算中心 1:1，都看宽，不看高。</p>
+    <p><strong>光学视场。</strong>镜片给你看的那一锥有多宽，单位是度。90° 是前面算例的默认。视场越宽，同一块屏要去盖更大的角度，中心每一度越稀。</p>
+    <p><strong>立体。</strong>单目、左右、上下。它决定「参与比较的那一只眼」分到多少宽、多少高。下一节单独说。</p>
+    <p>输出这边有六样，后面公式一节会逐个算：</p>
+    <ul>
+      <li>片源横向像素/度、纵向像素/度</li>
+      <li>屏幕中心像素/度</li>
+      <li>比值和判语：放大、对齐、缩小浪费</li>
+      <li>窗口里按中心密度折算的真实像素宽</li>
+      <li>中心 1:1 的视场</li>
+      <li>建议眼缓冲宽度，外加一句提醒</li>
+    </ul>
+
+    <h2 id="stereo">立体：谁被对半切开</h2>
+    <p>单目好懂：整张图给一只眼看。7680 宽就按 7680 算。</p>
+    <p>左右立体把画面横着切成两半。左边给左眼，右边给右眼。文件上仍写 7680 宽，每一只眼只用 3840。横向密度直接腰斩。</p>
+    <p>上下立体把画面竖着切成两半。每一只眼的高度减半。横向宽度还在，横向像素/度不变。纵向会变稀。</p>
+    <p class="formula">左右立体：参与横向的宽度 = 片源宽 / 2</p>
+    <p>白话：两只眼分一张横图。你比的是「一只眼看见的那一半」，不是文件上印的那个总宽。</p>
+    <p class="formula">上下立体：参与纵向的高度 = 片源高 / 2</p>
+    <p>白话：两只眼分一张竖图。比纵向密度时，高度要先砍半。本篇判比值用的是横向，所以上下立体在默认 360×180 下，横向读数和单目一样。</p>
+    <p>不是左右、也不是上下，就用全宽全高。</p>
+
+    <h2 id="formula">公式：从滑块走到建议</h2>
+    <p>先求每一只眼真正用到的宽和高，再除覆盖角，得到片源的像素/度。</p>
+    <p class="formula">片源横向像素/度 = 参与宽度 / 横向覆盖角</p>
+    <p>白话：这一圈经度上，每一度摊到几个像素。等距柱状、单目、7680 宽、360°：7680÷360≈21.333。</p>
+    <p class="formula">片源纵向像素/度 = 参与高度 / 纵向覆盖角</p>
+    <p>白话：从南到北每一度摊到几个像素。3840÷180 仍是 21.333。计算器会把它显示出来。横向比较不看这个数。</p>
+    <p>屏幕这一侧用透视、只看中心。第一步求焦距 f，单位是像素：</p>
+    <p class="formula">f = (屏幕宽 / 2) / tan(视场 / 2)</p>
+    <p>白话：半宽除以半角的正切。角度先换成弧度再送进 tan。1920 宽、90°：半宽 960，半角 45°，tan 45°=1，所以 f=960。</p>
+    <p class="formula">屏幕中心像素/度 = f × π / 180</p>
+    <p>白话：正中心附近，1° 大约占 f×π/180 个像素。960×π/180≈16.755。口头约 16.8。</p>
+    <p>两个密度相除，就是比值：</p>
+    <p class="formula">比值 = 片源横向像素/度 ÷ 屏幕中心像素/度</p>
+    <p>白话：片源这一度里有几颗糖，屏幕这一度里有几个位子。糖÷位子。小于 1，放大；1 到 1.3（含两端），对齐；大于 1.3，缩小浪费。切口和第 2 篇相同。</p>
+    <p>窗口里按中心密度折算，有多少个真实片源像素：</p>
+    <p class="formula">真实像素宽 = 屏幕宽 × 比值</p>
+    <p>白话：屏幕有 1920 个位子。比值告诉你每个位子摊到多少片源。1920×1.273≈2445。这 2445 不是眼缓冲该开到的宽度，只是「这一窗里片源大概有多少货」。</p>
+    <p>若你问：屏幕宽仍是 1920，中心想和片源密度 1:1，视场该是多少？</p>
+    <p class="formula">中心 1:1 视场 = 2 × arctan( (屏幕宽/2) / (片源横向像素/度 × 180/π) )</p>
+    <p>白话：先把片源密度换成匹配焦距，再拿半宽去对这个焦距求角。结果用度。7680 单目大约 76.3°。5248 单目大约 98.0°。</p>
+    <p>最后给眼缓冲一个建议：</p>
+    <p class="formula">建议眼缓冲宽度 = 屏幕宽</p>
+    <p>白话：先停在屏幕分辨率上。上限是 1.3 倍屏幕。1920 的上限是 2496。计算器不会建议你超过这条线。2560 已经越线，前面各篇反复说过。</p>
+    <p>建议旁边再跟一句，按比值分档：</p>
+    <ul>
+      <li>比值小于 1：再加大也变不出细节。</li>
+      <li>比值小于等于 1.3：停在屏幕分辨率附近。</li>
+      <li>比值大于 1.3：片源有富余，眼缓冲不要超过 1.3 倍屏幕。</li>
+    </ul>
+    <p>另外一句固定提醒，和比值无关：软件视场不要为了清晰改得比镜片窄。</p>
+    <div class="callout note">
+      <p>脚本和页面用同一套数学。判语切口带 1e-9 的缝。读数打印到小数，计算过程不另做四舍五入。你在页面上看到的 1.273，和脚本自检里的 1.2732395447351625，是同一个比值。</p>
+    </div>
+
+    <h2 id="default">默认打开：7680 单目、90°</h2>
+    <p>打开计算器，什么都别改。这就是第 4 篇：宽 7680、高 3840、覆盖 360×180、屏幕 1920、视场 90、单目。</p>
+    <ul>
+      <li>参与宽度仍是 7680。横向 7680÷360≈<strong>21.333</strong> 像素/度。</li>
+      <li>屏幕中心 960×π/180≈<strong>16.755</strong> 像素/度。</li>
+      <li>比值 ≈<strong>1.273</strong>，落在 1 到 1.3，判<strong>对齐</strong>。</li>
+      <li>真实宽 ≈<strong>2445</strong>。</li>
+      <li>中心 1:1 视场 ≈<strong>76.3°</strong>。</li>
+      <li>建议眼缓冲 <strong>1920</strong>。上限 2496。话是：停在屏幕分辨率附近。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch11_default.png" alt="默认 7680 单目 90 度：两根柱分别约 21.3 和 16.8，比值约 1.27 对齐">
+      <figcaption>图 11-1　默认的 7680×3840、90°、单目。陶土色柱是片源横向约 21.33 像素/度，青色柱是屏幕中心约 16.76。比值约 1.27，对齐。眼缓冲建议 1920。中心 1:1 约 76°。</figcaption>
+    </figure>
+    <p>两根柱谁高，一眼能看出来。片源略高，但没有高过 1.3 倍。这就是「略有富余、仍算对齐」。</p>
+
+    <h2 id="three">三个预设：7680、5248、左右</h2>
+    <p>计算器上方有三个按钮。点一下，滑块跳到对应数字。三组都是 360×180、屏幕 1920、视场 90°。变的是片源和立体。</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>预设</th>
+            <th>输入</th>
+            <th>横向像素/度</th>
+            <th>比值</th>
+            <th>判语</th>
+            <th>真实宽</th>
+            <th>中心 1:1</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>7680 单目</td>
+            <td>7680×3840，单目</td>
+            <td>约 21.333</td>
+            <td>约 1.273</td>
+            <td>对齐</td>
+            <td>约 2445</td>
+            <td>约 76.3°</td>
+          </tr>
+          <tr>
+            <td>5248 单目</td>
+            <td>5248×2624，单目</td>
+            <td>约 14.578</td>
+            <td>约 0.870</td>
+            <td>放大</td>
+            <td>约 1670</td>
+            <td>约 98.0°</td>
+          </tr>
+          <tr>
+            <td>7680 左右</td>
+            <td>7680×3840，左右</td>
+            <td>约 10.667</td>
+            <td>约 0.637</td>
+            <td>放大</td>
+            <td>约 1222</td>
+            <td>更宽</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>7680 左右这一行，横向正好是 3840÷360。比值正好是 2/π。真实宽正好是 1920×2/π，大约 1222。一只眼的货，只够填大约 1222 个屏幕位子，却要铺满 1920，所以糊。</p>
+    <figure>
+      <img src="assets/figures/ch11_three.png" alt="三个预设并排：7680 单目对齐，5248 单目放大，7680 左右放大">
+      <figcaption>图 11-2　三个预设并排。左：7680 单目，比值约 1.27，对齐。中：5248 单目，比值约 0.87，放大。右：7680 左右，比值约 0.64，放大。青色柱三张图一样高，因为屏幕和视场没变；变的是陶土色那根。</figcaption>
+    </figure>
+    <p>看图时盯陶土色那根。屏幕那根钉死。片源变矮，比值掉到 1 以下，判语从对齐变成放大。</p>
+
+    <h2 id="eye">眼缓冲停在屏幕附近</h2>
+    <p>三组预设的建议眼缓冲都是 1920。不是计算器偷懒。片源比屏幕稀的时候，把眼缓冲开到 2560，只是把糊放大，变不出新格子。片源比屏幕略富余的时候，多出来的那一点留给滤波和镜片，停在 1920 附近就够，最多到 2496。</p>
+    <p>上限永远是 1.3 倍屏幕。屏幕若仍是 1920，1.3×1920=2496。计算器给出的建议不会越过这条线。</p>
+    <p>视场这边另有一条，和眼缓冲分开记：软件视场用来和镜片对齐。改窄视场，数学上会让屏幕中心变密、比值变大，读数看起来「更清楚」。镜片实际张开的角度若没有变窄，等于把已经画好的画面再拉大去填镜片。世界的比例会错，而且更糊。</p>
+
+    <h2 id="try">交互：一台计算器</h2>
+    <p>先读完上一节再拖。默认就是 7680 单目那一组。读数应约：横向 21.333，屏幕中心 16.755，比值 1.273，对齐，真实宽 2445，中心 1:1 约 76.3°，眼缓冲 1920。</p>
+    <p>三个预设按钮会把滑块一次设到位。立体用三个按钮，不用滑块。画布上两根柱：陶土色是片源横向像素/度，青色是屏幕中心像素/度。</p>
+    <div class="playground">
+      <div class="actions" aria-label="预设">
+        <button type="button" id="preset-8k" class="primary" data-preset="8k">7680 单目</button>
+        <button type="button" id="preset-5k" data-preset="5k">5248 单目</button>
+        <button type="button" id="preset-sbs" data-preset="sbs">7680 左右</button>
+      </div>
+      <canvas id="calc-demo" class="demo stack" width="820" height="460" aria-label="片源横向像素每度与屏幕中心像素每度"></canvas>
+      <p style="margin: 8px 0 4px; font-size: 0.95rem; color: var(--muted);">立体（点一下，不是滑块）</p>
+      <div class="actions" aria-label="立体">
+        <button type="button" id="st-mono" class="primary" data-stereo="mono">单目</button>
+        <button type="button" id="st-lr" data-stereo="lr">左右</button>
+        <button type="button" id="st-tb" data-stereo="tb">上下</button>
+      </div>
+      <div class="controls">
+        <label for="src-w">片源宽</label>
+        <input id="src-w" type="range" min="2000" max="8000" step="16" value="7680">
+        <output id="src-w-out" for="src-w">7680</output>
+
+        <label for="src-h">片源高</label>
+        <input id="src-h" type="range" min="1000" max="4000" step="8" value="3840">
+        <output id="src-h-out" for="src-h">3840</output>
+
+        <label for="cover-h">横向覆盖</label>
+        <input id="cover-h" type="range" min="90" max="360" step="1" value="360">
+        <output id="cover-h-out" for="cover-h">360°</output>
+
+        <label for="cover-v">纵向覆盖</label>
+        <input id="cover-v" type="range" min="90" max="180" step="1" value="180">
+        <output id="cover-v-out" for="cover-v">180°</output>
+
+        <label for="screen-w">屏幕宽</label>
+        <input id="screen-w" type="range" min="1000" max="2560" step="8" value="1920">
+        <output id="screen-w-out" for="screen-w">1920</output>
+
+        <label for="screen-h">屏幕高</label>
+        <input id="screen-h" type="range" min="1000" max="2560" step="8" value="1920">
+        <output id="screen-h-out" for="screen-h">1920</output>
+
+        <label for="fov">光学视场</label>
+        <input id="fov" type="range" min="60" max="120" step="1" value="90">
+        <output id="fov-out" for="fov">90°</output>
+      </div>
+      <p class="readout" id="calc-readout" aria-live="polite">拖动滑块或点预设后，这里给出全部读数。</p>
+    </div>
+    <p>屏幕高可以拖，读数里会写出来。横向比值、真实宽、中心 1:1，都不看它。你可以把它和宽一起留在 1920，当作「1920×1920」的占位。</p>
+    <p>建议自己试这几下：</p>
+    <ul>
+      <li>点「5248 单目」。比值大约 0.87，判语放大，真实宽大约 1670，中心 1:1 大约 98.0°。陶土色柱变矮。</li>
+      <li>点「7680 左右」。横向大约 10.667，比值大约 0.637，真实宽大约 1222。文件仍写 7680，一只眼只用一半。</li>
+      <li>回到「7680 单目」，只把光学视场往大里拖。青色柱变矮，比值变大。到 100°、110° 会越过 1.3，判语变成缩小浪费。眼缓冲建议仍是 1920。</li>
+      <li>把视场往小里拖，比值也会变大。这只是数学。镜片若仍是 90°，软件视场不要跟着改窄。</li>
+    </ul>
+    <div class="callout note">
+      <p>覆盖角往小里拖，片源像素/度会变大。那表示这张图本来就没盖住整圈。别用「把 360 视频的覆盖角改成 90」来假装变清楚——那等于谎报这张图只拍了 90°。</p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 投影模型
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch11_calculator.py</code></pre>
+      <p>会重画 <code>ch11_default.png</code>、<code>ch11_three.png</code>，以及你的 <code>ch11_my_calc.png</code>。结尾先打印默认组、5248 组、左右组的读数，再打印「自检通过」。自检锁住的数和页面默认、三个预设相同。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch11_calculator.py"><code>code/ch11_calculator.py</code></a>，只改文件顶部「改这里」里的数。立体填 <code>mono</code>、<code>lr</code> 或 <code>tb</code>。课文那两张对照图仍用三组预设，不跟这些数走。</p>
+    <figure>
+      <img src="assets/figures/ch11_my_calc.png" alt="改这里默认与页面相同：7680 单目 90 度，比值约 1.27 对齐">
+      <figcaption>图 11-3　改这里的默认，和页面打开时相同：7680×3840、单目、360°×180°、屏 1920、视场 90°。比值约 1.27，对齐。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认，先跑一次。图上应是对齐，眼缓冲 1920，中心 1:1 约 76°。对照图 11-1。</li>
+        <li>把 <code>MY_SRC_W</code> 改成 5248，<code>MY_SRC_H</code> 改成 2624。比值掉到大约 0.87，判语变成放大。对照第 5 篇。</li>
+        <li>改回 7680×3840，把 <code>MY_STEREO</code> 改成 <code>lr</code>。横向变成 3840÷360，比值变成 2/π，大约 0.637。</li>
+        <li>改回 <code>mono</code>，只把 <code>MY_FOV_DEG</code> 改成 110。90° 时对齐，110° 时缩小浪费。建议眼缓冲仍是 1920，不要改成 2560。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 页面刚打开、什么都没改，比值大约多少？判哪一档？建议眼缓冲是多少？</summary>
+      <p>大约 1.273，对齐。片源横向约 21.333，屏幕中心约 16.755。建议眼缓冲 1920，上限 2496。这就是第 4 篇那组数。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 5248×2624 单目、还是 90°、还是 1920 屏，为什么判放大？真实宽大约多少？</summary>
+      <p>5248÷360≈14.578，比屏幕中心 16.755 稀。比值约 0.870，小于 1，所以放大。真实宽约 1670，比 1920 少一截。中心要 1:1，视场大约 98°。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 同一张 7680，改成左右立体，横向像素/度变成多少？比值为什么等于 2/π？</summary>
+      <p>一只眼只用 3840 宽，3840÷360≈10.667。屏幕中心仍是 960×π/180。两者相除正好是 2/π，约 0.637，判放大。真实宽是 1920×2/π，约 1222。文件上的 7680 不能直接拿来比。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 比值已经小于 1，把眼缓冲从 1920 开到 2560，能变清楚吗？</summary>
+      <p>不能。窗口里没有那么多真实像素。眼缓冲开大，只是把糊放大，还越过 1.3 倍上限 2496。计算器的建议仍是屏幕宽 1920，并写「再加大也变不出细节」。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 为了让比值变大，把软件视场从 90° 改成 70°，可以吗？</summary>
+      <p>数学上比值会变大，因为同一块屏盖住的角度变窄，中心变密。镜片若仍是大约 90°，软件视场改窄等于把画面拉大去填镜片，比例错，而且更糊。软件视场不要为了清晰改得比镜片窄。清不清楚，看两边的像素/度；视场跟镜片对齐。</p>
+    </details>
+    <details class="quiz">
+      <summary>6. 上下立体和左右立体，谁会改「横向像素/度」？</summary>
+      <p>左右立体会：宽度对半。上下立体改的是高度，横向像素/度不变，本篇用来判比值的那根柱也不变。纵向像素/度会减半，读数里看得到，只是不拿它和屏幕中心比。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>没有下一篇了。这是「投影模型」的最后一页。片源、眼缓冲、屏幕三条分辨率，像素/度这把尺子，等距柱状、透视中心、滤波和镜片，最后都回到同一台计算器：改数字，看出建议，别把视场改得比镜片窄，眼缓冲别越过 1.3 倍屏幕。</p>
+    <p>若某一组数想不起来怎么来的，回到目录，从那一篇再走一遍。</p>
+    <p><a href="index.html">回到目录 · 投影模型</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="10-player.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="index.html">目录</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var ALIGN_HI = 1.3;
+
+      var canvas = document.getElementById("calc-demo");
+      var srcWEl = document.getElementById("src-w");
+      var srcHEl = document.getElementById("src-h");
+      var coverHEl = document.getElementById("cover-h");
+      var coverVEl = document.getElementById("cover-v");
+      var screenWEl = document.getElementById("screen-w");
+      var screenHEl = document.getElementById("screen-h");
+      var fovEl = document.getElementById("fov");
+      var readout = document.getElementById("calc-readout");
+      var stereo = "mono";
+
+      var presetBtns = [
+        document.getElementById("preset-8k"),
+        document.getElementById("preset-5k"),
+        document.getElementById("preset-sbs")
+      ];
+      var stereoBtns = [
+        document.getElementById("st-mono"),
+        document.getElementById("st-lr"),
+        document.getElementById("st-tb")
+      ];
+
+      var PRESETS = {
+        "8k": { srcW: 7680, srcH: 3840, coverH: 360, coverV: 180, screenW: 1920, screenH: 1920, fov: 90, stereo: "mono" },
+        "5k": { srcW: 5248, srcH: 2624, coverH: 360, coverV: 180, screenW: 1920, screenH: 1920, fov: 90, stereo: "mono" },
+        sbs: { srcW: 7680, srcH: 3840, coverH: 360, coverV: 180, screenW: 1920, screenH: 1920, fov: 90, stereo: "lr" }
+      };
+
+      function compute(srcW, srcH, coverH, coverV, screenW, fovDeg, st) {
+        var horizW = st === "lr" ? srcW / 2 : srcW;
+        var vertH = st === "tb" ? srcH / 2 : srcH;
+        var srcHppd = horizW / coverH;
+        var srcVppd = vertH / coverV;
+        var halfFov = (fovDeg / 2) * Math.PI / 180;
+        var f = (screenW / 2) / Math.tan(halfFov);
+        var screenPpd = f * Math.PI / 180;
+        var ratio = srcHppd / screenPpd;
+        var realW = screenW * ratio;
+        var matchF = srcHppd * 180 / Math.PI;
+        var fov1 = 2 * Math.atan((screenW / 2) / matchF) * 180 / Math.PI;
+        var cap = screenW * ALIGN_HI;
+        var eye = screenW;
+        if (eye > cap) {
+          eye = cap;
+        }
+        var kind;
+        if (ratio < 1) {
+          kind = "放大";
+        } else if (ratio <= ALIGN_HI + 1e-9) {
+          kind = "对齐";
+        } else {
+          kind = "缩小浪费";
+        }
+        var advice;
+        if (ratio < 1) {
+          advice = "再加大也变不出细节";
+        } else if (ratio <= ALIGN_HI + 1e-9) {
+          advice = "停在屏幕分辨率附近";
+        } else {
+          advice = "片源有富余，眼缓冲不要超过 1.3 倍屏幕";
+        }
+        return {
+          horizW: horizW,
+          vertH: vertH,
+          srcHppd: srcHppd,
+          srcVppd: srcVppd,
+          f: f,
+          screenPpd: screenPpd,
+          ratio: ratio,
+          kind: kind,
+          realW: realW,
+          fov1: fov1,
+          eye: eye,
+          cap: cap,
+          advice: advice,
+          fovReminder: "软件视场不要为了清晰改得比镜片窄。"
+        };
+      }
+
+      function judgeStyle(kind) {
+        if (kind === "对齐") {
+          return { bg: "#e5f3f1", color: TEAL };
+        }
+        if (kind === "放大") {
+          return { bg: "#fde8df", color: WAVE };
+        }
+        return { bg: "#fbf1dc", color: WAVE };
+      }
+
+      function stereoName(st) {
+        if (st === "lr") return "左右";
+        if (st === "tb") return "上下";
+        return "单目";
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 460;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        var rr = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rr);
+        ctx.arcTo(x + w, y + h, x, y + h, rr);
+        ctx.arcTo(x, y + h, x, y, rr);
+        ctx.arcTo(x, y, x + w, y, rr);
+        ctx.closePath();
+      }
+
+      function matchPresetId() {
+        var srcW = Number(srcWEl.value);
+        var srcH = Number(srcHEl.value);
+        var coverH = Number(coverHEl.value);
+        var coverV = Number(coverVEl.value);
+        var screenW = Number(screenWEl.value);
+        var screenH = Number(screenHEl.value);
+        var fov = Number(fovEl.value);
+        var id;
+        for (id in PRESETS) {
+          if (Object.prototype.hasOwnProperty.call(PRESETS, id)) {
+            var p = PRESETS[id];
+            if (
+              srcW === p.srcW &&
+              srcH === p.srcH &&
+              coverH === p.coverH &&
+              coverV === p.coverV &&
+              screenW === p.screenW &&
+              screenH === p.screenH &&
+              fov === p.fov &&
+              stereo === p.stereo
+            ) {
+              return id;
+            }
+          }
+        }
+        return "";
+      }
+
+      function drawBar(ctx, x, y, w, h, color) {
+        roundRect(ctx, x, y, w, h, 6);
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+
+      function draw() {
+        var srcW = Number(srcWEl.value);
+        var srcH = Number(srcHEl.value);
+        var coverH = Number(coverHEl.value);
+        var coverV = Number(coverVEl.value);
+        var screenW = Number(screenWEl.value);
+        var screenH = Number(screenHEl.value);
+        var fov = Number(fovEl.value);
+        var r = compute(srcW, srcH, coverH, coverV, screenW, fov, stereo);
+        var style = judgeStyle(r.kind);
+
+        document.getElementById("src-w-out").textContent = String(srcW);
+        document.getElementById("src-h-out").textContent = String(srcH);
+        document.getElementById("cover-h-out").textContent = coverH.toFixed(0) + "°";
+        document.getElementById("cover-v-out").textContent = coverV.toFixed(0) + "°";
+        document.getElementById("screen-w-out").textContent = String(screenW);
+        document.getElementById("screen-h-out").textContent = String(screenH);
+        document.getElementById("fov-out").textContent = fov.toFixed(0) + "°";
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(
+          stereoName(stereo) + "　片源 " + srcW + "×" + srcH +
+            "　覆盖 " + coverH + "°×" + coverV + "°　屏 " + screenW + "×" + screenH +
+            "　视场 " + fov + "°",
+          16,
+          26
+        );
+        ctx.font = "600 16px sans-serif";
+        ctx.fillStyle = style.color;
+        ctx.fillText("比值 " + r.ratio.toFixed(3) + "　" + r.kind, 16, 50);
+
+        var maxVal = Math.max(r.srcHppd, r.screenPpd, 1);
+        var plotTop = 72;
+        var plotBottom = H - 88;
+        var plotH = plotBottom - plotTop;
+        var barW = Math.min(88, W * 0.16);
+        var gap = Math.min(80, W * 0.14);
+        var left = (W - (2 * barW + gap)) / 2;
+        var h1 = (r.srcHppd / maxVal) * plotH;
+        var h2 = (r.screenPpd / maxVal) * plotH;
+
+        drawBar(ctx, left, plotBottom - h1, barW, h1, WAVE);
+        drawBar(ctx, left + barW + gap, plotBottom - h2, barW, h2, TEAL);
+
+        ctx.fillStyle = INK;
+        ctx.font = "13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(r.srcHppd.toFixed(3), left + barW / 2, plotBottom - h1 - 8);
+        ctx.fillText(r.screenPpd.toFixed(3), left + barW + gap + barW / 2, plotBottom - h2 - 8);
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("片源横向", left + barW / 2, plotBottom + 18);
+        ctx.fillText("像素/度", left + barW / 2, plotBottom + 34);
+        ctx.fillText("屏幕中心", left + barW + gap + barW / 2, plotBottom + 18);
+        ctx.fillText("像素/度", left + barW + gap + barW / 2, plotBottom + 34);
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = INK;
+        ctx.font = "13px sans-serif";
+        var boxX = 16;
+        var boxY = H - 52;
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText(
+          "真实宽 ≈ " + r.realW.toFixed(0) +
+            "　中心 1:1 ≈ " + r.fov1.toFixed(1) + "°" +
+            "　眼缓冲 " + r.eye.toFixed(0) +
+            "（上限 " + r.cap.toFixed(0) + "）",
+          boxX,
+          boxY
+        );
+        ctx.fillText(r.advice + "　" + r.fovReminder, boxX, boxY + 18);
+
+        readout.style.background = style.bg;
+        readout.textContent =
+          "立体：" + stereoName(stereo) +
+          "。参与宽 " + r.horizW.toFixed(0) + "，参与高 " + r.vertH.toFixed(0) + "。" +
+          "片源横向 " + r.srcHppd.toFixed(3) + " 像素/度（" + r.horizW.toFixed(0) + " ÷ " + coverH + "°）。" +
+          "片源纵向 " + r.srcVppd.toFixed(3) + " 像素/度。" +
+          "f ≈ " + r.f.toFixed(1) + "，屏幕中心 " + r.screenPpd.toFixed(3) + " 像素/度。" +
+          "比值 " + r.srcHppd.toFixed(3) + " ÷ " + r.screenPpd.toFixed(3) + " = " + r.ratio.toFixed(3) + "。" +
+          "判语：" + r.kind + "。" +
+          "真实宽 " + r.realW.toFixed(2) + "。" +
+          "中心 1:1 视场 " + r.fov1.toFixed(2) + "°。" +
+          "建议眼缓冲 " + r.eye.toFixed(0) + "（上限 " + r.cap.toFixed(0) + "）。" +
+          r.advice + "。" +
+          r.fovReminder +
+          "屏幕高 " + screenH + " 不参与横向比较。";
+
+        var current = matchPresetId();
+        presetBtns.forEach(function (btn) {
+          btn.classList.toggle("primary", btn.getAttribute("data-preset") === current);
+        });
+        stereoBtns.forEach(function (btn) {
+          btn.classList.toggle("primary", btn.getAttribute("data-stereo") === stereo);
+        });
+      }
+
+      function applyPreset(id) {
+        var p = PRESETS[id];
+        srcWEl.value = String(p.srcW);
+        srcHEl.value = String(p.srcH);
+        coverHEl.value = String(p.coverH);
+        coverVEl.value = String(p.coverV);
+        screenWEl.value = String(p.screenW);
+        screenHEl.value = String(p.screenH);
+        fovEl.value = String(p.fov);
+        stereo = p.stereo;
+        draw();
+      }
+
+      presetBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          applyPreset(btn.getAttribute("data-preset"));
+        });
+      });
+      stereoBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          stereo = btn.getAttribute("data-stereo");
+          draw();
+        });
+      });
+
+      [
+        srcWEl, srcHEl, coverHEl, coverVEl, screenWEl, screenHEl, fovEl
+      ].forEach(function (el) {
+        el.addEventListener("input", draw);
+      });
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

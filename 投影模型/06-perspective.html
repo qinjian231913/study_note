@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>透视投影：边缘为什么被拉长</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        投影模型 · VR 全景
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="05-case-5k.html">第 5 篇</a>
+        <a href="06-perspective.html" aria-current="page">第 6 篇</a>
+        <a href="07-family.html">第 7 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 6 篇 · 玻璃上的拉伸 · 约 50 分钟</p>
+    <h1>透视投影：边缘为什么被拉长</h1>
+    <p class="lede">第 2 篇报过两个数：1920 宽、视场 90°，沿角度铺匀是 21.3 像素/度，只看透视中心大约 16.8。第 4 篇又说，同一块 1920 的屏配 7680 的八千全景，中心 1:1 大约 76°，铺匀却正好 90°。这一篇把那截差距画出来：隔着一块平板玻璃看窗外，边上的一度会被拉长。直线还是直的。这不是镜片桶形。</p>
+    <div class="meta">
+      <span class="pill">先读：第 2 篇 · 像素/度，第 4 篇 · 76° 与 90°</span>
+      <span class="pill">下一篇：立方体、EAC、鱼眼、金字塔</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#glass">现象：隔着平板玻璃看窗外</a></li>
+        <li><a href="#tan">像素 = 焦距 × tan(角度)</a></li>
+        <li><a href="#fat">一度怎么变胖：除以 cos²</a></li>
+        <li><a href="#numbers">宽 1920、视场 90°，按步算</a></li>
+        <li><a href="#why76">这就是 76° 和 90° 为什么不一样</a></li>
+        <li><a href="#wider">视场再往外拉，边缘更亏</a></li>
+        <li><a href="#try">交互：离开中心的角度</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="glass">现象：隔着平板玻璃看窗外</h2>
+    <p>想象你站在窗前。窗户是一块<strong>平板玻璃</strong>，不是凸透镜，也不是鱼眼罩。</p>
+    <p>正中间，你的视线差不多垂直地穿过去。窗外墙上的格子，印在玻璃上，还是老实的方格子。一度风景，占一段不长不短的玻璃。</p>
+    <p>你把眼睛转向边上。视线越来越斜。窗外那一度风景，还是那么宽的一小角，可它打在玻璃上的脚印变长了。同一度，被拉成更长的一段。</p>
+    <p>窗框还是直的。地平线还是直的。透视投影保直线。边上的圆会被拉成椭圆，因为圆上各点离中心远近不同，被拉的程度不一样。</p>
+    <div class="callout note">
+      <p>拿手电筒斜着照墙。光柱在空中张的角度没变，墙上的光斑却被拉成椭圆。角度是手电筒自己的，长度是墙截出来的。透视画面就是这块墙。</p>
+    </div>
+    <p>这不是镜片把画面鼓成桶形。桶形来自头显里的镜片，校正网格在运行时做，留给第 9 篇。本篇只讲投影本身：球面窗口落到一块平面上，几何就是 tan。</p>
+    <figure>
+      <img src="assets/figures/ch06_glass.png" alt="侧视：眼睛、平板玻璃、中心射线和斜射线，斜的那一度在玻璃上更长">
+      <figcaption>图 6-1　侧视。眼睛在左，玻璃在右，距离 f = 960 像素，整段视场 90°。青色楔是中心附近 0°–10°，陶土色楔是贴着边缘的 35°–45°。两段角度一样宽，玻璃上截出来的长度不一样。</figcaption>
+    </figure>
+    <p>盯图里两处：</p>
+    <ul>
+      <li>中心那条水平线，垂直穿过玻璃。0° 到 10° 那一小牙，在玻璃上只截出短短一截。</li>
+      <li>贴着上沿的斜线，已经偏到 45°。35° 到 45° 还是 10°，可它在玻璃上截得长得多。</li>
+    </ul>
+
+    <h2 id="tan">像素 = 焦距 × tan(角度)</h2>
+    <p>把玻璃竖在你面前。你到玻璃的距离叫焦距，写成 f。本篇用像素当尺子，所以 f 的单位是像素。</p>
+    <p>头偏开一个角度 θ。视线打在玻璃上的那一点，离画面中心有多远？不要用角度去除像素。透视不是沿角度铺匀的。要先把角度换成弧度，再进正切：</p>
+    <p class="formula">从画面中心偏开的像素 = f × tan(角度)</p>
+    <p>白话：角度是你的头偏了多少。tan 把这个偏角折成「玻璃上的横向距离 ÷ 你到玻璃的距离」。f 就是那个距离，用像素当尺子。距离一乘，就得到玻璃上走了多少像素。</p>
+    <p>计算器若直接喂度数给 tan，内部仍会先换成弧度。脚本里写的是 <code>np.tan(np.deg2rad(角度))</code>，先 deg2rad，再 tan。手算 45° 时，tan 45° = 1，不用先换。</p>
+    <p>宽 1920、视场 90°。半宽 960，半角 45°，tan 45° = 1，所以</p>
+    <p class="formula">f = 960 / tan(45°) = 960 / 1 = 960</p>
+    <p>白话：偏 45° 时，玻璃上的横向距离刚好等于你到玻璃的距离。半宽是 960，所以 f 也是 960。第 2 篇已经算过这个 960，本篇沿用。</p>
+
+    <h2 id="fat">一度怎么变胖：除以 cos²</h2>
+    <p>中心附近，角度很小，tan(θ) 差不多等于 θ 本身（θ 用弧度）。1° 换成弧度是 π/180，大约 0.01745。所以正中心那 1° 占多少像素：</p>
+    <p class="formula">中心一度的像素 = f × π / 180</p>
+    <p>白话：1° 那么小的一牙，正中间几乎没被拉斜。焦距乘这牙的弧度，就是它在玻璃上的长度。</p>
+    <p>f = 960 时：</p>
+    <p class="formula">960 × π / 180 ≈ 16.755　　口头约 16.8</p>
+    <p>离中心远了，tan 涨得比角度快。把公式对角度求导，偏开 θ 处，一度占的像素变成：</p>
+    <p class="formula">θ 处一度占的像素 = （中心一度的像素） / cos²(θ)</p>
+    <p>白话：θ = 0 时 cos = 1，1 的平方还是 1，和中心一样。角度一大，cos 变小，除上去之后这一度变胖。45° 时 cos 45° = √2 / 2，平方正好是 1/2，一度变成中心的两倍。</p>
+    <p>倍数就是 1 / cos²(θ)。中心是 1 倍。贴着 90° 画面的边缘，是 2 倍。</p>
+    <div class="callout note">
+      <p>像一条橡皮筋。正中间没人拉，还是原长。越往边上，斜着拽得越狠。一度风景是橡皮筋上固定的一小段角度，拽狠了，印在玻璃上的那一段就变长。像素格子要去盖住这一段，格子就显得更密——不是风景变多了，是同一度被摊开了。</p>
+    </div>
+
+    <h2 id="numbers">宽 1920、视场 90°，按步算</h2>
+    <p>下面四个数和脚本断言是同一套。半宽 960，f = 960。角度一律先换成弧度再进 tan。</p>
+    <ol>
+      <li>
+        <strong>中心一度。</strong>
+        960 × π / 180 ≈ <strong>16.755160819145562</strong>。口头约 <strong>16.8</strong>。
+      </li>
+      <li>
+        <strong>从中心往外 0° 到 10°。</strong>
+        像素 = 960 × tan(10°) ≈ <strong>169.27</strong>（更细是 169.27390148）。
+        10° 摊下来，平均每度约 16.9，和中心的 16.8 差不多。靠近正中间，几乎没被拉。
+      </li>
+      <li>
+        <strong>从 35° 到 45°</strong>，就是贴着画面边缘的那 10°。
+        像素 = 960 × (tan 45° − tan 35°) ≈ <strong>287.80</strong>（更细是 287.80076332）。
+        同样 10°，像素多了很多。平均每度大约 28.8。
+      </li>
+      <li>
+        <strong>正好在 45° 边缘，看那一瞬的一度。</strong>
+        16.755 / cos²(45°) = 16.755 / 0.5 ≈ <strong>33.510</strong>。
+        中心 16.8 的两倍。倍数正好是 2。
+      </li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch06_stretch.png" alt="0到10度约169像素，35到45度约288像素，两条都代表10度，右边更长">
+      <figcaption>图 6-2　两条色带都代表 10°。上面 0°–10° 约 169 像素，下面 35°–45° 约 288 像素。右边更长。平均每度从大约 16.9 涨到大约 28.8；贴着边缘那一瞬的一度已经到 33.5。</figcaption>
+    </figure>
+    <p>169 对 288，大约是 1 对 1.7。还没到边缘那一瞬的 2 倍，因为 35°–45° 是整段的平均，35° 那边还没那么斜。公式 / cos² 说的是「正好在这个角度上，这一度有多宽」。</p>
+
+    <h2 id="why76">这就是 76° 和 90° 为什么不一样</h2>
+    <p>把第 4 篇那张 7680×3840 的等距柱状片源请回来。赤道沿经度铺匀：</p>
+    <p class="formula">7680 / 360 = 21.333…　　像素/度</p>
+    <p>白话：沿着赤道，每一度真实视角都是这么多像素，不随你离画面中心有多远而变。片源是球面上铺匀的墙纸，不是这块玻璃。</p>
+    <p>若屏幕像素也沿角度铺匀，1920 个位子去除 21.333：</p>
+    <p class="formula">1920 / 21.333… = 90°</p>
+    <p>正好 90°。这是除法的干净结果。第 4 篇写过：必须说「正好 90」。</p>
+    <p>透视不铺匀。要让<strong>正中心</strong>也是 21.333 像素/度，焦距得改成：</p>
+    <p class="formula">f = 21.333 × 180 / π = 3840 / π ≈ 1222.310</p>
+    <p>白话：中心一度 = f × π / 180。我们希望它等于 21.333，倒过来乘回去，f 大约 1222。口头约 1222。</p>
+    <p>屏幕半宽还是 960。这块更远的玻璃对眼睛张开的角度：</p>
+    <p class="formula">视场 = 2 · arctan(960 / f) ≈ 76.292°</p>
+    <p>白话：半角 ≈ 38.146°。上下合起来大约 <strong>76.292°</strong>。口头约 <strong>76°</strong>。这就是第 4 篇「中心 1:1」的光学视场。</p>
+    <p>76° <strong>只保证中心 1:1</strong>。边缘已经不是 1:1。半角约 38.146° 处，屏幕一度要：</p>
+    <p class="formula">21.333 / cos²(38.146°) ≈ 34.493</p>
+    <p>片源那一度仍然只有 21.333。比值：</p>
+    <p class="formula">21.333 / 34.493 ≈ 0.618</p>
+    <p>小于 1。边缘已经在放大片源，会略糊。中心对齐了，边上开始缺像素。</p>
+    <p>改回常见的 90°。f 回到 960。中心屏幕只有 16.755，片源 21.333 比它密：</p>
+    <p class="formula">21.333 / 16.755 ≈ 1.27</p>
+    <p>中心还对齐（落在 1.0～1.3）。边缘 45° 处，屏幕一度要 33.510：</p>
+    <p class="formula">21.333 / 33.510 ≈ 0.637</p>
+    <p>仍然小于 1。90° 时中心略有富余，边缘照样在放大片源。</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th></th>
+            <th>约 76°（中心 1:1）</th>
+            <th>90°</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>焦距 f</td>
+            <td>3840/π ≈ 1222.310</td>
+            <td>960</td>
+          </tr>
+          <tr>
+            <td>半角</td>
+            <td>≈ 38.146°</td>
+            <td>45°</td>
+          </tr>
+          <tr>
+            <td>中心屏幕像素/度</td>
+            <td>21.333（和片源一样）</td>
+            <td>16.755，口头 16.8</td>
+          </tr>
+          <tr>
+            <td>中心比值（片源÷屏幕）</td>
+            <td>1.00，对齐</td>
+            <td>≈ 1.27，对齐</td>
+          </tr>
+          <tr>
+            <td>边缘一度的屏幕像素</td>
+            <td>≈ 34.493</td>
+            <td>≈ 33.510</td>
+          </tr>
+          <tr>
+            <td>边缘比值</td>
+            <td>≈ 0.618，放大，略糊</td>
+            <td>≈ 0.637，仍在放大</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>两个视场问的不是同一件事。76° 问：正中间能不能 1:1。90° 问：1920 个像素若沿角度摊平，能盖住多宽。透视把边缘拉长以后，这两个答案必然差一截。第 4 篇已经把中心那一列算完；本篇补上边缘这一列。</p>
+
+    <h2 id="wider">视场再往外拉，边缘更亏</h2>
+    <p>头显常见还有 100°、110°。屏幕仍是 1920 宽，仍是透视。视场一宽，f 变短，玻璃凑近眼睛。半角更大，边缘的 cos 更小，/ cos² 涨得更凶。中心已经从 16.8 掉到大约 14.1、11.7；边缘一度还要再胖一截。片源赤道仍是 21.333，边缘比值掉得更低。</p>
+    <p>一句话先记下：这就是立方体每个面都是 90° 透视、脸中心更稀、接缝更密的原因。六个正方形贴成盒子，每一张脸都在重复本篇的玻璃。脸正中对应 θ = 0，稀；贴着四条接缝对应 θ 靠近 45°，密。细节、以及后来把角度重新铺匀的 EAC、带模型的鱼眼、把像素堆在眼前的金字塔，都放到第 7 篇。本篇不把它们写完。</p>
+
+    <h2 id="try">交互：离开中心的角度</h2>
+    <p>滑块是「离开中心的角度」，从 0° 到 44°，默认 0°。视场锁死 90°，f 锁死 960。再往 45° 拖，那一度会探出画面。</p>
+    <p>上面是侧视：眼睛、玻璃、当前这条斜射线。下面把玻璃从中心拉到边缘，标出「当前这一度」有多宽。读数三件套：这一度占多少像素、相对中心的倍数（就是 1 / cos²）、片源 21.333 除以这个数得到的比值。</p>
+    <div class="playground">
+      <canvas id="persp-demo" class="demo stack" width="820" height="500" aria-label="离开中心的角度与一度有多宽"></canvas>
+      <div class="controls">
+        <label for="angle">偏开角度</label>
+        <input id="angle" type="range" min="0" max="44" step="0.5" value="0">
+        <output id="angle-out" for="angle">0°</output>
+      </div>
+      <p class="readout" id="persp-readout" aria-live="polite">拖动滑块后，这里给出这一度的像素、倍数和片源比值。</p>
+    </div>
+    <p>打开页面时先别拖。默认 0°：这一度约 <strong>16.76</strong> 像素，倍数 <strong>1</strong>，片源 21.333 除以它，比值约 <strong>1.27</strong>。中心还对齐。然后可以试：</p>
+    <ul>
+      <li>拖到 10°。倍数大约 1.03，这一度大约 17.3 像素，几乎还没胖。对照正文 0°–10° 平均约 16.9。</li>
+      <li>拖到 30°。cos 30° = √3 / 2，平方是 0.75，倍数 = 1 / 0.75 ≈ 1.333。这一度大约 22.3 像素。片源比值掉到大约 0.96，刚过 1，边缘开始不够。</li>
+      <li>拖到 38°，靠近 76° 视场的半角。倍数大约 1.61，屏幕一度大约 27，片源比值掉到 0.8 以下。</li>
+      <li>拖到 44°，贴着 45°。倍数接近 <strong>2</strong>，这一度大约 32.4 像素，片源比值大约 0.66。再近一步就是正文里 45° 的 33.51 像素、倍数正好 2、比值约 0.637。</li>
+    </ul>
+    <div class="callout note">
+      <p>比值小于 1，判语是放大：片源这一度比屏幕稀，贴上去会糊。交互里片源密度锁死 21.333，对应 7680 宽的赤道。屏幕这一度随 θ 变胖，所以越靠边越容易小于 1。这和第 4 篇只看中心时「90° 比值约 1.27、对齐」不打架——那句话只管 θ = 0。</p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 投影模型
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch06_perspective.py</code></pre>
+      <p>会重画 <code>ch06_glass.png</code>、<code>ch06_stretch.png</code>，以及你的 <code>ch06_my_angle.png</code>。结尾打印「自检通过」。断言里锁住：f = 960，中心 16.755161，0°–10° ≈ 169.27390148，35°–45° ≈ 287.80076332，45° 一度 ≈ 33.510，匹配焦距 ≈ 1222.310，半角 ≈ 38.146°，76° 边缘比值 ≈ 0.618，90° 边缘比值 ≈ 0.637。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch06_perspective.py"><code>code/ch06_perspective.py</code></a>，只改文件顶部「改这里」里面的角度。课文那两张对照图用的是写死的 90°、f = 960、0°–10° 和 35°–45°，不跟这个数走。</p>
+    <figure>
+      <img src="assets/figures/ch06_my_angle.png" alt="默认离开中心 30 度，这一度比中心更宽">
+      <figcaption>图 6-3　改这里的默认：离开中心 30°。倍数 = 1 / cos²(30°) = 4/3 ≈ 1.333，这一度约 22.34 像素，片源 21.333 除以它约 0.955。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_ANGLE_DEG = 30</code>，先跑一次。对照图 6-3：倍数约 1.333，这一度约 22.3 像素。</li>
+        <li>改成 <code>0</code>。倍数回到 1，柱高约 16.76，和中心一样。片源比值约 1.27。</li>
+        <li>改成 <code>10</code>。倍数刚过 1，柱高只比中心高一丁点。对照正文「0°–10° 和中心差不多」。</li>
+        <li>改成 <code>44</code>。倍数接近 2，柱高接近 33。不要写成 45：那一度会探出 90° 画面的边缘，脚本会把数夹在 0 到 44。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 隔着平板玻璃看窗外，正中间和边上各发生什么？直线还直吗？这是镜片桶形吗？</summary>
+      <p>正中间视线垂直穿过玻璃，格子老实。越靠边，视线越斜，同一度的风景在玻璃上被拉成更长的一段。窗框、地平线仍是直的；边上的圆会被拉成椭圆。这不是镜片桶形。桶形留给第 9 篇。本篇只讲球面窗口落到平面上的 tan。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 从画面中心偏开的像素等于什么？f 是什么？角度为什么要先换成弧度？</summary>
+      <p>像素 = f × tan(角度)。角度是头偏了多少。tan 把偏角折成「玻璃上的横向距离 ÷ 你到玻璃的距离」。f 就是那个距离，用像素当尺子。tan 吃的是弧度；45° 时 tan = 1，手算可以不换，脚本里仍是先 deg2rad 再 tan。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 宽 1920、视场 90°。中心一度多少像素？0°–10° 一共多少？35°–45° 一共多少？正好 45° 处一度多少？</summary>
+      <p>f = 960。中心一度 = 960 × π / 180 ≈ 16.755，口头约 16.8。0°–10°：960 × tan(10°) ≈ 169.27。35°–45°：960 × (1 − tan 35°) ≈ 287.80。45° 处：16.755 / cos²(45°) = 16.755 / 0.5 ≈ 33.510，正好是中心的两倍。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 7680 的赤道是 21.333 像素/度。为什么中心 1:1 大约 76°，沿角度铺匀却正好 90°？76° 的边缘还 1:1 吗？</summary>
+      <p>片源沿经度铺匀，每一度都是 21.333，不随离中心变。1920 / 21.333 = 90°，这是摊平以后的窗口。透视不摊平。要让正中心也是 21.333，f = 3840 / π ≈ 1222.310，视场 = 2 · arctan(960 / f) ≈ 76.292°，口头约 76°。76° 只保证中心 1:1。半角约 38.146° 处，屏幕一度约 34.493，比值 21.333 / 34.493 ≈ 0.618，边缘已经在放大，会略糊。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 90° 时中心比值大约多少？边缘 45° 呢？视场拉到 100°、110°，谁更亏？</summary>
+      <p>中心 21.333 / 16.755 ≈ 1.27，对齐。边缘 21.333 / 33.510 ≈ 0.637，仍在放大。视场再往 100°、110° 拉，半角更大，边缘 / cos² 更凶，边缘更亏。立方体每个面都是 90° 透视，所以脸中心更稀、接缝更密；细节见第 7 篇。</p>
+    </details>
+    <details class="quiz">
+      <summary>6. 交互默认 0° 时，三个读数大约是多少？倍数的公式是哪一句？</summary>
+      <p>约 16.76 像素，倍数 1，片源比值约 1.27。倍数就是 1 / cos²(θ)。θ = 0 时 cos = 1，倍数是 1。拖到 45° 附近，cos² 靠近 0.5，倍数靠近 2。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>下一篇看同一家人：立方体六个 90° 面、把角度重新铺匀的 EAC、要带模型的鱼眼、以及把像素堆在眼前的金字塔。你会看见：每个正方形脸都在重复本篇这块玻璃，所以接缝密、脸心稀。EAC 就是在嫌这个不均匀。</p>
+    <p><a href="07-family.html">第 7 篇 · 立方体、EAC、鱼眼、金字塔</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="05-case-5k.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="07-family.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+
+      var F = 960;
+      var CENTER = F * Math.PI / 180;
+      var SRC = 7680 / 360;
+
+      var canvas = document.getElementById("persp-demo");
+      var angEl = document.getElementById("angle");
+      var angOut = document.getElementById("angle-out");
+      var readout = document.getElementById("persp-readout");
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 500;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function ppdAt(deg) {
+        var c = Math.cos(deg * Math.PI / 180);
+        return CENTER / (c * c);
+      }
+
+      function tanPx(deg) {
+        return F * Math.tan(deg * Math.PI / 180);
+      }
+
+      function drawSide(ctx, x, y, w, h, deg) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+
+        var f = Math.min(w * 0.48, h * 0.58);
+        var eyeX = x + 44;
+        var eyeY = y + h * 0.52;
+        var glassX = eyeX + f;
+        var half = f;
+        var yEdge = tanPx(45) / F * half;
+        var yNow = tanPx(deg) / F * half;
+        var y1 = tanPx(Math.min(deg + 1, 45)) / F * half;
+
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(glassX, eyeY - yEdge);
+        ctx.lineTo(glassX, eyeY + yEdge);
+        ctx.stroke();
+
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(eyeX, eyeY);
+        ctx.lineTo(glassX, eyeY - yEdge);
+        ctx.moveTo(eyeX, eyeY);
+        ctx.lineTo(glassX, eyeY + yEdge);
+        ctx.stroke();
+
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.moveTo(eyeX, eyeY);
+        ctx.lineTo(glassX, eyeY);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(194, 77, 40, 0.22)";
+        ctx.beginPath();
+        ctx.moveTo(eyeX, eyeY);
+        ctx.lineTo(glassX, eyeY - yNow);
+        ctx.lineTo(glassX, eyeY - y1);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(eyeX, eyeY);
+        ctx.lineTo(glassX, eyeY - yNow);
+        ctx.stroke();
+
+        ctx.fillStyle = INK;
+        ctx.beginPath();
+        ctx.arc(eyeX, eyeY, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = WAVE;
+        ctx.beginPath();
+        ctx.arc(glassX, eyeY - yNow, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("眼睛", eyeX - 6, eyeY + 22);
+        ctx.fillStyle = TEAL;
+        ctx.fillText("玻璃  f = 960", glassX + 10, eyeY - yEdge - 8);
+        ctx.fillStyle = WAVE;
+        ctx.fillText("90°", eyeX + f * 0.28, eyeY - 12);
+        ctx.textAlign = "left";
+        ctx.restore();
+      }
+
+      function drawGlassBar(ctx, x, y, w, h, deg) {
+        ctx.fillStyle = "#f7f1e8";
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = "rgba(28,25,21,0.28)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+
+        var marks = [0, 10, 35, 45];
+        var i;
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        for (i = 0; i < marks.length; i++) {
+          var px = tanPx(marks[i]);
+          var mx = x + (px / 960) * w;
+          ctx.strokeStyle = MUTED;
+          ctx.beginPath();
+          ctx.moveTo(mx, y);
+          ctx.lineTo(mx, y + h);
+          ctx.stroke();
+          ctx.fillStyle = MUTED;
+          ctx.fillText(marks[i] + "°", mx, y + h + 4);
+        }
+
+        var a0 = deg;
+        var a1 = Math.min(deg + 1, 45);
+        var x0 = x + (tanPx(a0) / 960) * w;
+        var x1 = x + (tanPx(a1) / 960) * w;
+        var bw = Math.max(x1 - x0, 3);
+        ctx.fillStyle = WAVE;
+        ctx.globalAlpha = 0.85;
+        ctx.fillRect(x0, y + 4, bw, h - 8);
+        ctx.globalAlpha = 1;
+
+        ctx.fillStyle = INK;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.font = "12px sans-serif";
+        ctx.fillText("玻璃：中心 → 边缘（0° 到 45°，共 960 像素）。陶土色是当前这一度。", x, y - 8);
+      }
+
+      function drawCompare(ctx, x, y, w, h, here) {
+        var maxPx = 34;
+        var unit = (w - 8) / maxPx;
+        var cW = CENTER * unit;
+        var hW = here * unit;
+
+        ctx.fillStyle = TEAL;
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("中心 1°", x, y - 6);
+        ctx.globalAlpha = 0.9;
+        ctx.fillRect(x, y, cW, h * 0.32);
+        ctx.fillStyle = WAVE;
+        ctx.fillText("当前 1°", x, y + h * 0.52);
+        ctx.fillRect(x, y + h * 0.58, hW, h * 0.32);
+        ctx.globalAlpha = 1;
+      }
+
+      function draw() {
+        var deg = Number(angEl.value);
+        var here = ppdAt(deg);
+        var mult = here / CENTER;
+        var ratio = SRC / here;
+
+        angOut.textContent = deg.toFixed(1) + "°";
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText("这一度  " + here.toFixed(2) + " 像素", 16, 24);
+        ctx.font = "600 14px sans-serif";
+        ctx.fillStyle = WAVE;
+        ctx.fillText("倍数  " + mult.toFixed(3) + "    片源比值  " + ratio.toFixed(3), 16, 46);
+
+        var top = 58;
+        var sideH = H * 0.46;
+        drawSide(ctx, 8, top, W - 16, sideH, deg);
+
+        var barY = top + sideH + 28;
+        var barH = Math.max(36, H * 0.1);
+        drawGlassBar(ctx, 16, barY, W - 32, barH, deg);
+
+        var cmpY = barY + barH + 36;
+        var cmpH = Math.max(52, H - cmpY - 16);
+        drawCompare(ctx, 16, cmpY, W - 32, cmpH, here);
+
+        var bg;
+        if (ratio < 1) {
+          bg = "#fde8df";
+        } else if (ratio <= 1.3 + 1e-9) {
+          bg = "#e5f3f1";
+        } else {
+          bg = "#fbf1dc";
+        }
+        readout.style.background = bg;
+        readout.textContent =
+          "离开中心 " + deg.toFixed(1) + "°。" +
+          "这一度占 " + here.toFixed(2) + " 像素（中心是 " + CENTER.toFixed(2) + "）。" +
+          "倍数 1 / cos²(" + deg.toFixed(1) + "°) = " + mult.toFixed(3) + "。" +
+          "片源 21.333 ÷ " + here.toFixed(2) + " = " + ratio.toFixed(3) + "。" +
+          (ratio < 1
+            ? "比值小于 1，这一度在放大片源，会略糊。"
+            : "比值落在大约 1.0～1.3，这一度还对齐。");
+      }
+
+      angEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

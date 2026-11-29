@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 7 篇 · 立方体、EAC、鱼眼、金字塔</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        投影模型 · VR 全景
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="06-perspective.html">第 6 篇</a>
+        <a href="07-family.html" aria-current="page">第 7 篇</a>
+        <a href="08-resample.html">第 8 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 7 篇 · 几种常见的面 · 约 55 分钟</p>
+    <h1>立方体、EAC、鱼眼、金字塔</h1>
+    <p class="lede">第 3 篇的等距柱状图把极点拉成一整行。第 6 篇的透视把边缘拉长。播放器还会碰到另外几种「盒子」：六面墙、把墙上格子按角度重新铺、猫眼似的一张圆图、以及把油墨几乎全浇在你正脸那一面。这一篇把四种常见的面摊开，每种都问三件事：像素花在哪儿、会不会扭、适合怎样播。</p>
+    <div class="meta">
+      <span class="pill">先读：第 6 篇 · 透视投影</span>
+      <span class="pill">下一篇：畸变怎么处理</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一座房子，墙上贴的纸不一样</a></li>
+        <li><a href="#cube">立方体：房间的六面墙</a></li>
+        <li><a href="#tan">为什么脸中心更稀：还是 tan</a></li>
+        <li><a href="#cube-math">一面宽 N：三道除法</a></li>
+        <li><a href="#eac">等角立方体：把 tan 改回角度</a></li>
+        <li><a href="#fig-cube-eac">同一面宽 1024：中心 8.94 对 11.38</a></li>
+        <li><a href="#fisheye">鱼眼：门眼里的猫眼</a></li>
+        <li><a href="#four-r">同一个 60°，四个半径</a></li>
+        <li><a href="#pyramid">金字塔：油墨浇在正脸</a></li>
+        <li><a href="#table">一张表放在一起</a></li>
+        <li><a href="#try">交互：切换四种面</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一座房子，墙上贴的纸不一样</h2>
+    <p>你站在一间空房间正中间。四面墙、天花板、地板，刚好把你围成一个盒子。窗外的风景要画进这个盒子，可以有好几种贴法。</p>
+    <p>第一种：六面墙各拍一张正对墙的照片，每张刚好盖住那面墙。这是立方体。</p>
+    <p>第二种：还是六面墙，但墙上的格子不再按「玻璃上的距离」来排，改成按「转过的角度」来排。正脸那一块格子更密。这是等角立方体。</p>
+    <p>第三种：不贴六面墙了。你从门上的猫眼往外看，一张圆图就把很宽的一角全装进去。离圆心越远，圆周上的半径怎么长，由模型决定。这是鱼眼。</p>
+    <p>第四种：印刷厂的油墨有限。大部分墨浇在你正在看的那面墙上，背后和侧面只留一层薄漆。你转头快的时候，背面还没换上高清的那一帧，就会糊。这是金字塔，也叫偏置立方体。</p>
+    <p>四种都是「全景存在哪种面上」。不是四种滤镜。换一种面，像素搬家了：有的搬去接缝，有的搬去正脸，有的挤在圆的边上。</p>
+    <figure>
+      <img src="assets/figures/ch07_four.png" alt="四种面并排：立方体十字展开、等角立方体等角度格子、鱼眼四个半径、金字塔正面大侧面小">
+      <figcaption>图 7-1　四种常见的面。每格上面是简图，下面一句优点、一句缺点。立方体像六面墙；等角立方体同一面却按角度铺匀；鱼眼是一张圆；金字塔把面积留给正脸。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>等距柱状图像世界地图：极点被拉成一整行。透视像隔着平板玻璃：边缘被拉长。这一篇的四种盒子，是播放器在地图和玻璃之外，还经常碰到的另外几张「纸」。</p>
+    </div>
+
+    <h2 id="cube">立方体：房间的六面墙</h2>
+    <p>把周围的球，切成一个正方盒子。前、后、左、右、上、下，一共六张正方形。</p>
+    <p>每一张都是一张 <strong>90°×90°</strong> 的透视照片。站在盒子正中，朝一面墙看：墙的左右边缘刚好各偏 45°，上下边缘也各偏 45°。半角 45°，整面就是 90°。</p>
+    <p>六张拼回去，刚好盖住整颗球。没有等距柱状图那种「北极变成一整行」——天顶就是上面那一张的中心附近，是一个正常的点，不是一条被拉爆的边。</p>
+    <p>游戏引擎、很多本地播放器，本来就会把环境光、天空盒画在立方体上。所以这种面「渲染常见」：显卡认这六张图，像认房间的六面墙。</p>
+    <p>代价有两笔。</p>
+    <p>第一笔：每一张都是透视。透视会把边缘拉长。像素就更多花在墙角、花在六张图互相接缝的地方。你正脸看的脸中心，反而更稀。下一节用 tan 把这笔账算清楚。</p>
+    <p>第二笔：六张图要在接缝上对齐。对不齐，你会看见一条裂：一根电线到了墙角突然折一下，或者天际线错开半像素。像六张壁纸对花，对歪了就有一条缝。</p>
+    <div class="callout note">
+      <p><strong>优点：</strong>没有把极点拉成一整行；实时渲染很常见。</p>
+      <p><strong>缺点：</strong>脸中心浪费像素；六张接缝必须对齐，对不齐会裂一条。</p>
+      <p><strong>适合：</strong>本地播放、实时渲染。硬盘里六张图都在，转头去哪都有现成的墙。</p>
+    </div>
+
+    <h2 id="tan">为什么脸中心更稀：还是 tan</h2>
+    <p>第 6 篇讲过：隔着一块平板玻璃看窗外。正中间，视线差不多垂直穿过玻璃。越靠边，视线越斜。同一度的风景，在玻璃上被拉成更长的一段。</p>
+    <p>立方体的每一面墙，就是这块玻璃。墙中心对应偏角 0°。墙的左右边缘对应偏角 ±45°。</p>
+    <p>玻璃上的位置 u，和偏角 θ 的关系是：</p>
+    <p class="formula">u = tan(θ)</p>
+    <p>白话：θ 是你的鼻子转过的角度。u 是风景落到墙上以后，离墙心有多远。tan 会在角度变大时涨得越来越快。45° 时 tan 刚好等于 1。所以墙心到墙边，u 从 0 走到 1。</p>
+    <p>贴图里的像素，是按 u 均匀排的：墙上每一小段距离，像素个数一样。可是同一小段距离，在墙心对应的角度大，在墙角对应的角度小。</p>
+    <p>换成人话：同一批像素，立方体把更多像素花在了接缝（墙角），你正脸看的脸中心反而更稀。</p>
+    <p>像把一袋糖分给一排小朋友。站在正中间的小朋友每人分到的少；挤在两头、靠近门缝的小朋友每人分到的多。糖没有变多。只是两头的人占了便宜。</p>
+
+    <h2 id="cube-math">一面宽 N：三道除法</h2>
+    <p>把一面墙的宽度锁成 N 个像素。半宽就是 N/2。半角是 45°，tan 45° = 1，所以透视焦距：</p>
+    <p class="formula">f = N / 2</p>
+    <p>白话：半宽除以 tan(半角)。tan 45° 是 1，除 1 等于原数。焦距用像素当尺子，就是半面墙那么长。</p>
+    <p>只看脸中心那 1°。角度很小的时候，玻璃几乎没被拉斜。1° 换成弧度是 π/180。中心附近这一小牙的像素，约等于焦距乘这牙的弧度：</p>
+    <p class="formula">脸中心每度像素 = (N / 2) × π / 180 = N × π / 360 ≈ N / 114.59</p>
+    <p>白话：N 个像素里，正中间每一度大约只分到 N 的一百一十四分之一。N = 1024 时，512 × π / 180 ≈ <strong>8.936</strong> 像素/度。口头约 8.94。</p>
+    <p>若不顾透视、假装这 90° 沿角度铺匀，每一度应该均分到：</p>
+    <p class="formula">铺匀 = N / 90</p>
+    <p>白话：90 个小朋友平分 N 颗糖。N = 1024 时，1024 / 90 ≈ <strong>11.378</strong> 像素/度。口头约 11.38。</p>
+    <p>中心比铺匀更稀。稀的倍数是「铺匀 ÷ 中心」：</p>
+    <p class="formula">(N / 90) / (N × π / 360) = 4 / π ≈ 1.273</p>
+    <p>白话：同一批像素，若按角度均分，每一度能摊到的糖，是透视中心实际拿到的 4/π 倍，大约 1.273 倍。中间那位小朋友少拿了两成多，少的那截被墙角的人拿走了。</p>
+    <p>离开脸中心、偏到角度 θ 的时候，玻璃被拉斜的程度是 1 / cos²(θ)。所以：</p>
+    <p class="formula">普通立方体在 θ：每度像素 = (N / 2) × π / 180 / cos²(θ)</p>
+    <p>白话：中心那一档，再除以 cos²(θ)。θ 越大，cos 越小，除出来的数越大——边缘每一度占更多像素。θ = 45° 时，cos 45° = √2 / 2，cos² = 1/2，所以边缘是中心的 <strong>2 倍</strong>。接缝处密了一倍，正是墙角把糖抢走的画面。</p>
+
+    <h2 id="eac">等角立方体：把 tan 改回角度</h2>
+    <p>普通立方体的问题，出在 u = tan(θ)。像素跟着 u 走，等于跟着被拉斜之后的玻璃走。</p>
+    <p>有人把墙上的坐标从 tan 改成角度本身。这种面叫<strong>等角立方体</strong>。英文名 Equi-Angular Cubemap，缩写 EAC——正文里后面只用中文。</p>
+    <p>先约定：普通立方体脸上的坐标 u 在 −1 到 1 之间。u = tan(角度)，角度在 −45° 到 45°。等角立方体把这个 u 存进贴图之前，先做一次还原：</p>
+    <p class="formula">等角位置 = atan(u) × 4 / π</p>
+    <p>白话分三步。u 是玻璃上被拉斜之后的位置。atan 把它还原成角度（弧度）。再乘 4/π，是为了让 ±45° 仍然落在 ±1：因为 45° 是 π/4 弧度，(π/4) × 4/π = 1。贴图左右边缘还是贴图的左右边缘，没有裁掉，也没有溢出。</p>
+    <p>做完这件事，贴图里相等的一小步，对应相等的角度。不再是「墙心一步跨过更大的角、墙角一步只跨过很小的角」。</p>
+    <p>所以同一面宽 N，等角立方体每一度的像素恒为：</p>
+    <p class="formula">每度像素 = N / 90</p>
+    <p>白话：90° 均分 N 个像素。从中心到边缘都一样。N = 1024 时就是 1024 / 90 ≈ <strong>11.378</strong>。普通立方体中心只有 N × π / 360 ≈ <strong>8.936</strong>。中心更密，密了 4/π ≈ 1.273 倍。这就是「同样像素下中心更清楚」。</p>
+    <p>像把墙上的壁纸格子，从「按厘米均匀」改成「按你转头的度数均匀」。正脸那一块，格子突然变密了。接缝那一块，不再偷偷囤积格子。</p>
+    <div class="callout note">
+      <p><strong>优点：</strong>像素不再堆在接缝。正脸更清，大约清 1.273 倍（同一面宽）。</p>
+      <p><strong>缺点：</strong>播放器必须知道这是等角立方体。当普通立方体播会扭：直线弯，墙角的人被拽到不该在的地方。</p>
+      <p><strong>适合：</strong>要省带宽、又希望正脸更清的在线播放。同样像素，把清楚留给你正在看的方向。</p>
+    </div>
+    <p>扭是什么意思？播放器若把等角贴图里的位置，当成普通立方体的 u = tan(θ) 去反算光线，等于把「已经按角度排好的格子」又用 tan 理解了一遍。点会放错。所以文件或片头必须带着投影名字，不能让播放器猜。</p>
+
+    <h2 id="fig-cube-eac">同一面宽 1024：中心 8.94 对 11.38</h2>
+    <p>下面这张图把一面墙锁死成 1024 宽。横轴是离开脸中心的角度，从 0° 到 44°（差 1° 到墙角，避免 tan 在 45° 的边上太陡，看起来像要飞出去）。纵轴是「这一度占多少像素」。</p>
+    <figure>
+      <img src="assets/figures/ch07_cube_eac.png" alt="立方体每度像素从中心 8.94 往边缘飙升，等角立方体持平在 11.38">
+      <figcaption>图 7-2　同一面宽 1024。陶土色是普通立方体：中心约 8.94 像素/度，越靠近 45° 接缝越陡。青色是等角立方体：从中心到边缘都约 11.38。θ = 0 时后者是前者的 4/π 倍。</figcaption>
+    </figure>
+    <p>盯两处：</p>
+    <ul>
+      <li>最左边，θ = 0。两根柱子的高度就是 8.94 和 11.38。等角立方体更高。正脸更密。</li>
+      <li>往右走。普通立方体往上翘，因为 1 / cos²(θ) 越来越大。等角立方体是一条平线。像素没有往接缝搬家。</li>
+    </ul>
+    <p>交互那一节可以自己把角度从 0 拖到 44，看「这一度占面宽的几分之几」跟着变。面宽始终锁 1024，方便心算：中心 8.94，均分 11.38，大约 1024 的 114 分之一对 90 分之一。</p>
+
+    <h2 id="fisheye">鱼眼：门眼里的猫眼</h2>
+    <p>猫眼是门上那颗玻璃。你贴着它看楼道，一张小圆里能看见很宽的一角。柱子、对面的门、甚至有点往边上拐的墙壁，都挤进这个圆。</p>
+    <p>鱼眼图就是这颗猫眼拍下来的照片。一张图盖住很宽的角。离中心越远，圆周上的半径怎么长，由模型决定。半径写成 r，偏角写成 θ（用弧度），f 是焦距。</p>
+    <p>四种常见模型，每一种用一句话记住：</p>
+    <p class="formula">等距：r = f × θ</p>
+    <p>白话：角度翻倍，离中心的距离也翻倍。最好记。像用角度当尺子，直接在圆上量。</p>
+    <p class="formula">等立体角：r = 2 × f × sin(θ / 2)</p>
+    <p>白话：同一小块视角在图上占的面积，更接近它在球上占的面积。角度不再跟半径成正比，但「一块天空多大」更公平。</p>
+    <p class="formula">体视：r = 2 × f × tan(θ / 2)</p>
+    <p>白话：圆仍是圆，直线仍是直线。它保的是形状里的这一类，不保「角度均匀」或「面积均匀」。</p>
+    <p class="formula">正射：r = f × sin(θ)</p>
+    <p>白话：角度再大，半径几乎不再长。边上挤在一起。像把球正对着压扁，边缘的人叠成一圈。</p>
+    <p>参数错了，画面会扭。最常见的错法：把等距当成等立体角，或反过来。直线会弯，圆会变成椭圆。播放必须带着模型名字。猜是猜不准的——四个公式在同一个 60° 上，半径已经差一截。</p>
+    <div class="callout note">
+      <p><strong>优点：</strong>一张图就能盖很宽。相机常常直接出鱼眼素材，少一次「先铺成世界地图」。</p>
+      <p><strong>缺点：</strong>模型不能猜；极宽的边上仍然挤。正射尤其把边缘压扁。</p>
+      <p><strong>适合：</strong>相机直出的鱼眼素材、带模型参数的播放。片头或文件名里写清楚是哪一种。</p>
+    </div>
+
+    <h2 id="four-r">同一个 60°，四个半径</h2>
+    <p>把焦距锁成 f = 1，把偏角锁成 θ = 60° = π / 3。四个半径变成四个纯数字，方便对答案：</p>
+    <ul>
+      <li>等距：π / 3 ≈ <strong>1.0472</strong></li>
+      <li>等立体角：2 × sin(30°) = <strong>1</strong></li>
+      <li>体视：2 × tan(30°) ≈ <strong>1.1547</strong></li>
+      <li>正射：sin(60°) ≈ <strong>0.8660</strong></li>
+    </ul>
+    <p>同一个 60°，四个半径不一样。播错模型，就是把这个点放到圆上另一个半径处。差 0.1 看起来不多，可圆的边上全是这种错，直线就会弯。</p>
+    <p>交互里切到鱼眼，会把这四个数再写一遍。不必背到小数点后四位。先记住顺序：正射最短，等立体角是 1，等距约 1.05，体视约 1.15。最短的那个把边缘挤得最狠。</p>
+
+    <h2 id="pyramid">金字塔：油墨浇在正脸</h2>
+    <p>印刷厂的油墨有限。你不会给六面墙刷同样厚的漆。你正看着的那面墙，浇上厚厚一层；背后和侧面，只留能认出颜色的薄漆。</p>
+    <p>金字塔、偏置立方体，干的就是这件事。正脸很清。像素、码率、那一帧里的细节，都堆在你正在看的方向。</p>
+    <p>你转头慢，服务器来得及按新的头部方向再推一帧高清，背面和侧面会换成新的「正脸」。你转头快，背面还没换上高清的那一帧，那里就还是薄漆——糊。</p>
+    <p>像看戏。聚光灯打在你正对的那块舞台。你突然扭头看侧幕，侧幕还黑着，要等灯转过去才亮。灯就是服务器推的新帧。</p>
+    <div class="callout note">
+      <p><strong>优点：</strong>省流量。正眼看的方向清。</p>
+      <p><strong>缺点：</strong>自由转头、又不更新背面时，背面糊。</p>
+      <p><strong>适合：</strong>服务器按头部方向不断推新帧的在线串流。不适合一个文件就要随便往四处看——本地文件没有人给你实时换墙。</p>
+    </div>
+
+    <h2 id="table">一张表放在一起</h2>
+    <p>四种面，问三件事：像素偏向哪、换头会不会糊、播的时候要不要带着投影参数。</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>面</th>
+            <th>像素花在哪</th>
+            <th>换头会糊吗</th>
+            <th>必须带着投影参数吗</th>
+            <th>适合怎样播</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>立方体</td>
+            <td>接缝更密，脸中心更稀（差 4/π）</td>
+            <td>不会。六面都在。</td>
+            <td>要知道是立方体，接缝还要对齐</td>
+            <td>本地播放、实时渲染</td>
+          </tr>
+          <tr>
+            <td>等角立方体</td>
+            <td>按角度铺匀，中心密了 4/π 倍</td>
+            <td>不会。六面都在。</td>
+            <td>必须标明。当普通立方体播会扭</td>
+            <td>省带宽、正脸要清的在线播放</td>
+          </tr>
+          <tr>
+            <td>鱼眼</td>
+            <td>一张圆盖很宽；极宽的边上仍挤</td>
+            <td>取决于圆盖住多宽，边上可能挤</td>
+            <td>必须带着模型名字。四种半径都不一样</td>
+            <td>相机直出、带参数的播放</td>
+          </tr>
+          <tr>
+            <td>金字塔</td>
+            <td>正脸很密，背面和侧面薄</td>
+            <td>会。转头快、背面没更新就糊</td>
+            <td>要知道哪一面是高清、何时换面</td>
+            <td>按头部方向推流。不适合单个文件到处看</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>记住一句就够出门：谁把像素花在中心（等角立方体、金字塔的正脸），谁换头会糊（金字塔），谁必须带着投影参数才不扭（尤其是等角立方体和鱼眼）。</p>
+
+    <h2 id="try">交互：切换四种面</h2>
+    <p>四个按钮切换面。画布画简图：立方体是十字展开的六格；等角立方体是同一面，但中心格子更密；鱼眼是圆和四条半径；金字塔是正面大、侧面小。</p>
+    <p>读数写优点、缺点各一句。切到鱼眼时，额外写出 60° 的四个半径。</p>
+    <p>下面还有一个滑块：「离开脸中心的角度」，从 0 到 44。只在立方体和等角立方体时有效。面宽锁死 1024，便于心算。滑块会告诉你这一度占面宽的几分之几。</p>
+    <ul>
+      <li>普通立方体在角度 θ：每度像素 = (1024 / 2) × π / 180 / cos²(θ)</li>
+      <li>等角立方体：每度像素恒为 1024 / 90 ≈ 11.378</li>
+      <li>θ = 0 时立方体约 8.936，等角立方体约 11.378，后者是前者的 4/π 倍</li>
+    </ul>
+    <div class="playground">
+      <canvas id="family-demo" class="demo stack" width="820" height="460" aria-label="四种面的简图与每度像素"></canvas>
+      <div class="actions" role="group" aria-label="选择哪一种面">
+        <button type="button" id="btn-cube" class="primary" data-kind="cube">立方体</button>
+        <button type="button" id="btn-eac" data-kind="eac">等角立方体</button>
+        <button type="button" id="btn-fisheye" data-kind="fisheye">鱼眼</button>
+        <button type="button" id="btn-pyramid" data-kind="pyramid">金字塔</button>
+      </div>
+      <div class="controls">
+        <label for="off-angle">离开脸中心</label>
+        <input id="off-angle" type="range" min="0" max="44" step="1" value="0">
+        <output id="off-angle-out" for="off-angle">0°</output>
+      </div>
+      <p class="readout" id="family-readout" aria-live="polite">点按钮后，这里给出优点、缺点，以及立方体 / 等角立方体在这一度上的像素。</p>
+    </div>
+    <p>打开页面时是立方体、角度 0。读数应接近 8.94 对 11.38。然后可以试这几组：</p>
+    <ul>
+      <li>角度拖到 44°，仍停在立方体。立方体这一度会涨到大约 17 像素，靠近墙角那一倍。等角立方体那一行数字不动，仍是 11.38。</li>
+      <li>切到等角立方体，角度放回 0。画布上的竖线格子变均匀。正脸不再被摊稀。</li>
+      <li>切到鱼眼。滑块会变淡，因为它管的是脸上的偏角，圆图用另一套尺子。读数出现四个半径：约 1.047、1、1.155、0.866。</li>
+      <li>切到金字塔。正面那一块最大。想一想：若这是本地的一个文件，你猛地转头，背面那一小块不会自己变大。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 投影模型
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch07_family.py</code></pre>
+      <p>会重画 <code>ch07_four.png</code>、<code>ch07_cube_eac.png</code>，以及你的 <code>ch07_my_family.png</code>。结尾打印 4/π、面宽 1024 的中心 8.93608577、等角 11.37777778、60° 四个半径，然后打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch07_family.py"><code>code/ch07_family.py</code></a>，只改文件顶部「改这里」里面的两个量。<code>MY_KIND</code> 是当前面：<code>cube</code>、<code>eac</code>、<code>fisheye</code>、<code>pyramid</code>。<code>MY_ANGLE</code> 是离开脸中心的角度，0 到 44。课文那两张对照图用的是写死的四种简图和 1024 曲线，不跟这两个量走。</p>
+    <figure>
+      <img src="assets/figures/ch07_my_family.png" alt="默认立方体面宽 1024、角度 0，中心约 8.94 像素每度">
+      <figcaption>图 7-3　改这里的默认：立方体、离开脸中心 0°。面宽 1024 时中心约 8.94 像素/度。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_KIND = "cube"</code>，把 <code>MY_ANGLE</code> 改成 0。中心应约 8.936。和等角的 11.378 相比，差 4/π。</li>
+        <li>把 <code>MY_ANGLE</code> 改成 44，再跑一次。立方体这一度明显变密。竖线会靠近右边缘。</li>
+        <li>改成 <code>MY_KIND = "eac"</code>，角度 0 或 44 都跑一次。每度像素都应停在 11.378。格子间距看起来更匀。</li>
+        <li>改成 <code>MY_KIND = "fisheye"</code>。图上出现四条半径，数字应是约 1.0472、1、1.1547、0.8660。角度滑块对这张图无效。</li>
+        <li>改成 <code>MY_KIND = "pyramid"</code>。正面最大。这张图提醒你：一个文件里背面是薄的，转头快会糊。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 一面宽 N 的普通立方体，脸中心每度像素为什么是 N×π/360？它比 N/90 稀多少？</summary>
+      <p>半角 45°，tan 45°=1，所以焦距 f=N/2。中心 1° 换成弧度是 π/180，中心附近长度约 f×π/180，也就是 (N/2)×π/180 = N×π/360。铺匀是 N/90。两者相除等于 4/π ≈ 1.273。中心更稀，因为透视把像素堆去了 ±45° 的接缝。N=1024 时，中心约 8.94，铺匀约 11.38。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 等角立方体那条「atan(u)×4/π」在干什么？同一面宽时，中心为什么更清楚？</summary>
+      <p>u 是玻璃上被 tan 拉斜之后的位置。atan 还原成角度。乘 4/π 让 ±45° 仍然落在 ±1，贴图边缘对得上。还原之后，贴图里相等一小步对应相等角度，每度像素变成 N/90。普通立方体中心只有 N×π/360。中心密了 4/π ≈ 1.273 倍，所以同样像素下正脸更清。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 把等角立方体当成普通立方体来播，会发生什么？</summary>
+      <p>会扭。播放器按 u=tan(θ) 去理解一张其实按角度排好的图，点会放错位置。直线弯，接缝对不齐。所以必须标明这是等角立方体，不能让播放器猜。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. f=1、θ=60°，四种鱼眼半径各是多少？播错模型为什么会扭？</summary>
+      <p>等距 π/3≈1.0472；等立体角 2×sin(30°)=1；体视 2×tan(30°)≈1.1547；正射 sin(60°)≈0.8660。同一个 60° 落到圆上的远近不一样。播错模型就是把点放到另一个半径上，直线会弯，圆会变成椭圆。播放必须带着模型名字。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 金字塔为什么省流量，又为什么不适合「一个文件随便往四处看」？</summary>
+      <p>大部分像素浇在正眼看的那一面，背面和侧面只留薄的一层，码率就省下来。本地一个文件不会按你的转头去换墙。你转头快、背面还是薄的那一帧，就会糊。它适合服务器按头部方向不断推新帧的在线串流。</p>
+    </details>
+    <details class="quiz">
+      <summary>6. 普通立方体在离开脸中心 45° 时，每度像素是中心的几倍？为什么？</summary>
+      <p>2 倍。公式是中心那一档再除以 cos²(θ)。θ=45° 时 cos²=1/2，所以变成 2 倍。这就是「像素堆在接缝」的定量说法。面宽 1024 时，中心约 8.94，墙角约 17.87。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>四种面讲完，还没回答一件事：已经扭了、已经糊了，播放器能补回来多少。下一篇讲畸变怎么处理：正确做法是从眼睛往回反投影，并开 mipmap；什么是换投影才能解决的，锐化解决不了。</p>
+    <p><a href="08-resample.html">第 8 篇 · 畸变怎么处理，什么处理不了</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="06-perspective.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="08-resample.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var N = 1024;
+      var PI = Math.PI;
+
+      var canvas = document.getElementById("family-demo");
+      var angleEl = document.getElementById("off-angle");
+      var angleOut = document.getElementById("off-angle-out");
+      var readout = document.getElementById("family-readout");
+      var buttons = {
+        cube: document.getElementById("btn-cube"),
+        eac: document.getElementById("btn-eac"),
+        fisheye: document.getElementById("btn-fisheye"),
+        pyramid: document.getElementById("btn-pyramid")
+      };
+      var kind = "cube";
+
+      function cubeCenter() {
+        return (N / 2) * PI / 180;
+      }
+      function cubeAt(thetaDeg) {
+        var c = Math.cos(thetaDeg * PI / 180);
+        return cubeCenter() / (c * c);
+      }
+      function eacPpd() {
+        return N / 90;
+      }
+      function fisheyeR() {
+        var th = PI / 3;
+        return {
+          eq: 1 * th,
+          ea: 2 * Math.sin(th / 2),
+          st: 2 * Math.tan(th / 2),
+          or: Math.sin(th)
+        };
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 460;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function roundRect(ctx, x, y, w, h, color, alpha) {
+        ctx.globalAlpha = alpha == null ? 1 : alpha;
+        ctx.fillStyle = color;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(x, y, w, h);
+        ctx.globalAlpha = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      }
+
+      function drawCube(ctx, W, H) {
+        var s = Math.min(W, H) * 0.18;
+        var gap = 6;
+        var totalW = 4 * s + 3 * gap;
+        var x0 = (W - totalW) / 2;
+        var yMid = H * 0.38;
+        var yTop = yMid - s - gap;
+        var yBot = yMid + s + gap;
+        var faces = [
+          [x0 + s + gap, yTop, "上", TEAL],
+          [x0, yMid, "左", TEAL],
+          [x0 + s + gap, yMid, "前", WAVE],
+          [x0 + 2 * (s + gap), yMid, "右", TEAL],
+          [x0 + 3 * (s + gap), yMid, "后", TEAL],
+          [x0 + s + gap, yBot, "下", TEAL]
+        ];
+        ctx.font = "13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (var i = 0; i < faces.length; i++) {
+          var f = faces[i];
+          roundRect(ctx, f[0], f[1], s, s, f[3], 0.45);
+          ctx.fillStyle = INK;
+          ctx.fillText(f[2], f[0] + s / 2, f[1] + s / 2);
+        }
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("十字展开：六张 90° 透视照片。前脸是你正看着的墙。", 16, H - 14);
+      }
+
+      function drawFaceGrid(ctx, x, y, size, mode, thetaDeg) {
+        roundRect(ctx, x, y, size, size, mode === "eac" ? "#e5f3f1" : "#fde8df", 1);
+        var cx = x + size / 2;
+        var n = 9;
+        var i, t, px, a;
+        for (i = 0; i < n; i++) {
+          a = -45 + (90 * i) / (n - 1);
+          t = mode === "cube" ? Math.tan(a * PI / 180) : a / 45;
+          px = cx + t * (size / 2);
+          ctx.beginPath();
+          ctx.moveTo(px, y + 4);
+          ctx.lineTo(px, y + size - 4);
+          ctx.strokeStyle = WAVE;
+          ctx.lineWidth = i === 4 ? 1.8 : 1;
+          ctx.stroke();
+        }
+        t = mode === "cube" ? Math.tan(thetaDeg * PI / 180) : thetaDeg / 45;
+        px = cx + t * (size / 2);
+        ctx.beginPath();
+        ctx.moveTo(px, y);
+        ctx.lineTo(px, y + size);
+        ctx.strokeStyle = INK;
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = INK;
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("这一度 " + thetaDeg.toFixed(0) + "°", px, y - 8);
+        ctx.textAlign = "left";
+      }
+
+      function drawEac(ctx, W, H, thetaDeg) {
+        var size = Math.min(W, H) * 0.62;
+        var x = (W - size) / 2;
+        var y = (H - size) / 2 - 8;
+        drawFaceGrid(ctx, x, y, size, "eac", thetaDeg);
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("等角度线间距一样。中心不再被摊稀。", 16, H - 14);
+      }
+
+      function drawCubeFace(ctx, W, H, thetaDeg) {
+        var size = Math.min(W, H) * 0.62;
+        var x = (W - size) / 2;
+        var y = (H - size) / 2 - 8;
+        drawFaceGrid(ctx, x, y, size, "cube", thetaDeg);
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("等角度线往边缘挤：接缝更密，脸中心更稀。", 16, H - 14);
+      }
+
+      function drawFisheye(ctx, W, H) {
+        var cx = W * 0.5;
+        var cy = H * 0.46;
+        var R = Math.min(W, H) * 0.32;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, 0, PI * 2);
+        ctx.fillStyle = "rgba(194, 77, 40, 0.12)";
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.fillStyle = INK;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4, 0, PI * 2);
+        ctx.fill();
+        var r = fisheyeR();
+        var items = [
+          { v: r.eq, name: "等距", color: WAVE, ang: 18 },
+          { v: r.ea, name: "等立体角", color: TEAL, ang: 72 },
+          { v: r.st, name: "体视", color: INK, ang: 145 },
+          { v: r.or, name: "正射", color: MUTED, ang: 230 }
+        ];
+        var maxR = r.st;
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "left";
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i];
+          var rad = it.ang * PI / 180;
+          var len = (it.v / maxR) * R * 0.92;
+          var x = cx + len * Math.cos(rad);
+          var y = cy + len * Math.sin(rad);
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(x, y);
+          ctx.strokeStyle = it.color;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = it.color;
+          ctx.beginPath();
+          ctx.arc(x, y, 4, 0, PI * 2);
+          ctx.fill();
+          ctx.fillText(it.name + " " + it.v.toFixed(4), x + 8, y);
+        }
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("f=1、θ=60°。四条半径不一样。播错模型就是把点放错位置。", 16, H - 14);
+      }
+
+      function drawPyramid(ctx, W, H) {
+        var cx = W * 0.5;
+        var frontW = Math.min(W * 0.46, 280);
+        var frontH = Math.min(H * 0.48, 210);
+        var fx = cx - frontW / 2;
+        var fy = H * 0.22;
+        var sideW = frontW * 0.28;
+        var backW = frontW * 0.55;
+        var backH = frontH * 0.22;
+        roundRect(ctx, fx - sideW - 10, fy + frontH * 0.12, sideW, frontH * 0.76, TEAL, 0.4);
+        roundRect(ctx, fx + frontW + 10, fy + frontH * 0.12, sideW, frontH * 0.76, TEAL, 0.4);
+        roundRect(ctx, cx - backW / 2, fy + frontH + 12, backW, backH, MUTED, 0.28);
+        roundRect(ctx, fx, fy, frontW, frontH, WAVE, 0.5);
+        ctx.fillStyle = INK;
+        ctx.font = "16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("正脸高清", cx, fy + frontH / 2);
+        ctx.font = "12px sans-serif";
+        ctx.fillText("侧 薄", fx - sideW / 2 - 10, fy + frontH / 2);
+        ctx.fillText("侧 薄", fx + frontW + 10 + sideW / 2, fy + frontH / 2);
+        ctx.fillText("背面更薄", cx, fy + frontH + 12 + backH / 2);
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = MUTED;
+        ctx.fillText("油墨浇在正脸。转头快、背面没换成高清，就会糊。", 16, H - 14);
+      }
+
+      function setKind(next) {
+        kind = next;
+        var k;
+        for (k in buttons) {
+          if (buttons[k].getAttribute("data-kind") === kind) {
+            buttons[k].classList.add("primary");
+          } else {
+            buttons[k].classList.remove("primary");
+          }
+        }
+        var enable = kind === "cube" || kind === "eac";
+        angleEl.disabled = !enable;
+        draw();
+      }
+
+      function draw() {
+        var theta = Number(angleEl.value);
+        angleOut.textContent = theta.toFixed(0) + "°";
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+
+        var c0 = cubeCenter();
+        var cNow = cubeAt(theta);
+        var eNow = eacPpd();
+        var fracCube = cNow / N;
+        var fracEac = eNow / N;
+        var r = fisheyeR();
+        var copy = {
+          cube: {
+            title: "立方体",
+            good: "优点：没有把极点拉成一整行；渲染常见。",
+            bad: "缺点：脸中心更稀；六张接缝对不齐会裂一条。"
+          },
+          eac: {
+            title: "等角立方体",
+            good: "优点：像素不再堆在接缝。正脸更清。",
+            bad: "缺点：当普通立方体播会扭。必须标明。"
+          },
+          fisheye: {
+            title: "鱼眼",
+            good: "优点：一张图就能盖很宽。",
+            bad: "缺点：模型不能猜；极宽的边上仍然挤。"
+          },
+          pyramid: {
+            title: "金字塔 / 偏置立方体",
+            good: "优点：省流量，正眼看的方向清。",
+            bad: "缺点：转头快、背面没更新时会糊。"
+          }
+        };
+        var info = copy[kind];
+        ctx.fillText(info.title, 16, 24);
+
+        if (kind === "cube") {
+          drawCube(ctx, W, H);
+        } else if (kind === "eac") {
+          drawEac(ctx, W, H, theta);
+        } else if (kind === "fisheye") {
+          drawFisheye(ctx, W, H);
+        } else {
+          drawPyramid(ctx, W, H);
+        }
+
+        var extra = "";
+        var bg = "#e5f3f1";
+        if (kind === "cube" || kind === "eac") {
+          extra =
+            "面宽锁死 1024。" +
+            "这一度（" + theta.toFixed(0) + "°）普通立方体 " + cNow.toFixed(3) +
+            " 像素/度，约占面宽 " + (fracCube * 100).toFixed(3) + "%。" +
+            "等角立方体恒为 " + eNow.toFixed(3) +
+            " 像素/度，约占面宽 " + (fracEac * 100).toFixed(3) + "%。";
+          if (theta === 0) {
+            extra +=
+              "θ=0 时立方体约 " + c0.toFixed(3) +
+              "，等角约 " + eNow.toFixed(3) +
+              "，后者是前者的 " + (eNow / c0).toFixed(3) + " 倍（4/π）。";
+          }
+          if (kind === "cube") {
+            bg = "#fde8df";
+          }
+        } else if (kind === "fisheye") {
+          extra =
+            "f=1、θ=60° 四个半径：等距 " + r.eq.toFixed(4) +
+            "，等立体角 " + r.ea.toFixed(4) +
+            "，体视 " + r.st.toFixed(4) +
+            "，正射 " + r.or.toFixed(4) + "。角度滑块对鱼眼无效。";
+          bg = "#fde8df";
+        } else {
+          extra = "角度滑块对金字塔无效。适合按头部方向推流，不适合一个文件随便往四处看。";
+        }
+
+        readout.style.background = bg;
+        readout.textContent = info.good + " " + info.bad + extra;
+      }
+
+      var k;
+      for (k in buttons) {
+        buttons[k].addEventListener("click", function (ev) {
+          setKind(ev.currentTarget.getAttribute("data-kind"));
+        });
+      }
+      angleEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      setKind("cube");
+    })();
+  </script>
+</body>
+</html>
