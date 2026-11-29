@@ -47,7 +47,7 @@
 MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/chNN_*.py
 ```
 
-`.venv` 已链到拼接专题的环境。若沙箱里 matplotlib 崩溃，用不受限权限重跑。
+本机若已有虚拟环境，用上面的命令。不要把 `.venv` 提交进仓库，也不要提交指向别的目录的符号链接：GitHub Pages 的 Jekyll 会跟随它，目标不在仓库里时整站构建失败。若沙箱里 matplotlib 崩溃，用不受限权限重跑。
 
 - 顶部 `# ===== 改这里 =====` 只影响 `chNN_my_*.png`。课文对照图用固定参数，每次都重画。
 - `SHOW_WINDOW = False`，再 `matplotlib.use("Agg")`。

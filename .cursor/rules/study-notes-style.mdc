@@ -46,4 +46,4 @@ alwaysApply: true
 - 顶部 `# ===== 改这里 =====` 只影响 `chNN_my_*.png`。
 - `SHOW_WINDOW = False` + Agg；`self_check()` 打印「自检通过」。
 - 颜色：WAVE `#c24d28`，TEAL `#0e6b66`；OpenCV 用 BGR，给 Matplotlib 前 `[:, :, ::-1]`。
-- 优先主题内 `.venv`：`MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/chNN_*.py`。
+- 优先主题内 `.venv`：`MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/chNN_*.py`。`.venv` 只留在本机，禁止提交；符号链接也会让 GitHub Pages 的 Jekyll 构建失败。
