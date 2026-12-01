@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 2 篇 · 色调映射：大世界塞进小屏幕</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        HDR · 亮暗与动图
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="01-nits.html">第 1 篇</a>
+        <a href="02-tonemap.html" aria-current="page">第 2 篇</a>
+        <a href="03-pq.html">第 3 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 2 篇 · 装不下怎么办 · 约 50 分钟</p>
+    <h1>色调映射：大世界塞进小屏幕</h1>
+    <p class="lede">上一篇用 nit 量亮度。这一篇问更扎心的一句：真实世界动辄上千 nit 的高光，普通屏大概只到一百左右——多出来的部分怎么塞？硬裁会糊白；全局压曲线能塞进，但画面发闷；局部色调映射想保住「窗边那一刀」的对比。播放器还要知道<strong>这台屏峰值是多少</strong>，才能决定压多重。这就是为后面 PQ 与元数据铺的路。</p>
+    <div class="meta">
+      <span class="pill">先读：第 1 篇 · nit 与纸白</span>
+      <span class="pill">下一篇：PQ 绝对编码</span>
+      <span class="pill">全局 · 局部 · 屏峰</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：窗外明明很亮，屏上却糊成一片白</a></li>
+        <li><a href="#what">白话：色调映射 = 大行李箱塞登机箱</a></li>
+        <li><a href="#global">全局压曲线：整幅共用一条弯路</a></li>
+        <li><a href="#local">局部保持对比：整体仍压，边缘更立</a></li>
+        <li><a href="#peak">按屏峰值映射：同一片源，不同盒子</a></li>
+        <li><a href="#meta">为什么要元数据：为 PQ 铺垫</a></li>
+        <li><a href="#formula">公式（配人话）</a></li>
+        <li><a href="#try">交互：拖屏峰与曲线，看剖面怎么扁</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：窗外明明很亮，屏上却糊成一片白</h2>
+    <p>你站在房间里，朝窗外拍。眼睛能同时看见：屋里的墙不太亮，窗外的云很刺眼。上一篇说，亮度用 nit 量；教学里 SDR 屏幕的「白」大约钉在 <strong>100 nit</strong> 附近，而窗外阳光轻松到几百、上千 nit。</p>
+    <p>如果系统偷懒，把超过 100 的部分一律砍成 100——云、玻璃反光、路牌高光全变成同一块死白。层次没了。这叫<strong>硬裁切</strong>，和色域专题里「出界就钉在墙上」是亲戚，只是这次裁的是<strong>亮度轴</strong>，不是色度三角。</p>
+    <p>如果系统把整条亮度轴「压扁」再画到屏上：窗外不再糊成一片，但整张照片可能发灰、发闷，像隔着雾。这就是<strong>色调映射</strong>要解决的取舍：宁可丢一点「绝对有多刺眼」，也要保住「哪里相对更亮」。</p>
+    <figure>
+      <img src="assets/figures/ch02_overflow.png" alt="场景亮度曲线远高于 100 nit 和 400 nit 的屏幕上限">
+      <figcaption>图 2-1　一条从室内到窗外的亮度剖面。陶土色是场景；青色虚线是 SDR 示意峰值约 100 nit；金色点线是常见 HDR 电视约 400 nit。箭头指着「装不下」的高光——硬裁就会糊白。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>生活类比：你用 20 升的登机箱，装 60 升行李箱里的衣服。多出来的不能变魔术变没，只能<strong>压扁、分层、或剪掉边角</strong>。色调映射就是在亮度上做这件事。</p>
+    </div>
+
+    <h2 id="what">白话：色调映射 = 大行李箱塞登机箱</h2>
+    <p><strong>色调映射（tone mapping）</strong>：把「场景里很大一截亮度范围」改写成「这块屏幕装得下的亮度范围」。输入可以想成「真实世界有多亮」（场景光），输出是「屏上每个像素该发多亮」。</p>
+    <p>先分清三件东西，后面就不混：</p>
+    <ul>
+      <li><strong>场景动态范围</strong>：最亮 ÷ 最暗，能差几百、几千倍。</li>
+      <li><strong>屏幕动态范围</strong>：这块屏从接近黑到峰值白，能差多少。手机 SDR 模式大约按 100 nit 当「满白」来想；HDR 电视峰值可能是 400、600、1000…</li>
+      <li><strong>映射策略</strong>：硬裁、全局曲线、局部对比、或更复杂的片子级算法。本篇只抓前三种的感觉。</li>
+    </ul>
+    <p>重要一句：色调映射<strong>不是</strong>「把 HDR 关掉」。HDR 片源往往仍用大范围编码；到了你的具体屏幕，播放器还要再做一次「按这台屏能亮到哪」的映射。手机预览、网页缩略图、SDR 电视，都会走类似的「再压一遍」。</p>
+
+    <h2 id="global">全局压曲线：整幅共用一条弯路</h2>
+    <p><strong>全局色调映射</strong>：整幅画面共用<strong>同一条</strong>亮度曲线。像素 A 是 500 nit、像素 B 也是 500 nit，映射后一定得到同一个输出值——不管它旁边是窗还是墙。</p>
+    <p>好处：简单、稳、不容易在边缘画出一圈亮晕。坏处：高光被压下来时，中间调也常一起被挤；窗框和云之间的「相对台阶」变矮，画面发闷。</p>
+    <p>教学里常用一种「软肩」弯路：纸白附近大致按比例走；再亮的高光爬坡越来越费劲，慢慢贴向屏峰上限。中间调锚点越大，肩弯得越早——高光更老实，画面也更容易发闷。</p>
+    <figure>
+      <img src="assets/figures/ch02_global_curve.png" alt="左：不同屏峰下的全局映射曲线；右：同一剖面被压到 100 与 400 nit">
+      <figcaption>图 2-2　左：场景 nit → 屏上 nit 的全局曲线。虚线是「理想 1:1」，只有屏够亮时才走得近。右：同一条室内→窗外剖面，分别压进 100 nit 与 400 nit 的盒子——盒子越高，窗外还能多留一点「跳」。</figcaption>
+    </figure>
+    <p>盯图时只记两件事：</p>
+    <ol>
+      <li>曲线在亮部弯得越狠，高光越不容易糊白，但中间也更容易发灰。</li>
+      <li>屏峰从 100 换到 400，不是简单「整体乘 4」——映射会重新分配：参考白附近仍想待在大约一百的量级，多出来的余量留给高光去「跳」。</li>
+    </ol>
+
+    <h2 id="local">局部保持对比：整体仍压，边缘更立</h2>
+    <p>人眼看照片，常常不太在乎「这块云绝对有 2000 nit」，更在乎「云比窗框亮多少、脸比墙亮多少」。所以有一类算法叫<strong>局部色调映射</strong>：先（或同时）用全局思路把整体塞进屏，再按<strong>邻域</strong>把局部对比抬一点回来。</p>
+    <p>白话：行李箱整体压扁了，但你把叠得最狠的那几件衣服之间的褶皱重新捋开一点——整箱还是那个登机尺寸，局部层次更清楚。</p>
+    <p>代价：做得太猛，亮暗交界会出现一圈「光晕」；算得也更贵。本篇脚本用一个极简版：全局结果 ×（本地对比残差）。<code>strength = 0</code> 时退回纯全局；调大就更「立」。</p>
+    <figure>
+      <img src="assets/figures/ch02_local_vs_global.png" alt="四宫格：原场景、剖面曲线、全局映射、局部映射对比">
+      <figcaption>图 2-3　假图示意。上左：场景本身高光很炸。上右：同一行的亮度剖面。下左：全局压进 100 nit——能看，但窗边钝了。下右：局部加强——整体仍在屏内，窗框那一刀更清楚。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>拍照 App 里的「HDR」预览、电视里的「动态对比」，往往混着全局 + 局部。你不必分清厂商商标；只要能说清：<strong>全局管整幅怎么弯，局部管邻域对比还在不在</strong>。</p>
+    </div>
+
+    <h2 id="peak">按屏峰值映射：同一片源，不同盒子</h2>
+    <p>同一部 HDR 电影，在你 100 nit 的笔记本、朋友 400 nit 的电视、展厅 1000 nit 的参考屏上，<strong>不该</strong>像素照抄同一组「绝对光」。盒子高度不同，装法就不同。</p>
+    <p>播放器典型思路（白话版）：</p>
+    <ol>
+      <li>先弄清片源「打算有多亮」（编码 + 元数据，下一篇起细讲）。</li>
+      <li>再问本机「峰值能到多少 nit」。</li>
+      <li>若片源峰值 ≤ 屏峰：有时可以少压，甚至接近直通。</li>
+      <li>若片源峰值 ≫ 屏峰：必须色调映射，把高光弯进盒子，并尽量保住脸与中间调。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch02_peak_family.png" alt="同一场景映射到 100、400、1000 nit 三种屏峰的条带对比">
+      <figcaption>图 2-4　同一条 HDR 场景剖面，分别装进约 100 / 400 / 1000 nit 的盒子。条带越「跳」，高光相对中间调越醒目。注意：1000 nit 那条不是把 100 nit 那条简单拉亮四倍——分配策略会变。</figcaption>
+    </figure>
+    <p>所以「这块屏是不是 HDR」不只是开关名字，而是<strong>峰值与映射策略</strong>。峰值越高，映射越可以从容：高光真的更亮，而不必靠把中间调一起抬灰来假装对比。</p>
+
+    <h2 id="meta">为什么要元数据：为 PQ 铺垫</h2>
+    <p>映射需要两头的尺子：</p>
+    <ul>
+      <li><strong>内容有多亮？</strong>整帧最亮大概到哪（后面会碰到 MaxCLL 这类词），平均有多亮（MaxFALL），有时还按镜头变。</li>
+      <li><strong>屏幕能亮到哪？</strong>峰值、黑位、是不是 HDR 模式。</li>
+    </ul>
+    <p>缺了左边那把尺子，播放器只能猜。猜狠了：画面发灰、像蒙雾。猜轻了：高光又糊白。猜错「哪一段是脸」：皮肤发灰或发木。</p>
+    <figure>
+      <img src="assets/figures/ch02_meta_hint.png" alt="片源亮度信息、屏幕峰值、色调映射三者箭头串联">
+      <figcaption>图 2-5　片源「有多亮」→ 屏幕「能多亮」→ 色调映射「怎么压」。下一篇 PQ 把代码值钉到绝对 nit；再往后 HDR10 一类元数据，就是把左边这张纸条塞进文件里。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>本篇只要求你建立直觉：<strong>映射依赖屏峰；屏峰与片源峰值要对齐说话</strong>。PQ 曲线怎么把 0～10000 nit 写成 0～1 的代码值，放到第 3 篇；MaxCLL / 动态元数据放到第 5 篇。这里先知道「为什么后面非讲不可」。</p>
+    </div>
+
+    <h2 id="formula">公式（配人话）</h2>
+    <p>硬裁（反面教材，太粗）：</p>
+    <p class="formula">L′ = min(L, L<sub>peak</sub>)</p>
+    <p>白话：超过屏峰的，全部焊死在峰值上。云和灯泡一样白。</p>
+    <p>全局软肩（本篇脚本的弯路骨架，示意而非工业标准管线）。先定屏上的参考白 W′ ≈ min(100, 0.9·L<sub>display</sub>)，余量 H = L<sub>display</sub> − W′：</p>
+    <p class="formula">L ≤ 100 → L<sub>out</sub> = (L / 100) · W′</p>
+    <p>白话：场景纸白以下，大致按比例落到屏上的参考白。脸和墙先稳住。</p>
+    <p class="formula">L &gt; 100 → L<sub>out</sub> = W′ + H · (L−100) / ((L−100) + L<sub>mid</sub>)</p>
+    <p>白话：超出纸白的高光，去分剩余的 headroom。L<sub>mid</sub> 越大，肩弯得越早；L 很大时 L<sub>out</sub> 慢慢贴向屏峰，不会焊成一块死白。换屏峰会改变 H——所以不是整体乘常数。</p>
+    <p>局部加强（极简示意）：</p>
+    <p class="formula">L<sub>local</sub> = L<sub>out</sub> · (1 + α · (L / L<sub>blur</sub> − 1))</p>
+    <p>白话：L<sub>blur</sub> 是邻域平均亮度。你比邻居亮，就再亮一点；比邻居暗，就再暗一点。α 是强度滑块。α = 0 时退回纯全局。</p>
+
+    <h2 id="try">交互：拖屏峰与曲线，看剖面怎么扁</h2>
+    <p>画布上半是场景亮度剖面（陶土色）和映射结果（青色）。下半把映射结果画成一条「外观条带」——越亮越跳。拖<strong>屏峰值</strong>看盒子变高；拖<strong>中间调锚点</strong>看弯得有多狠；拖<strong>局部强度</strong>看窗边是否更立。模式可关局部，只看全局。</p>
+    <div class="playground">
+      <canvas id="tm-demo" class="demo stack" width="820" height="520" aria-label="色调映射交互：屏峰与曲线"></canvas>
+      <div class="controls">
+        <label for="disp-peak">屏峰值（nit）</label>
+        <input id="disp-peak" type="range" min="80" max="1000" step="10" value="400">
+        <output id="disp-peak-out" for="disp-peak">400</output>
+        <label for="mid-nit">中间调锚点</label>
+        <input id="mid-nit" type="range" min="40" max="300" step="5" value="100">
+        <output id="mid-nit-out" for="mid-nit">100</output>
+        <label for="local-a">局部强度 α</label>
+        <input id="local-a" type="range" min="0" max="100" step="1" value="55">
+        <output id="local-a-out" for="local-a">0.55</output>
+        <label for="tm-mode">模式</label>
+        <select id="tm-mode" aria-label="映射模式">
+          <option value="both" selected>全局 + 局部</option>
+          <option value="global">仅全局</option>
+          <option value="clip">硬裁对照</option>
+        </select>
+      </div>
+      <p class="readout" id="tm-readout" aria-live="polite">拖动滑块，观察高光如何被装进屏幕盒子。</p>
+    </div>
+    <p>建议顺序：</p>
+    <ul>
+      <li>模式选「硬裁对照」，屏峰 100：看窗外如何焊成一条平顶。</li>
+      <li>改回「全局 + 局部」，屏峰仍 100：平顶消失，但整体更闷；把 α 拖到 0，再拖到 0.8，感受窗边。</li>
+      <li>把屏峰拖到 400、1000：同一条全局逻辑下，高光可以更「跳」，读数里的「映射后峰值」会跟着走。</li>
+      <li>中间调锚点拖大：弯得更早，高光更老实，中间更容易发灰——体会取舍。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <p>在 <code>HDR/</code> 目录执行（Windows PowerShell 示例）：</p>
+      <pre><code>$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; python code/ch02_tonemap.py</code></pre>
+      <p>终端应打印「自检通过」，并写出 <code>ch02_overflow.png</code>、<code>ch02_global_curve.png</code>、<code>ch02_local_vs_global.png</code>、<code>ch02_peak_family.png</code>、<code>ch02_meta_hint.png</code>，以及只跟随顶部参数的 <code>ch02_my_tonemap.png</code>。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <div class="callout try">
+      <p>只改 <code>code/ch02_tonemap.py</code> 顶部这一段，再跑脚本，看 <code>ch02_my_tonemap.png</code>：</p>
+      <pre><code># ===== 改这里 =====
+MY_SCENE_PEAK = 2000.0
+MY_DISPLAY_PEAK = 400.0
+MY_MID_NIT = 100.0
+MY_LOCAL_STRENGTH = 0.55
+# ==================</code></pre>
+      <ol>
+        <li>把 <code>MY_DISPLAY_PEAK</code> 改成 <code>100</code>，其余不动。映射后峰值应贴在约 100，窗外「跳」得少，条带更闷。</li>
+        <li>改成 <code>1000</code>。高光条带更亮，但纸白附近不应被抬成满屏白——对照正文「不是整体乘常数」。</li>
+        <li><code>MY_LOCAL_STRENGTH = 0</code>：上下两条外观条带应几乎一样（纯全局）。</li>
+        <li>把 <code>MY_MID_NIT</code> 改成 <code>250</code>：曲线更早弯，高光更老实，中间调更暗。和交互里的锚点滑块是同一旋钮。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 为什么硬裁高光会「糊白」？色调映射想保住的是什么？</summary>
+      <p>超过屏峰的不同亮度被焊成同一个峰值，云、反光、天空层次挤成一片死白。色调映射想保住的是相对关系：哪里更亮、窗边对比还在不在；可以牺牲一点「绝对有多刺眼」，换层次。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 全局映射和局部映射差在哪一句？</summary>
+      <p>全局：整幅共用一条曲线，同样输入亮度一定得到同样输出，不管邻居是谁。局部：在整体仍压进屏的前提下，按邻域把对比再抬一点，让边缘更「立」，但太猛可能晕边。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 同一 HDR 片源，从 100 nit 屏换到 400 nit 屏，能不能把每个像素亮度乘 4？为什么？</summary>
+      <p>不能简单乘 4。映射要重新分配：参考白（大约一百）仍想待在合理位置，多出来的屏峰余量主要留给高光去「跳」。整体乘 4 会把脸和墙一起抬爆，看起来发灰发飘。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 播放器做色调映射，为什么还要片源「有多亮」的信息？这和下一篇 PQ 怎么接？</summary>
+      <p>不知道内容峰值，就只能猜该压多重：猜狠发灰，猜轻糊白。元数据（如后面的 MaxCLL）就是把「左边那把尺子」塞进文件。PQ 先把代码值钉到绝对 nit，元数据再告诉播放器这份内容实际用到了多高——两边合起来，才能按屏峰选曲线。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 公式里 α = 0 时，局部映射变成什么？硬裁公式的问题用一句话概括。</summary>
+      <p>α = 0 时局部项消失，退回纯全局输出。硬裁：超过屏峰的全焊死在峰值上，层次被抹平。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>下一篇进入 PQ（SMPTE ST 2084）：把「多少 nit」写成 0～1 附近的代码值，绝对标定。有了这把尺子，播放器才知道文件里的数字对应多亮，再叠加上面的色调映射与元数据。</p>
+    <p><a href="03-pq.html">第 3 篇 · PQ：绝对亮度的编码曲线</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="01-nits.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="03-pq.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GOLD = "#b8860b";
+      var PAPER = "#fffdf8";
+
+      var canvas = document.getElementById("tm-demo");
+      var peakEl = document.getElementById("disp-peak");
+      var midEl = document.getElementById("mid-nit");
+      var locEl = document.getElementById("local-a");
+      var modeEl = document.getElementById("tm-mode");
+      var peakOut = document.getElementById("disp-peak-out");
+      var midOut = document.getElementById("mid-nit-out");
+      var locOut = document.getElementById("local-a-out");
+      var readout = document.getElementById("tm-readout");
+
+      var N = 360;
+      var scene = new Float64Array(N);
+
+      function buildScene() {
+        var i;
+        for (i = 0; i < N; i++) {
+          var x = i / (N - 1);
+          var indoor = 35 + 40 * Math.pow(Math.sin(2 * Math.PI * 3 * x), 2);
+          var outdoor = 180 + 900 * Math.exp(-Math.pow(x - 0.78, 2) / (2 * 0.03 * 0.03));
+          outdoor += 400 * Math.exp(-Math.pow(x - 0.62, 2) / (2 * 0.02 * 0.02));
+          outdoor += 18 * Math.sin(40 * Math.PI * x);
+          var blend = 1 / (1 + Math.exp(-(x - 0.48) * 28));
+          scene[i] = Math.max(1, indoor * (1 - blend) + outdoor * blend);
+        }
+      }
+      buildScene();
+
+      function mapToDisplay(L, displayPeak, mid) {
+        var peak = displayPeak;
+        var white = 100;
+        var targetWhite = Math.min(100, peak * 0.9);
+        var headroom = Math.max(peak - targetWhite, 1e-6);
+        var m = Math.max(mid, 1e-6);
+        if (L <= white) {
+          return Math.max(0, Math.min(peak, (L / white) * targetWhite));
+        }
+        var excess = L - white;
+        return Math.max(0, Math.min(peak, targetWhite + headroom * (excess / (excess + m))));
+      }
+
+      function blur1d(arr, radius) {
+        var out = new Float64Array(arr.length);
+        var i, j, s, c, j0, j1;
+        for (i = 0; i < arr.length; i++) {
+          j0 = Math.max(0, i - radius);
+          j1 = Math.min(arr.length - 1, i + radius);
+          s = 0;
+          c = 0;
+          for (j = j0; j <= j1; j++) {
+            s += arr[j];
+            c += 1;
+          }
+          out[i] = s / c;
+        }
+        return out;
+      }
+
+      function localBoost(src, mapped, alpha, displayPeak) {
+        var blur = blur1d(src, 14);
+        var out = new Float64Array(mapped.length);
+        var i, ratio, contrast;
+        for (i = 0; i < mapped.length; i++) {
+          ratio = src[i] / Math.max(blur[i], 1e-6);
+          contrast = Math.max(0.55, Math.min(1.8, ratio));
+          out[i] = Math.max(0, Math.min(displayPeak, mapped[i] * (1 + alpha * (contrast - 1))));
+        }
+        return out;
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 520;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function drawCurve(ctx, xs, ys, x0, y0, w, h, yMax, color, lw) {
+        var i, x, y;
+        ctx.beginPath();
+        for (i = 0; i < xs.length; i++) {
+          x = x0 + (i / (xs.length - 1)) * w;
+          y = y0 + h - (ys[i] / yMax) * h;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+      }
+
+      function draw() {
+        var peak = Number(peakEl.value);
+        var mid = Number(midEl.value);
+        var alpha = Number(locEl.value) / 100;
+        var mode = modeEl.value;
+
+        peakOut.textContent = String(peak);
+        midOut.textContent = String(mid);
+        locOut.textContent = alpha.toFixed(2);
+
+        var globalY = new Float64Array(N);
+        var clipY = new Float64Array(N);
+        var i;
+        for (i = 0; i < N; i++) {
+          globalY[i] = mapToDisplay(scene[i], peak, mid);
+          clipY[i] = Math.min(scene[i], peak);
+        }
+        var localY = localBoost(scene, globalY, alpha, peak);
+        var showY;
+        if (mode === "clip") showY = clipY;
+        else if (mode === "global") showY = globalY;
+        else showY = localY;
+
+        var sceneMax = 0;
+        var outMax = 0;
+        for (i = 0; i < N; i++) {
+          if (scene[i] > sceneMax) sceneMax = scene[i];
+          if (showY[i] > outMax) outMax = showY[i];
+        }
+        var yMax = Math.max(sceneMax, peak, 200);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        var plotX = 52;
+        var plotW = W - plotX - 16;
+        var plotY = 36;
+        var plotH = Math.floor(H * 0.55);
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("场景剖面 → 映射进屏峰 " + peak + " nit", 16, 22);
+
+        // grid / peak line
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(plotX + 0.5, plotY + 0.5, plotW - 1, plotH - 1);
+        var peakY = plotY + plotH - (peak / yMax) * plotH;
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = GOLD;
+        ctx.beginPath();
+        ctx.moveTo(plotX, peakY);
+        ctx.lineTo(plotX + plotW, peakY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = GOLD;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("屏峰 " + peak, plotX + 6, Math.max(plotY + 12, peakY - 4));
+
+        var xs = scene; // length only
+        drawCurve(ctx, scene, scene, plotX, plotY, plotW, plotH, yMax, WAVE, 2);
+        drawCurve(ctx, scene, showY, plotX, plotY, plotW, plotH, yMax, TEAL, 2.4);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("0", plotX - 18, plotY + plotH);
+        ctx.fillText(String(Math.round(yMax)), plotX - 40, plotY + 10);
+        ctx.fillText("室内", plotX, plotY + plotH + 14);
+        ctx.fillText("窗外", plotX + plotW - 28, plotY + plotH + 14);
+
+        // legend
+        ctx.fillStyle = WAVE;
+        ctx.fillRect(plotX + plotW - 150, plotY + 8, 12, 4);
+        ctx.fillStyle = INK;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("场景", plotX + plotW - 132, plotY + 14);
+        ctx.fillStyle = TEAL;
+        ctx.fillRect(plotX + plotW - 150, plotY + 22, 12, 4);
+        ctx.fillStyle = INK;
+        ctx.fillText(mode === "clip" ? "硬裁" : (mode === "global" ? "全局" : "映射结果"), plotX + plotW - 132, plotY + 28);
+
+        // strip
+        var stripY = plotY + plotH + 36;
+        var stripH = Math.max(36, H - stripY - 28);
+        var img = ctx.createImageData(Math.max(1, Math.floor(plotW)), Math.max(1, Math.floor(stripH)));
+        var pw = img.width;
+        var ph = img.height;
+        var px, py, t, v, idx, r, g, b;
+        for (px = 0; px < pw; px++) {
+          t = px / Math.max(pw - 1, 1);
+          i = Math.min(N - 1, Math.round(t * (N - 1)));
+          v = showY[i] / Math.max(peak, 1e-6);
+          v = Math.max(0, Math.min(1, v));
+          // magma-ish
+          r = Math.round(20 + 220 * Math.pow(v, 0.7));
+          g = Math.round(10 + 80 * v + 100 * Math.pow(v, 2));
+          b = Math.round(40 + 140 * (1 - v) * v + 40);
+          for (py = 0; py < ph; py++) {
+            idx = (py * pw + px) * 4;
+            img.data[idx] = r;
+            img.data[idx + 1] = g;
+            img.data[idx + 2] = b;
+            img.data[idx + 3] = 255;
+          }
+        }
+        // draw strip via temp canvas scaling
+        var tmp = document.createElement("canvas");
+        tmp.width = pw;
+        tmp.height = ph;
+        tmp.getContext("2d").putImageData(img, 0, 0);
+        ctx.drawImage(tmp, plotX, stripY, plotW, stripH);
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(plotX + 0.5, stripY + 0.5, plotW - 1, stripH - 1);
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("映射后外观条带（相对本机屏峰归一）", plotX, stripY + stripH + 16);
+
+        var modeName = mode === "clip" ? "硬裁" : (mode === "global" ? "仅全局" : "全局+局部");
+        readout.style.background = mode === "clip" ? "#fde8df" : "#e5f3f1";
+        readout.textContent =
+          "模式「" + modeName + "」。场景峰 ≈ " + sceneMax.toFixed(0) +
+          " nit；屏峰 " + peak + " nit；中间锚点 " + mid +
+          "；α = " + alpha.toFixed(2) +
+          "。映射后峰 ≈ " + outMax.toFixed(0) +
+          " nit。" +
+          (mode === "clip"
+            ? "硬裁把超峰部分焊平，窗外容易糊白。"
+            : (peak < sceneMax
+              ? "场景比屏高，必须压弯；峰值越高，高光越能「跳」。"
+              : "屏峰已盖住场景峰，仍可轻微整形以稳住纸白。"));
+      }
+
+      peakEl.addEventListener("input", draw);
+      midEl.addEventListener("input", draw);
+      locEl.addEventListener("input", draw);
+      modeEl.addEventListener("change", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

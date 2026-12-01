@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 10 篇 · 动图遇上 HDR：封面增益图与视频色调</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        HDR · 亮暗与动图
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="09-livephoto.html">第 9 篇</a>
+        <a href="10-motion-hdr.html" aria-current="page">第 10 篇</a>
+        <a href="11-playground.html">第 11 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 10 篇 · 动图 × HDR · 约 50 分钟</p>
+    <h1>动图遇上 HDR：封面增益图与视频色调</h1>
+    <p class="lede">上一篇把 Live Photo / Motion Photo 拆成「封面静图 + 一小段视频」。这一篇专门盯<strong>两样东西叠在一起时会怎样</strong>：封面可以带增益图（看起来很 HDR），视频轨又有自己的色调（甚至是 HLG/PQ）。跨平台一转码，常见翻车是——<strong>能动但不高亮</strong>，或<strong>高亮但不动</strong>。短视频若按 HDR 编码却用 SDR 硬预览，还会<strong>发灰</strong>。先分清管子，再谈「坏了」。</p>
+    <div class="meta">
+      <span class="pill">先读：第 9 篇 · Live Photo</span>
+      <span class="pill">下一篇：动手对比与名词表</span>
+      <span class="pill">增益封面 · 视频轨 · 发灰预览</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：长按能动了，窗外却不「跳」了</a></li>
+        <li><a href="#two">白话：封面增益图与视频轨是两根独立开关</a></li>
+        <li><a href="#matrix">四象限：亮不亮 × 动不动</a></li>
+        <li><a href="#convert">跨平台转换：谁先丢、谁后丢</a></li>
+        <li><a href="#gray">HLG/PQ 短视频预览为什么发灰</a></li>
+        <li><a href="#formula">公式（配人话）</a></li>
+        <li><a href="#try">交互：拧「增益 / 动效 / 预览映射」</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：长按能动了，窗外却不「跳」了</h2>
+    <p>你在本机相册里拍了一张「会动的 HDR」：长按，风里的树叶晃一下；松开，封面窗外阳光仍然刺眼地亮。然后你把它发到某个聊天 App、上传到只认普通动图的网站，或者用「导出分享」让系统重压一遍。</p>
+    <p>对方打开后，可能出现三种很迷惑的结果：</p>
+    <ul>
+      <li><strong>能动，但不怎么高亮</strong>——长按还有那一两秒，封面却像普通照片；</li>
+      <li><strong>还很亮，但不会动</strong>——静图高光还在，长按没反应；</li>
+      <li><strong>能播短视频，但画面发灰、发闷</strong>——像蒙了一层雾。</li>
+    </ul>
+    <p>很多人会问：「是不是 HDR 坏了？还是 Live Photo 坏了？」更准的问法是：<strong>这一次转换，剥掉的是封面增益图，还是视频轨，还是预览时的色调映射？</strong> 三件事可以单独坏、单独活。</p>
+    <figure>
+      <img src="assets/figures/ch10_two_tracks.png" alt="一个动图文件拆成封面轨与视频轨两块独立区域">
+      <figcaption>图 10-1　先把文件想成两根管子：左管管「亮不亮」（封面 ± 增益图），右管管「动不动」（短视频）。它们住在同一个壳子里，但不是同一层酱料。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>生活类比：一本会发声的立体书。立体插页 = 增益图带来的「高光凸起」；发声芯片 = 短视频。书店复印时可能只复印平面页（丢凸起、留或丢芯片），也可能拆掉发声钮只留精美插页。你不能用「书还会不会响」去证明「插页还在不在」。</p>
+    </div>
+
+    <h2 id="two">白话：封面增益图与视频轨是两根独立开关</h2>
+    <p>把第 7–9 篇收成三句，本篇全程要用：</p>
+    <ol>
+      <li><strong>封面静图</strong>：你松开手指时看见的那一张。它可以是普通 JPEG / HEIC，也可以再夹<strong>增益图</strong>（Ultra HDR 路线）——这决定封面高光「跳不跳」。</li>
+      <li><strong>短视频轨</strong>：长按播放的那一两秒（常带声音）。这决定「动不动」。它和增益图<strong>不是</strong>同一个附件。</li>
+      <li><strong>视频自己的色调</strong>：短片可能是 SDR，也可能是 HLG / PQ 一类 HDR 编码。那是<strong>视频管子里的传递曲线</strong>，跟封面增益图再次正交。</li>
+    </ol>
+    <p>所以「会动的 HDR 照片」这个口语，其实捆了至少两样货：</p>
+    <ul>
+      <li>HDR（对封面而言）≈ <strong>增益图还在不被剥、接收端还认</strong>；</li>
+      <li>会动 ≈ <strong>视频轨还在、播放器还播</strong>。</li>
+    </ul>
+    <p>第 8 篇讲过：分享不支持的 App，增益图可能被当没有。第 9 篇讲过：另存为静图，视频轨可能直接没了。本篇只是把两者<strong>放在同一张对照表里</strong>——你会看见为什么会出现「半残」。</p>
+    <div class="callout note">
+      <p>再划清：封面增益图是<strong>静图 UHDR</strong> 路线（ISO 21496-1 一类），<strong>不是</strong> 电视 HDR10。视频轨若走 HLG/PQ，才更靠近第 3–5 篇那条「传递曲线」故事。名字都带 HDR，别混管子。</p>
+    </div>
+
+    <h2 id="matrix">四象限：亮不亮 × 动不动</h2>
+    <p>把两个开关画成二维表。教学上只问「增益图在不在」和「视频轨在不在」——先建立直觉，不纠结某品牌私有字段名。</p>
+    <figure>
+      <img src="assets/figures/ch10_orthogonal.png" alt="四象限：完整、能动不高亮、高亮不动、双丢">
+      <figcaption>图 10-2　四象限。右上「能动 + 不高亮」、左下「高亮 + 不动」是跨平台最常见的两种半残；右下是双丢；左上才是本机相册常见的完整态。</figcaption>
+    </figure>
+    <p>记口诀：</p>
+    <ul>
+      <li>封面峰值掉回 ≈ 100 nit 量级（教学圆整）→ 多半<strong>增益没了或不认</strong>；</li>
+      <li>长按没动画 → 多半<strong>视频轨没了或不播</strong>；</li>
+      <li>两者可以<strong>同时坏</strong>，也可以<strong>只坏一个</strong>——所以你会看到「半残」。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch10_peak_vs_motion.png" alt="左侧封面峰值柱状图，右侧动效是否保留说明">
+      <figcaption>图 10-6　左图只回答「封面亮不亮」；右图只回答「还会不会动」。别用亮度柱去猜动效，也别用长按去猜增益图。</figcaption>
+    </figure>
+
+    <h2 id="convert">跨平台转换：谁先丢、谁后丢</h2>
+    <p>「转换」在手机里有很多脸：分享到 App、网页上传、系统「导出」、另存为 JPEG、截动图成静图、云同步重编码……教学上抓两条最典型的剥层路径。</p>
+    <figure>
+      <img src="assets/figures/ch10_convert_loss.png" alt="左：剥增益保留视频；右：只导出封面丢掉视频">
+      <figcaption>图 10-3　半残 A：重编码常先啃掉增益图，视频轨也许还在 → 能动但不高亮。半残 B：「另存为照片」只抽封面 → 高亮（若增益还在）但不动。</figcaption>
+    </figure>
+    <p>链路可以想成：</p>
+    <ol>
+      <li>本机相册：两根管子都在，封面还能合成 HDR。</li>
+      <li>路上某环：可能剥增益、可能抽掉视频、可能两者都动刀子，也可能只改封装。</li>
+      <li>对方设备：就算文件还带夹层，App 也可能不读增益、或不播内嵌短片。</li>
+      <li>你的眼睛：看见哪一象限，取决于<strong>整条链路最弱的那一刀</strong>。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch10_share_pipeline.png" alt="从原文件经转换分叉到四种结果">
+      <figcaption>图 10-5　同一起点四条出路。排查时先问：增益还在吗？视频还在吗？别一上来怪「手机坏了」。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>实操口诀（零基础够用）：要完整「能动 + 高亮」，尽量<strong>发原文件</strong>，两端都用认增益图、也认 Live/Motion 结构的相册。只要中间有人强迫「转普通图 / 转普通视频」，就要预期某一象限的半残。</p>
+    </div>
+
+    <h2 id="gray">HLG/PQ 短视频预览为什么发灰</h2>
+    <p>还有一种翻车<strong>不是</strong>增益图的事：短视频轨本身按 <strong>HLG 或 PQ</strong> 编码（第 3–4 篇），但预览窗口把它<strong>当成普通 SDR 伽马</strong>去画——没有做色调映射（tone mapping）。</p>
+    <p>你会看到什么？</p>
+    <ul>
+      <li>中间调发灰、发闷，像蒙雾；</li>
+      <li>高光不「跳」，暗部也不干净；</li>
+      <li>长按其实「在动」，只是<strong>色调不对</strong>——别误诊成「视频轨丢了」。</li>
+    </ul>
+    <p>为什么？PQ/HLG 的代码值不是按「SDR 电视那套伽马」排布的。硬套 SDR 解释，等于拿错尺子读温度——数字还在，观感发灰。正确预览会先做色调映射：把 HDR 亮度「塞进」当前屏幕能表达的范围（第 2 篇的精神），对比才回来。</p>
+    <figure>
+      <img src="assets/figures/ch10_gray_preview.png" alt="左侧无映射发灰预览，右侧色调映射后对比恢复">
+      <figcaption>图 10-4　左：HDR 短片被 SDR 硬啃 → 发灰。右：有色调映射 → 窗边重新跳。这是「预览菜谱」问题，不一定是文件坏了。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>和封面增益对照记：封面发灰/变平，常查<strong>增益图剥没剥</strong>；短片发灰，常查<strong>是不是 HDR 曲线 + 预览有没有映射</strong>。两个「灰」病因不同。</p>
+    </div>
+
+    <h2 id="formula">公式（配人话）</h2>
+    <p>封面合成（与第 7–8 篇同一概念式）：</p>
+    <p class="formula">L<sub>封面</sub> ≈ L<sub>底图</sub> × G<sub>增益</sub></p>
+    <p>白话：底图人人能看；G 说「这里再乘几倍」。G 没了或不认，就只剩 L<sub>底图</sub>（大约 SDR 参考白那一档，教学示意 ≈ 100 nit）。</p>
+    <p>本篇的「两开关」规则（教学用，不是某协议原文）：</p>
+    <p class="formula">亮标记 = keepGain　；　动标记 = keepMotion</p>
+    <p class="formula">若 keepGain = 假 → L<sub>看见</sub> = L<sub>底图</sub>　；　若 keepGain = 真 → L<sub>看见</sub> ≈ L<sub>底图</sub> · boost</p>
+    <p class="formula">若 keepMotion = 假 → 长按无动画　；　若 keepMotion = 真 → 长按播短片</p>
+    <p>白话：<strong>亮</strong>只听增益开关；<strong>动</strong>只听视频开关。两者相乘不成「一个总分」，而是落在四象限里的一格。</p>
+    <p>短视频预览（再加第三只教学旋钮）：</p>
+    <p class="formula">若 视频是 HDR 且 toneMap = 假 → 预览观感「发灰」</p>
+    <p class="formula">若 视频是 HDR 且 toneMap = 真 → 预览按屏峰做色调映射，对比可恢复</p>
+    <p>白话：发灰点一下——先问「轨是不是 HLG/PQ」，再问「预览有没有映射」。别跟封面增益搅成一锅。</p>
+
+    <h2 id="try">交互：拧「增益 / 动效 / 预览映射」</h2>
+    <p>左侧模拟文件两层：增益层与视频轨会随开关消失。右侧看封面峰值柱，并读出当前落在哪一象限、短片预览是否发灰。先只关增益、保留动效——你会得到「能动但不高亮」；再反过来。</p>
+    <div class="playground">
+      <canvas id="motion-hdr-demo" class="demo stack" width="820" height="500" aria-label="动图与 HDR 正交交互"></canvas>
+      <div class="controls">
+        <label for="keep-gain">保留封面增益图</label>
+        <select id="keep-gain">
+          <option value="1">是（封面可 HDR）</option>
+          <option value="0" selected>否（只剩底图）</option>
+        </select>
+        <label for="keep-motion">保留短视频轨</label>
+        <select id="keep-motion">
+          <option value="1" selected>是（长按能动）</option>
+          <option value="0">否（变成静图）</option>
+        </select>
+        <label for="video-hdr">视频轨是 HDR（HLG/PQ）</label>
+        <select id="video-hdr">
+          <option value="1" selected>是</option>
+          <option value="0">否（SDR）</option>
+        </select>
+        <label for="tone-map">预览做色调映射</label>
+        <select id="tone-map">
+          <option value="1">有</option>
+          <option value="0" selected>无</option>
+        </select>
+        <label for="base-peak">底图峰值示意（nit）</label>
+        <input id="base-peak" type="range" min="60" max="120" step="5" value="100">
+        <output id="base-peak-out" for="base-peak">100</output>
+        <label for="gain-boost">增益倍数 boost</label>
+        <input id="gain-boost" type="range" min="1" max="8" step="0.5" value="4">
+        <output id="gain-boost-out" for="gain-boost">4</output>
+      </div>
+      <p id="motion-readout" class="readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <p>在 <code>HDR/</code> 目录执行（Windows PowerShell 示例）：</p>
+      <pre>$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; python code/ch10_motion_hdr.py</pre>
+      <p>若使用主题内虚拟环境，把 <code>python</code> 换成 <code>.venv\Scripts\python.exe</code>。成功时终端应打印各图路径，最后一行<strong>自检通过</strong>。图写入 <code>assets/figures/ch10_*.png</code>。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <div class="callout try">
+      <p>打开 <code>code/ch10_motion_hdr.py</code> 顶部的 <code># ===== 改这里 =====</code>：</p>
+      <ul>
+        <li><code>MY_KEEP_GAINMAP</code>：转换后是否还留封面增益。关它 → 封面峰值掉回底图。</li>
+        <li><code>MY_KEEP_MOTION</code>：是否还留短视频轨。关它 → 「高亮但不动」或双丢。</li>
+        <li><code>MY_VIDEO_IS_HDR</code> / <code>MY_PREVIEW_TONE_MAP</code>：模拟短片发灰。HDR 开着且映射关掉 → 文案提示发灰。</li>
+        <li><code>MY_BASE_PEAK_NITS</code> / <code>MY_GAIN_BOOST</code>：封面底峰与增益倍数。</li>
+      </ul>
+      <p>只影响 <code>ch10_my_motion_hdr.png</code>。改完重新跑脚本，对照课文图与交互象限。</p>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 为什么「会动的 HDR 照片」要拆成两根管子讲？</summary>
+      <p>因为封面增益图管「亮不亮」，短视频轨管「动不动」。它们可以同文件共存，但跨平台时经常被分开剥掉。捆成一句话容易误诊：能动≠增益还在，高亮≠视频还在。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 「能动但不高亮」和「高亮但不动」分别最像丢了什么？</summary>
+      <p>能动但不高亮：多半增益图被剥或不认，视频轨还在。高亮但不动：多半只留下（仍带增益的）封面静图，视频轨被抽掉或播放器不播。两者都是半残，不是「整个 Live 坏了」一种病。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 短视频预览发灰，一定是增益图丢了吗？</summary>
+      <p>不一定。若视频轨是 HLG/PQ，而预览按 SDR 硬解、没做色调映射，也会发灰发闷。这时长按其实还在动。应先分清：是封面增益问题，还是视频传递曲线 + 预览映射问题。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 封面增益图是不是就是 HDR10？</summary>
+      <p>不是。封面增益图是静图 Ultra HDR / ISO 21496-1 一类路线；HDR10 是视频片源 + PQ + 元数据那条链。短视频轨若用 HLG/PQ，才更靠近视频 HDR 故事——仍与封面增益正交。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 想尽量保住「能动 + 高亮」，分享时优先做什么？</summary>
+      <p>尽量发原文件，两端用认增益图、也认 Live/Motion 结构的相册或 App。避免强制转普通 JPEG/只导出静图/不明重编码。中间任何一环剥层，都可能掉进半残或双丢象限。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>动图与 HDR 的正交关系说到这里。下一篇收官：自己拖滑块对比 SDR/HDR 映射与增益前后，并用一张名词表把 PQ、HLG、UHDR、Live Photo 串起来。</p>
+    <p><a href="11-playground.html">第 11 篇 · 自己比：亮度滑块、增益示意与名词对照</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="09-livephoto.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="11-playground.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GOLD = "#b8860b";
+      var PAPER = "#fffdf8";
+      var SOFT = "#fde8df";
+      var TEAL_SOFT = "#e5f3f1";
+      var GOLD_SOFT = "#f7efd6";
+
+      var canvas = document.getElementById("motion-hdr-demo");
+      var keepGainEl = document.getElementById("keep-gain");
+      var keepMotionEl = document.getElementById("keep-motion");
+      var videoHdrEl = document.getElementById("video-hdr");
+      var toneMapEl = document.getElementById("tone-map");
+      var baseEl = document.getElementById("base-peak");
+      var boostEl = document.getElementById("gain-boost");
+      var baseOut = document.getElementById("base-peak-out");
+      var boostOut = document.getElementById("gain-boost-out");
+      var readout = document.getElementById("motion-readout");
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 500;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        var rr = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rr);
+        ctx.arcTo(x + w, y + h, x, y + h, rr);
+        ctx.arcTo(x, y + h, x, y, rr);
+        ctx.arcTo(x, y, x + w, y, rr);
+        ctx.closePath();
+      }
+
+      function outcome(keepGain, keepMotion) {
+        if (keepGain && keepMotion) return "完整：能动 + 封面高亮";
+        if (keepMotion && !keepGain) return "半残：能动但不（怎么）高亮";
+        if (keepGain && !keepMotion) return "半残：高亮但不动";
+        return "双丢：普通静图 SDR";
+      }
+
+      function previewText(videoHdr, toneMap) {
+        if (!videoHdr) return "视频 SDR，预览偏平但一般不发灰";
+        if (toneMap) return "HDR 视频 + 色调映射，预览可看";
+        return "HDR 视频无映射 → 预览发灰";
+      }
+
+      function draw() {
+        var keepGain = keepGainEl.value === "1";
+        var keepMotion = keepMotionEl.value === "1";
+        var videoHdr = videoHdrEl.value === "1";
+        var toneMap = toneMapEl.value === "1";
+        var base = Number(baseEl.value);
+        var boost = Number(boostEl.value);
+        var full = base * boost;
+        var seen = keepGain ? full : base;
+        var mode = outcome(keepGain, keepMotion);
+        var preview = previewText(videoHdr, toneMap);
+        var gray = videoHdr && !toneMap;
+
+        baseOut.textContent = String(base);
+        boostOut.textContent = String(boost);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("两轨（左）· 封面峰值（右）", 16, 22);
+
+        var lx = 20;
+        var ly = 40;
+        var lw = Math.min(360, W * 0.44);
+        var lh = H - ly - 20;
+
+        roundRect(ctx, lx, ly, lw, lh, 12);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fill();
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        var layerH = Math.min(64, (lh - 100) / 3);
+        var y0 = ly + 36;
+
+        // gain layer
+        roundRect(ctx, lx + 16, y0, lw - 32, layerH, 10);
+        if (keepGain) {
+          ctx.fillStyle = TEAL_SOFT;
+          ctx.fill();
+          ctx.strokeStyle = TEAL;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.font = "12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("增益图 · boost ×" + boost, lx + lw / 2, y0 + layerH / 2 + 4);
+        } else {
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = WAVE;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = WAVE;
+          ctx.font = "12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("增益图：已剥 / 不认", lx + lw / 2, y0 + layerH / 2 + 4);
+        }
+
+        // base cover
+        var y1 = y0 + layerH + 14;
+        roundRect(ctx, lx + 16, y1, lw - 32, layerH, 10);
+        ctx.fillStyle = SOFT;
+        ctx.fill();
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = INK;
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("封面底图 · ≈ " + base + " nit", lx + lw / 2, y1 + layerH / 2 + 4);
+
+        // video track
+        var y2 = y1 + layerH + 14;
+        roundRect(ctx, lx + 16, y2, lw - 32, layerH + 8, 10);
+        if (keepMotion) {
+          ctx.fillStyle = gray ? "#d9d4cc" : TEAL_SOFT;
+          ctx.fill();
+          ctx.strokeStyle = gray ? MUTED : TEAL;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.font = "12px sans-serif";
+          ctx.textAlign = "center";
+          var vlab = videoHdr ? (toneMap ? "视频轨 HDR · 已映射" : "视频轨 HDR · 发灰预览") : "视频轨 SDR · 会动";
+          ctx.fillText(vlab, lx + lw / 2, y2 + (layerH + 8) / 2 + 4);
+        } else {
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = WAVE;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = WAVE;
+          ctx.font = "12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("视频轨：已丢 → 不动", lx + lw / 2, y2 + (layerH + 8) / 2 + 4);
+        }
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(keepMotion ? "长按：会动" : "长按：无动画", lx + lw / 2, y2 + layerH + 28);
+
+        // right bars
+        var rx = lx + lw + 24;
+        var rw = W - rx - 16;
+        var ry = ly;
+        var rh = lh;
+        roundRect(ctx, rx, ry, rw, rh, 12);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fill();
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("封面教学峰值（nit）", rx + 14, ry + 22);
+
+        var yMax = Math.max(full, base, 120) * 1.2;
+        var plotX = rx + 44;
+        var plotW = rw - 64;
+        var plotY = ry + 40;
+        var plotH = rh - 110;
+        var vals = [base, full, seen];
+        var labs = ["底图", "完整合成", "现在封面"];
+        var colors = [MUTED, TEAL, seen <= base + 0.01 ? WAVE : TEAL];
+        var barW = Math.min(52, (plotW / 3) * 0.55);
+
+        var guideY = plotY + plotH - (100 / yMax) * plotH;
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = GOLD;
+        ctx.beginPath();
+        ctx.moveTo(plotX, guideY);
+        ctx.lineTo(plotX + plotW, guideY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = GOLD;
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("SDR≈100", plotX + 4, Math.max(plotY + 12, guideY - 4));
+
+        var i;
+        for (i = 0; i < 3; i++) {
+          var cx = plotX + ((i + 0.5) / 3) * plotW;
+          var bh = (vals[i] / yMax) * plotH;
+          var bx = cx - barW / 2;
+          var by = plotY + plotH - bh;
+          ctx.fillStyle = colors[i];
+          ctx.fillRect(bx, by, barW, bh);
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx + 0.5, by + 0.5, barW - 1, Math.max(bh - 1, 0));
+          ctx.fillStyle = INK;
+          ctx.font = "11px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(String(Math.round(vals[i])), cx, by - 6);
+          ctx.fillText(labs[i], cx, plotY + plotH + 18);
+        }
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(
+          keepMotion ? "动效：开" : "动效：关",
+          rx + 14,
+          ry + rh - 36
+        );
+        ctx.fillText(gray ? "预览：发灰警告" : "预览：无发灰警告", rx + 14, ry + rh - 18);
+
+        var tip;
+        if (!keepGain && keepMotion) {
+          tip = "典型半残 A：视频还在所以能动，增益没了所以封面不高亮。";
+        } else if (keepGain && !keepMotion) {
+          tip = "典型半残 B：封面仍可合成高亮，但视频轨没了 → 不动。";
+        } else if (!keepGain && !keepMotion) {
+          tip = "双丢：只剩普通静图底图，亮与动都没了。";
+        } else if (gray) {
+          tip = "结构完整，但 HDR 短片预览缺映射 → 另见发灰。";
+        } else {
+          tip = "增益与动效都在；若视频是 HDR，也请打开映射以免发灰。";
+        }
+
+        var bg = mode.indexOf("完整") >= 0 && !gray ? TEAL_SOFT : SOFT;
+        readout.style.background = bg;
+        readout.textContent =
+          "象限「" +
+          mode +
+          "」。封面现在 ≈ " +
+          Math.round(seen) +
+          " nit（完整合成 ≈ " +
+          Math.round(full) +
+          "）。" +
+          preview +
+          "。" +
+          tip;
+      }
+
+      keepGainEl.addEventListener("change", draw);
+      keepMotionEl.addEventListener("change", draw);
+      videoHdrEl.addEventListener("change", draw);
+      toneMapEl.addEventListener("change", draw);
+      baseEl.addEventListener("input", draw);
+      boostEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

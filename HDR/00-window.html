@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 0 篇 · 窗户和外景：同一张图为什么有的糊白</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        HDR · 亮暗与动图
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="index.html">上一篇</a>
+        <a href="00-window.html" aria-current="page">第 0 篇</a>
+        <a href="01-nits.html">第 1 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 0 篇 · 先建立感觉 · 约 40 分钟</p>
+    <h1>窗户和外景：同一张图为什么有的糊白</h1>
+    <p class="lede">对着窗户拍一张室内人像，脸还在，窗外却糊成一片白；或者救了天空，人又陷进黑影。文件明明是一张图，为什么亮的地方和暗的地方不能同时好看？这一篇先不算 nit、也不碰 PQ。先把三件事钉牢：真实场景有多「跨」、相机一次能装多少、普通 SDR 屏又能忠实放出多少。</p>
+    <div class="meta">
+      <span class="pill">先读：会打开网页就行</span>
+      <span class="pill">下一篇：nit 与纸白</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#phenomenon">现象：逆光窗边，一半糊白</a></li>
+        <li><a href="#three">白话：场景、捕获、显示是三截尺子</a></li>
+        <li><a href="#figures">三张图：跨度一层比一层短</a></li>
+        <li><a href="#formula">极简比值：亮 ÷ 暗</a></li>
+        <li><a href="#clip">白切和黑切：装不下就切平</a></li>
+        <li><a href="#try">交互：拖亮窗外，看 SDR 怎么糊</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="phenomenon">现象：逆光窗边，一半糊白</h2>
+    <p>先回忆几件几乎人人都撞过的小事。不用专业相机，手机就够。</p>
+    <ul>
+      <li>人站在窗前，你想拍清楚脸。脸曝光差不多了，窗外的树、云、对面楼却糊成一块死白，像被开水烫过。</li>
+      <li>你改按「先保天空」。云的层次回来了，窗边的人却黑成剪影，眼睛鼻子都看不清。</li>
+      <li>客厅开着灯，电视播日戏。画面里窗外星光刺眼，沙发暗角又灰又脏。你调亮度，亮部更刺，暗部仍抬不起来——像杯子已经满了，再倒就溢。</li>
+    </ul>
+    <p>同一次观看、同一张照片，亮的一头和暗的一头在抢「名额」。不是眼睛坏了，也不是软件故意整你。是<strong>真实世界的亮暗差</strong>，往往比<strong>一次拍照能记下来的</strong>还大；记下来的，又常常比<strong>普通显示器能老实放出来的</strong>还大。</p>
+    <div class="callout note">
+      <p>本篇还不讲 HDR10、增益图、Live Photo。先只建立感觉：糊白常常是「装不下」被切掉，不是颜色调坏了。色域专题管「红够不够鲜」；本专题管另一根轴——亮暗能拉多开。</p>
+    </div>
+
+    <h2 id="three">白话：场景、捕获、显示是三截尺子</h2>
+    <p>把整件事想成搬家装箱子。家里的东西（真实场景）特别多；中转箱（相机一次曝光）装得下一部分；送到新家的柜子（显示器）又更窄一截。每一段路程，都可能有东西掉在外面。</p>
+    <p>三个词，先用生活话钉住：</p>
+    <ul>
+      <li><strong>场景动态范围</strong>：你眼前这个真实世界，最亮到最暗差多少。窗外星光很亮，墙角很暗，两者可以差几百倍、上千倍。这是「世界有多阔」。</li>
+      <li><strong>捕获动态范围</strong>：传感器（或底片）在<strong>这一次曝光</strong>里，能同时记清楚的亮暗跨度。太亮的地方记满了就糊白；太暗的地方信号淹没在噪声里，像死黑。这是「相机这一趟能装多少」。</li>
+      <li><strong>显示动态范围</strong>：屏幕从「差不多最暗」到「它认作的白」能拉开多大。普通 SDR（Standard Dynamic Range，标准动态范围）屏，教学上常把「白」想成大约 100 nit 那一档纸白——下一篇再拿尺子量。这里先记住：它往往比窗外真实阳光短一截。这是「柜子有多深」。</li>
+    </ul>
+    <p>逆光窗边之所以难拍，就是三截尺子叠在一起：场景最长，捕获居中，SDR 显示更短。任何一截接不上，你就会在照片或屏幕上看到糊白、死黑，或两者轮流出现。</p>
+    <p>再补一个类比。你用手机对着窗外录像，眼睛仍能同时看见暗处的猫和亮处的云——因为人眼会不断「局部适应」。屏幕和文件却更像一张一次定死的收据：收据上能写的格数有限，格写满了，再亮也只能写成同一个「最白」。</p>
+
+    <h2 id="figures">三张图：跨度一层比一层短</h2>
+    <p>先看场景本身：左边房间偏暗，右边窗外很亮。人站在中间，一张脸要同时伺候两边。</p>
+    <figure>
+      <img src="assets/figures/ch00_window_scene.png" alt="室内暗、窗外亮的窗户场景示意">
+      <figcaption>图 0-1　室内看窗外的示意。暗侧是房间，亮侧是外景。同一眼望出去，亮暗可以差几百到上千倍——这就是「场景动态范围」很大的日常版。</figcaption>
+    </figure>
+    <p>再把三截尺子画成三条长短不一的横条。越长，表示「从够暗到够亮」能跨得越开。</p>
+    <figure>
+      <img src="assets/figures/ch00_three_ranges.png" alt="场景、捕获、SDR 显示三段动态范围长短对比">
+      <figcaption>图 0-2　上条是场景，最长；中条是相机一次常能装下的，短一截；下条是 SDR 屏能忠实重放的，往往更短。糊白、死黑，多半发生在「长条多出来、短条装不下」的那些头尾。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>先记住三句。场景：世界有多阔。捕获：这一趟拍进文件里能保住多少。显示：屏幕还能老实放出多少。HDR 后面要做的事，说穿了就是——让后两截尺子尽量接得上前一截，而不是把多出来的部分粗暴切掉。</p>
+    </div>
+
+    <h2 id="formula">极简比值：亮 ÷ 暗</h2>
+    <p>动态范围听起来吓人，本篇只用一个小学除法。先不要怕公式；旁边有人话。</p>
+    <p class="formula">动态范围（比值）≈ 最亮 ÷ 最暗</p>
+    <p>白话：拿场景里「还算能看清细节的最亮处」除以「还算能看清细节的最暗处」。商越大，亮暗差越大，尺子越长。</p>
+    <p>举两个教学用的圆整数（不是实验室测量，只为好记）：</p>
+    <ul>
+      <li>某个窗边场景：最暗相对亮度记作 1，最亮记作 1000。比值 ≈ 1000 ÷ 1 = <strong>1000:1</strong>。</li>
+      <li>某块 SDR 屏的示意窗口：暗端 1，白端 100。比值 ≈ 100 ÷ 1 = <strong>100:1</strong>。</li>
+    </ul>
+    <p class="formula">若 场景比值 ≫ 显示比值，多出来的亮（或暗）在屏上就保不住</p>
+    <p>白话：世界是 1000:1，柜子只有 100:1。高于「白」的那一大截，屏幕只能写成同一个最白——细节没了，看起来就是糊白。低于「黑」的那一小截，写成同一个最黑——细节也没了，看起来就是死黑。</p>
+    <p>行业里有时还用「档」（stop）说话：亮度翻一倍大约算一档。1000:1 大约对应很多档；本篇不必换算，你只要有「比值越大越难装」的肌肉记忆。</p>
+
+    <h2 id="clip">白切和黑切：装不下就切平</h2>
+    <p>当亮度超出显示器（或文件编码）允许的上限，就会被<strong>夹</strong>在上限上。这一刀，叫<strong>白切</strong>（highlight clipping）：高光细节被切平，窗外变成一片死白。</p>
+    <p>当亮度低于允许的下限，就会被夹在下限上。这一刀，叫<strong>黑切</strong>（shadow clipping）：暗部细节被切平，墙角变成一片死黑。</p>
+    <p>相机曝光也可以理解成在移动「窗口」：窗口往亮处挪，多救高光，暗部更容易黑切；窗口往暗处挪，多救脸，高光更容易白切。SDR 显示则是最后一道更窄的窗口——就算文件里还留着一点层次，屏若放不出，你仍可能看见糊。</p>
+    <figure>
+      <img src="assets/figures/ch00_sdr_clip.png" alt="场景亮度曲线与 SDR 裁切后曲线对比，展示白切">
+      <figcaption>图 0-3　左：从室内到窗外的相对亮度（对数轴）。青带是 SDR 能装的窗口。右：超出窗口的部分被夹住——窗外那截被压成一条平顶，就是白切；贴着底边的地方有黑切风险。</figcaption>
+    </figure>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>名字</th>
+            <th>发生在哪</th>
+            <th>你看见什么</th>
+            <th>先记住</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>白切</td>
+            <td>亮过头，超过上限</td>
+            <td>天空、窗户糊成死白</td>
+            <td>细节被切平，不是「故意涂白」</td>
+          </tr>
+          <tr>
+            <td>黑切</td>
+            <td>暗过头，低于下限</td>
+            <td>脸、墙角死黑一团</td>
+            <td>细节同样没了，只是在暗端</td>
+          </tr>
+          <tr>
+            <td>曝光取舍</td>
+            <td>捕获这一截尺子</td>
+            <td>保脸或保天，常难两全</td>
+            <td>是在滑动窗口，不是魔法</td>
+          </tr>
+          <tr>
+            <td>SDR 窗口短</td>
+            <td>显示这一截尺子</td>
+            <td>文件里有层次，屏上仍可能糊</td>
+            <td>后面篇章用映射 / HDR 来接</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="try">交互：拖亮窗外，看 SDR 怎么糊</h2>
+    <p>下面左侧是「场景相对亮度」示意（室内→窗外），青色带子是 SDR 能装的窗口。右侧是把场景<strong>硬塞进 SDR</strong> 之后的样子：超出上沿的部分会贴死在白边上，看起来就是糊白。</p>
+    <p>先拖「窗外亮度」往右：左图曲线冲出青带，右图高光变平。再拖「室内亮度」往左：看暗端是否贴底。中间读数会用白话告诉你，当前场景比值和 SDR 比值差多少。</p>
+    <div class="playground">
+      <canvas id="clip-demo" class="demo stack" width="820" height="440" aria-label="拖动窗外与室内亮度，观察 SDR 白切黑切"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="mild" id="btn-mild">温差不大</button>
+        <button type="button" data-preset="window" id="btn-window">典型窗边</button>
+        <button type="button" data-preset="harsh" id="btn-harsh">逆光很狠</button>
+      </div>
+      <div class="controls">
+        <label for="out-range">窗外相对亮度</label>
+        <input id="out-range" type="range" min="50" max="2000" step="10" value="1000">
+        <output id="out-out" for="out-range">1000</output>
+      </div>
+      <div class="controls">
+        <label for="in-range">室内相对亮度</label>
+        <input id="in-range" type="range" min="1" max="80" step="1" value="8">
+        <output id="in-out" for="in-range">8</output>
+      </div>
+      <div class="controls">
+        <label for="sdr-range">SDR 白（上限）</label>
+        <input id="sdr-range" type="range" min="40" max="200" step="5" value="100">
+        <output id="sdr-out" for="sdr-range">100</output>
+      </div>
+      <p class="readout" id="clip-readout" aria-live="polite"></p>
+    </div>
+    <p>提醒：这是教学示意，纵轴用的是「相对亮度」而不是已校准的 nit。你的笔记本屏本身也可能偏暗或偏亮，所以右侧「糊白」是概念演示，不是测量报告。下一篇才正式把 nit 这把尺子拿出来。</p>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd HDR
+set MPLCONFIGDIR=%TEMP%\mpl-cache
+python code/ch00_window.py</code></pre>
+      <p>在「HDR」文件夹里运行。会重画课文图 <code>ch00_window_scene.png</code>、<code>ch00_three_ranges.png</code>、<code>ch00_sdr_clip.png</code>，以及你的 <code>ch00_my_clip.png</code>。结尾打印「自检通过」。若本机有主题内 <code>.venv</code>，把上面的 <code>python</code> 换成 <code>.venv\Scripts\python</code> 即可。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch00_window.py"><code>code/ch00_window.py</code></a>，只改文件顶部「改这里」里面的数。课文三张图不会跟着变。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_SDR_DARK, MY_SDR_BRIGHT = 1.0, 100.0</code>，把 <code>MY_SCENE_BRIGHT</code> 改成 <code>200</code> 再运行。看 <code>ch00_my_clip.png</code>：场景跨度变小，白切应减轻。</li>
+        <li>再把 <code>MY_SCENE_BRIGHT</code> 改成 <code>5000</code>。场景远长于 SDR，高于白的位置占比应变大，平顶更明显。</li>
+        <li>把 <code>MY_SDR_BRIGHT</code> 临时改成 <code>300</code>（假装柜子更深）。同样场景下，白切应比 100 时少——体会「显示窗口变长」的意义，然后改回 <code>100</code>。</li>
+        <li>改完练习后，把顶部参数恢复成你喜欢的默认值，避免下次打开时一头雾水。</li>
+      </ol>
+      <p>脚本里的「相对亮度」和网页滑块是同一套直觉：场景两端 ÷ 出来的比值，对上 SDR 两端的比值；谁更大，谁更容易切。</p>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 逆光窗边照片里，窗外糊成死白，最常说明什么？</summary>
+      <p>亮部超出了捕获或显示能装下的上限，发生了白切：高于上限的细节被切平，写成同一个「最白」，所以看起来糊白。不一定是滤镜把天涂白了。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 场景动态范围、捕获动态范围、显示动态范围分别管什么？</summary>
+      <p>场景：真实世界最亮到最暗有多阔。捕获：相机这一次曝光能同时记清楚多少。显示：屏幕能忠实重放多长一段。三截常常是场景最长、显示（尤其 SDR）更短。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 公式「最亮 ÷ 最暗」算出来的比值越大，代表什么？</summary>
+      <p>亮暗差越大，动态范围越长，越难被短尺子一次装下。例如教学示意里 1000:1 的场景对上 100:1 的 SDR，多出来的头尾就容易白切或黑切。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 白切和黑切有什么不同？</summary>
+      <p>白切发生在亮端超过上限，高光细节变死白；黑切发生在暗端低于下限，暗部细节变死黑。都是「装不下被夹住」，只是砍在两头。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 为什么保了脸容易糊天，保了天容易黑脸？</summary>
+      <p>一次曝光像在滑动有限长度的窗口。窗口偏向暗处（保脸），亮端更容易超出上限而白切；窗口偏向亮处（保天），暗端更容易低于下限而黑切。SDR 显示还有更短的一截窗口，后面篇章会讲怎么映射或用 HDR 接上。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>这一篇把「糊白」钉在三截尺子和白切 / 黑切上。可是「亮」到底用什么单位说？电视广告里的 nit、SDR 的纸白，和 HDR 高光「跳出来」是什么关系？下一篇把亮度尺子拿出来，仍尽量少公式。</p>
+    <p><a href="01-nits.html">第 1 篇 · nit 与纸白：亮度尺子怎么用</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="index.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="01-nits.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var PAPER = "#fffdf8";
+      var PEACH = "#fde8df";
+      var MUTED = "#5c564c";
+      var TEAL_SOFT = "#e5f3f1";
+      var GRID = "#e6dccb";
+
+      var canvas = document.getElementById("clip-demo");
+      var outRange = document.getElementById("out-range");
+      var inRange = document.getElementById("in-range");
+      var sdrRange = document.getElementById("sdr-range");
+      var outOut = document.getElementById("out-out");
+      var inOut = document.getElementById("in-out");
+      var sdrOut = document.getElementById("sdr-out");
+      var readout = document.getElementById("clip-readout");
+      var presets = Array.prototype.slice.call(document.querySelectorAll("[data-preset]"));
+
+      presets.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var key = btn.getAttribute("data-preset");
+          if (key === "mild") {
+            inRange.value = "20";
+            outRange.value = "120";
+            sdrRange.value = "100";
+          } else if (key === "window") {
+            inRange.value = "8";
+            outRange.value = "1000";
+            sdrRange.value = "100";
+          } else {
+            inRange.value = "3";
+            outRange.value = "1800";
+            sdrRange.value = "100";
+          }
+          draw();
+        });
+      });
+
+      outRange.addEventListener("input", draw);
+      inRange.addEventListener("input", draw);
+      sdrRange.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 440;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        var radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      function sceneCurve(n, indoor, outdoor) {
+        var ys = [];
+        var i;
+        for (i = 0; i < n; i++) {
+          var t = i / (n - 1);
+          var blend = 1 / (1 + Math.exp(-(t - 0.48) * 40));
+          var y = indoor * (1 - blend) + outdoor * blend;
+          ys.push(y);
+        }
+        return ys;
+      }
+
+      function logY(v, yMin, yMax, top, h) {
+        var a = Math.log(yMin);
+        var b = Math.log(yMax);
+        var t = (Math.log(v) - a) / (b - a);
+        return top + h - t * h;
+      }
+
+      function drawPanel(ctx, x0, y0, w, h, ys, sdrLo, sdrHi, yMin, yMax, title, stroke) {
+        roundRect(ctx, x0, y0, w, h, 12);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fill();
+        ctx.strokeStyle = GRID;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        var padL = 44;
+        var padR = 14;
+        var padT = 36;
+        var padB = 28;
+        var plotX = x0 + padL;
+        var plotY = y0 + padT;
+        var plotW = w - padL - padR;
+        var plotH = h - padT - padB;
+
+        // SDR band
+        var yHi = logY(sdrHi, yMin, yMax, plotY, plotH);
+        var yLo = logY(sdrLo, yMin, yMax, plotY, plotH);
+        ctx.fillStyle = TEAL_SOFT;
+        ctx.fillRect(plotX, yHi, plotW, Math.max(2, yLo - yHi));
+
+        // grid lines
+        ctx.strokeStyle = GRID;
+        ctx.lineWidth = 1;
+        [1, 10, 100, 1000].forEach(function (tick) {
+          if (tick < yMin || tick > yMax) return;
+          var yy = logY(tick, yMin, yMax, plotY, plotH);
+          ctx.beginPath();
+          ctx.moveTo(plotX, yy);
+          ctx.lineTo(plotX + plotW, yy);
+          ctx.stroke();
+          ctx.fillStyle = MUTED;
+          ctx.font = "11px Songti SC, STSong, Microsoft YaHei, sans-serif";
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(tick), plotX - 6, yy);
+        });
+
+        // curve
+        ctx.beginPath();
+        for (var i = 0; i < ys.length; i++) {
+          var px = plotX + (i / (ys.length - 1)) * plotW;
+          var py = logY(ys[i], yMin, yMax, plotY, plotH);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        // SDR dashed
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(plotX, yHi);
+        ctx.lineTo(plotX + plotW, yHi);
+        ctx.stroke();
+        ctx.strokeStyle = MUTED;
+        ctx.beginPath();
+        ctx.moveTo(plotX, yLo);
+        ctx.lineTo(plotX + plotW, yLo);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText(title, x0 + w / 2, y0 + 10);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.fillText("室内 → 窗外", x0 + w / 2, y0 + h - 18);
+      }
+
+      function draw() {
+        var outdoor = Number(outRange.value);
+        var indoor = Number(inRange.value);
+        var sdrHi = Number(sdrRange.value);
+        var sdrLo = 1;
+        outOut.textContent = String(outdoor);
+        inOut.textContent = String(indoor);
+        sdrOut.textContent = String(sdrHi);
+
+        if (indoor >= outdoor) {
+          indoor = Math.max(1, outdoor - 1);
+          inRange.value = String(indoor);
+          inOut.textContent = String(indoor);
+        }
+
+        presets.forEach(function (btn) {
+          var key = btn.getAttribute("data-preset");
+          var active =
+            (key === "mild" && indoor === 20 && outdoor === 120 && sdrHi === 100) ||
+            (key === "window" && indoor === 8 && outdoor === 1000 && sdrHi === 100) ||
+            (key === "harsh" && indoor === 3 && outdoor === 1800 && sdrHi === 100);
+          btn.classList.toggle("primary", active);
+        });
+
+        var n = 160;
+        var raw = sceneCurve(n, indoor, outdoor);
+        var clipped = raw.map(function (v) {
+          return Math.max(sdrLo, Math.min(sdrHi, v));
+        });
+        var yMin = 0.5;
+        var yMax = Math.max(2000, outdoor * 1.2, sdrHi * 2);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var margin = 12;
+        var gap = 14;
+        var panelW = Math.floor((S.width - margin * 2 - gap) / 2);
+        var panelH = S.height - margin * 2;
+
+        drawPanel(ctx, margin, margin, panelW, panelH, raw, sdrLo, sdrHi, yMin, yMax, "场景相对亮度", WAVE);
+        drawPanel(
+          ctx,
+          margin + panelW + gap,
+          margin,
+          panelW,
+          panelH,
+          clipped,
+          sdrLo,
+          sdrHi,
+          yMin,
+          yMax,
+          "塞进 SDR 之后",
+          TEAL
+        );
+
+        var sceneRatio = outdoor / indoor;
+        var sdrRatio = sdrHi / sdrLo;
+        var over = 0;
+        var under = 0;
+        for (var i = 0; i < raw.length; i++) {
+          if (raw[i] > sdrHi) over += 1;
+          if (raw[i] < sdrLo) under += 1;
+        }
+        var overPct = Math.round((over / raw.length) * 100);
+        var underPct = Math.round((under / raw.length) * 100);
+
+        var msg =
+          "场景约 " +
+          Math.round(sceneRatio) +
+          ":1，SDR 窗口约 " +
+          Math.round(sdrRatio) +
+          ":1。";
+        if (sceneRatio <= sdrRatio * 1.05) {
+          msg += "两边差不多长时，右图几乎跟左图重合，糊白不明显。";
+        } else {
+          msg +=
+            "场景更长。大约 " +
+            overPct +
+            "% 的位置高于 SDR 白（白切风险），约 " +
+            underPct +
+            "% 低于 SDR 黑（黑切风险）。右图高光贴顶，就是窗外糊白的示意。";
+        }
+        readout.textContent = msg;
+      }
+
+      draw();
+    })();
+  </script>
+</body>
+</html>

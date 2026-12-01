@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 6 篇 · 照片 HDR ≠ 视频 HDR10</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        HDR · 亮暗与动图
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="05-hdr10-meta.html">第 5 篇</a>
+        <a href="06-photo-vs-video.html" aria-current="page">第 6 篇</a>
+        <a href="07-gainmap.html">第 7 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 6 篇 · 拆名字 · 约 50 分钟</p>
+    <h1>照片 HDR ≠ 视频 HDR10</h1>
+    <p class="lede">手机相册写着「HDR」，电视菜单写着「HDR10」，都是三个字母——却常常<strong>不是同一套管线</strong>。这一篇专门拆清命名：多曝合成、显示端 HDR、文件里的增益图，三条路各管一段。我们会引出 Ultra HDR（UHDR），并反复强调：它是静图增益图路线，<strong>不是</strong>视频 HDR10。</p>
+    <div class="meta">
+      <span class="pill">先读：第 0–5 篇 · 亮度与视频 HDR</span>
+      <span class="pill">下一篇：增益图细节</span>
+      <span class="pill">多曝 · 显示 · 增益图</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：相册 HDR 和电视 HDR10，是一回事吗？</a></li>
+        <li><a href="#names">白话：一个词，三条路</a></li>
+        <li><a href="#road-a">路 A：多曝合成（多数「HDR 拍照」）</a></li>
+        <li><a href="#road-b">路 B：显示端 HDR（视频 HDR10 家族）</a></li>
+        <li><a href="#road-c">路 C：文件内增益图（Ultra HDR / UHDR）</a></li>
+        <li><a href="#not">口诀：Ultra HDR 不是 HDR10</a></li>
+        <li><a href="#formula">公式（配人话）</a></li>
+        <li><a href="#try">交互：三条路切换，看「亮」从哪来</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：相册 HDR 和电视 HDR10，是一回事吗？</h2>
+    <p>你逆光拍窗外，手机提示「HDR 开启」。打开照片，脸不那么黑、天空也不全糊白——你心想：这就是 HDR 吧。</p>
+    <p>晚上打开电视，流媒体角标写着「HDR10」。烟花真的「炸」出来，比旁边 SDR 频道晃眼得多。你又心想：这也是 HDR 吧。</p>
+    <p>两个都对，但<strong>说的不是同一种「HDR」</strong>。前者多半是相机在拍摄时连拍几张再融成一张「好看的普通图」；后者是视频片源带着 PQ 亮度编码和元数据，电视按屏峰做色调映射。名字撞车，管线分开。</p>
+    <p>更绕的是第三种：近几年手机相册里的 <strong>Ultra HDR / UHDR</strong>。文件看起来还是 JPEG，可新系统能把窗外高光再抬一截；老软件却只看见一张普通底图。它既不是「多曝融完就完事」，也不是电视上的 HDR10。</p>
+    <figure>
+      <img src="assets/figures/ch06_name_confusion.png" alt="同一个 HDR 标签分出多曝合成、显示端 HDR、文件增益图三条路">
+      <figcaption>图 6-1　生活类比：超市货架上都贴「鲜」字，有的是刚摘的、有的是速冻的、有的是调料里加了味精——都叫「鲜」，味道来源不同。HDR 也一样。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>本篇目标不是教你调相机参数，而是<strong>听到「HDR」先问一句：你说的是哪一条路？</strong>问清楚，后面第 7–8 篇的增益图、第 3–5 篇的视频 HDR 才不会搅成一锅粥。</p>
+    </div>
+
+    <h2 id="names">白话：一个词，三条路</h2>
+    <p>把「HDR」拆成三条互不替代的路（可以同时存在于一部手机里，但概念要分开记）：</p>
+    <ol>
+      <li><strong>路 A · 多曝合成</strong>：拍摄时连拍欠曝 / 正常 / 过曝，算法融成<strong>一张 SDR 好看图</strong>。亮暗矛盾在<strong>拍照当下</strong>就压进普通文件了。多数人说的「开 HDR 拍照」指这条。</li>
+      <li><strong>路 B · 显示端 HDR</strong>：片源用 PQ 或 HLG 编码亮度，常带 MaxCLL 等元数据；播放器按本机屏峰做色调映射。这是第 3–5 篇的 <strong>HDR10 / HDR10+ / 杜比视界</strong>世界。</li>
+      <li><strong>路 C · 文件内增益图</strong>：主图仍是兼容老设备的 SDR JPEG（或类似容器），旁边再塞一张「哪里该更亮」的<strong>增益图</strong>。新软件按公式合成更亮的高光；老软件只看主图。这就是 <strong>Ultra HDR / UHDR</strong>（ISO 21496-1 一路）的思路。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch06_three_roads.png" alt="三条路分别落在拍摄、写文件、显示播放等不同管线位置">
+      <figcaption>图 6-2　三条路发生在管线的不同位置：路 A 偏拍摄，路 C 偏「怎么写进文件」，路 B 偏「怎么在 HDR 屏上播」。</figcaption>
+    </figure>
+    <p>口诀可以先背半句：</p>
+    <ul>
+      <li>相册默认「HDR」→ 多半是<strong>路 A</strong>。</li>
+      <li>电视 / 蓝光 / 流媒体「HDR10」→ <strong>路 B</strong>。</li>
+      <li>Android Ultra HDR、带增益图的静图 → <strong>路 C</strong>。</li>
+    </ul>
+
+    <h2 id="road-a">路 A：多曝合成（多数「HDR 拍照」）</h2>
+    <p>逆光时，一次快门装不下：露脸则窗外死白，保窗外则脸太黑。手机的常见对策：</p>
+    <ol>
+      <li>很快连拍几张——有的欠曝保住高光，有的过曝捞出阴影。</li>
+      <li>算法把「脸」和「窗外」各自最好的那一块拼起来。</li>
+      <li>输出<strong>一张普通照片</strong>（常见 JPEG），动态范围已经被<strong>烘焙</strong>进这张 SDR 图里。</li>
+    </ol>
+    <p>优点：几乎所有相册、社交 App 都能直接显示。缺点：高光细节一旦融进 SDR，就<strong>没有第二层信息</strong>留给「真正更亮的屏」再抬——除非另走路 C。</p>
+    <figure>
+      <img src="assets/figures/ch06_bracket.png" alt="欠曝、正常、过曝三张条带融成一张好看的结果">
+      <figcaption>图 6-3　多曝示意：左三张曝光不同，右边融成一张「两边都能看」的 SDR。这是计算摄影，不是电视 HDR10。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>类比做菜：路 A 像把高汤提前收浓，装进普通碗端上桌——客人怎么尝都是这碗的味道。路 C 像碗底另附一小包调料，懂行的客人可以再兑；不懂行的就当普通汤喝。</p>
+    </div>
+
+    <h2 id="road-b">路 B：显示端 HDR（视频 HDR10 家族）</h2>
+    <p>视频这边，「HDR」指的是<strong>整条显示链</strong>：</p>
+    <ul>
+      <li>片源用 <strong>PQ</strong>（或广播里的 <strong>HLG</strong>）把亮度写成代码值。</li>
+      <li>文件里贴<strong>元数据纸条</strong>（HDR10 静态；HDR10+ / 杜比动态）。</li>
+      <li>播放器读纸条 + 本机屏峰，做第 2 篇讲过的<strong>色调映射</strong>。</li>
+      <li>HDR 屏可以把高光推到几百、上千 nit，真的「跳出来」。</li>
+    </ul>
+    <p>这和「手机连拍三张融 JPEG」不是一步操作。手机也能拍 HDR 视频，那是<strong>另一条产品线</strong>；本篇先钉死：<strong>相册里默认的 HDR 照片标签，不要自动脑补成 HDR10</strong>。</p>
+    <figure>
+      <img src="assets/figures/ch06_display_hdr.png" alt="片源 PQ/HLG 经播放器映射到 HDR 屏或 SDR 屏">
+      <figcaption>图 6-4　路 B 一笔：像素亮度编码 + 元数据 → 播放器映射 → 屏。第 3–5 篇都在这条路上打转。</figcaption>
+    </figure>
+
+    <h2 id="road-c">路 C：文件内增益图（Ultra HDR / UHDR）</h2>
+    <p><strong>Ultra HDR</strong>（常简称 UHDR）走的是「兼容底图 + 附加增益」：</p>
+    <ul>
+      <li><strong>底图</strong>：一张谁都能开的 SDR 图（常见 JPEG）。老相册、老浏览器只看见它——不会打不开。</li>
+      <li><strong>增益图（gain map）</strong>：另一张「地图」，告诉软件：窗外、灯丝这些地方，相对底图该再乘一个更大的倍数。</li>
+      <li><strong>新软件</strong>：读两层，按标准（教学上可记 ISO 21496-1 这一路）合成，高光在支持的屏上更亮、更开。</li>
+    </ul>
+    <p>所以 Ultra HDR 的「HDR」发生在<strong>文件怎么装、软件怎么解</strong>，不是电视菜单里的 HDR10 开关。下一篇会把增益图公式和文件叠层拆开讲；本篇只要求你建立直觉：<strong>有第二层信息，老设备可忽略。</strong></p>
+    <figure>
+      <img src="assets/figures/ch06_gainmap_intro.png" alt="左 SDR 底图、中增益图、右新软件合成后的高光恢复">
+      <figcaption>图 6-5　路 C 示意：底图保兼容；增益图标「哪里该更亮」；新软件合成后窗外不再那么死白。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>预告：第 7 篇专门讲增益图怎么乘、ISO 21496-1 / Android Ultra HDR 怎么包装；第 8 篇讲分享到不支持的 App 时增益图怎么丢。本篇只负责<strong>把名字从 HDR10 旁边拉开</strong>。</p>
+    </div>
+
+    <h2 id="not">口诀：Ultra HDR 不是 HDR10</h2>
+    <p>对照记，背下来就能少吵很多架：</p>
+    <figure>
+      <img src="assets/figures/ch06_not_hdr10.png" alt="Ultra HDR 与 HDR10 在载体、尺子、老设备、场景上的对照表">
+      <figcaption>图 6-6　对照表。载体、亮度尺子、兼容策略、典型场景全都不一样——只是营销词都爱写 HDR。</figcaption>
+    </figure>
+    <ul>
+      <li><strong>Ultra HDR</strong> = 静图 + 增益图；相对抬高光；老软件看底图。</li>
+      <li><strong>HDR10</strong> = 视频 + PQ + 静态元数据；绝对 nit 尺子；要整条 HDR 播放链。</li>
+      <li>一部手机可以：拍照走路 A 或 C，看剧走路 B——<strong>并存，不混称</strong>。</li>
+    </ul>
+
+    <h2 id="formula">公式（配人话）</h2>
+    <p>路 C 的教学核心（细节系数留给第 7 篇）可以先记：</p>
+    <p class="formula">HDR<sub>显示</sub> ≈ SDR<sub>底图</sub> × (1 + k · G)</p>
+    <p>白话：</p>
+    <ul>
+      <li><strong>SDR<sub>底图</sub></strong>：老软件看见的那张普通图。</li>
+      <li><strong>G</strong>：增益图，取值大约 0～1（示意）。窗外、灯丝处接近 1，墙面接近 0。</li>
+      <li><strong>k</strong>：强度旋钮。k = 0 → 等于只看底图（老软件行为）；k 变大 → 高光被抬得更开。</li>
+      <li>乘完再交给显示链路做必要的色调映射——那是「屏能不能装下」的问题，和第 2 篇同一类。</li>
+    </ul>
+    <p>路 A 没有这张 G：融合在拍摄时就做完了，文件里通常<strong>只剩一张图</strong>。路 B 用的是 PQ 代码值 ↔ nit，外加 MaxCLL 纸条，公式在第 3、5 篇，不和增益图混用。</p>
+
+    <h2 id="try">交互：三条路切换，看「亮」从哪来</h2>
+    <p>拖「场景亮暗比」和「增益强度」。切换三条路：看高光是融进 SDR、交给显示映射，还是靠增益图临时抬起来。勾选「模拟老软件」时，路 C 会退回只显示底图。</p>
+    <div class="playground">
+      <label>
+        路线
+        <select id="road">
+          <option value="A">路 A · 多曝合成（融成 SDR）</option>
+          <option value="B">路 B · 显示端 HDR（视频示意）</option>
+          <option value="C" selected>路 C · 增益图 Ultra HDR</option>
+        </select>
+      </label>
+      <label>
+        场景亮暗比
+        <input id="ratio" type="range" min="200" max="8000" step="100" value="4000">
+        <span><span id="ratio-out">4000</span>×</span>
+      </label>
+      <label>
+        增益强度 k（仅路 C）
+        <input id="gain-k" type="range" min="0" max="100" step="1" value="75">
+        <span><span id="gain-k-out">0.75</span></span>
+      </label>
+      <label>
+        屏峰 nit（路 B 映射用）
+        <input id="peak" type="range" min="100" max="1000" step="50" value="400">
+        <span><span id="peak-out">400</span></span>
+      </label>
+      <label>
+        <input id="legacy" type="checkbox">
+        模拟老软件（路 C 只看底图）
+      </label>
+      <canvas id="road-demo" width="640" height="420" aria-label="三条路亮度剖面示意"></canvas>
+      <p id="road-readout" class="meta"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <p>在 <code>HDR/</code> 目录执行：</p>
+      <pre><code># Windows PowerShell
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; python code/ch06_photo_vs_video.py
+
+# 若有主题内 .venv
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch06_photo_vs_video.py</code></pre>
+      <p>成功时终端打印各图路径，最后一行是<strong>自检通过</strong>。课文图：<code>ch06_name_confusion.png</code>、<code>ch06_three_roads.png</code>、<code>ch06_bracket.png</code>、<code>ch06_display_hdr.png</code>、<code>ch06_gainmap_intro.png</code>、<code>ch06_not_hdr10.png</code>；你的配方图：<code>ch06_my_photo_vs_video.png</code>。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <div class="callout try">
+      <p>打开 <code>code/ch06_photo_vs_video.py</code> 顶部：</p>
+      <ul>
+        <li><code>MY_SCENE_RATIO</code>：场景亮暗比。越大，窗外相对室内越「炸」，底图越容易切高光。</li>
+        <li><code>MY_GAIN_STRENGTH</code>：增益强度 0～1。越大，合成后高光抬得越狠。</li>
+        <li><code>MY_LEGACY_VIEWER</code>：<code>True</code> 时模拟老软件，输出等于只看底图。</li>
+      </ul>
+      <p>只影响 <code>ch06_my_photo_vs_video.png</code>。改完重新跑脚本，对照课文图。</p>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 手机默认「HDR 拍照」和电视「HDR10」分别多半是哪条路？</summary>
+      <p>默认 HDR 拍照多半是路 A（多曝合成一张 SDR）；HDR10 是路 B（视频 PQ + 静态元数据 + 显示端映射）。名字都叫 HDR，管线不同。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. Ultra HDR / UHDR 的核心文件结构是什么？老软件会怎样？</summary>
+      <p>底图（兼容的 SDR JPEG 等）+ 增益图。老软件只解码底图，仍能看图；新软件用增益把高光抬起来。它不是 HDR10 码流。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 用一句话说明为什么「Ultra HDR ≠ HDR10」。</summary>
+      <p>Ultra HDR 是静图增益图路线（相对抬高光、保兼容）；HDR10 是视频绝对亮度编码 + 静态元数据的显示端 HDR。载体、尺子、播放链全都不一样。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 公式 HDR ≈ SDR × (1 + k·G) 里，k = 0 和 G = 0 各表示什么？</summary>
+      <p>k = 0：整张都不增益，等于只看底图（老软件行为）。某处 G = 0：那个像素保持底图像素，不抬高——通常是已经够亮或本就不该抬的区域。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 路 A 融完的 JPEG，为什么很难在以后的 HDR 屏上再「真正变亮」？</summary>
+      <p>因为高光已经被烘焙进一张 SDR 里，文件通常没有第二层增益信息；屏再亮，也缺少「这里本来该亮多少」的附加数据。除非另存路 C 的增益图，或另有路 B 的视频 HDR 片源。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>名字拆开了。下一篇钻进路 C：增益图怎么叠、合成公式怎么乘，以及 ISO 21496-1 / Android Ultra HDR 包装长什么样。</p>
+    <p><a href="07-gainmap.html">第 7 篇 · 增益图：底图 SDR，附加一张「哪里该更亮」</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="05-hdr10-meta.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="07-gainmap.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GOLD = "#b8860b";
+      var PAPER = "#fffdf8";
+      var SOFT = "#fde8df";
+      var TEAL_SOFT = "#e5f3f1";
+
+      var canvas = document.getElementById("road-demo");
+      var roadEl = document.getElementById("road");
+      var ratioEl = document.getElementById("ratio");
+      var gainEl = document.getElementById("gain-k");
+      var peakEl = document.getElementById("peak");
+      var legacyEl = document.getElementById("legacy");
+      var ratioOut = document.getElementById("ratio-out");
+      var gainOut = document.getElementById("gain-k-out");
+      var peakOut = document.getElementById("peak-out");
+      var readout = document.getElementById("road-readout");
+
+      var N = 320;
+      var scene = new Float64Array(N);
+      var sdr = new Float64Array(N);
+      var gain = new Float64Array(N);
+      var out = new Float64Array(N);
+
+      function softMap(L, displayPeak, contentPeak) {
+        var peak = displayPeak;
+        var cpeak = Math.max(contentPeak, 1);
+        var white = 100;
+        var targetWhite = Math.min(100, peak * 0.9);
+        var headroom = Math.max(peak - targetWhite, 1e-6);
+        var ratio = Math.max(cpeak / Math.max(peak, 1e-6), 1);
+        var mid = 120 * (0.55 + 0.45 * Math.min(ratio, 4));
+        if (L <= white) {
+          return Math.max(0, Math.min(peak, (L / white) * targetWhite));
+        }
+        var excess = L - white;
+        return Math.max(0, Math.min(peak, targetWhite + headroom * (excess / (excess + mid))));
+      }
+
+      function build(ratio) {
+        var i, x, room, window;
+        var gMax = 0;
+        for (i = 0; i < N; i++) {
+          x = i / (N - 1);
+          room = 35 + 20 * Math.pow(Math.sin(2 * Math.PI * 1.4 * x), 2);
+          window = ratio * 0.22 * Math.exp(-Math.pow(x - 0.68, 2) / (2 * 0.04 * 0.04));
+          scene[i] = room + window;
+          sdr[i] = Math.min(scene[i], 100);
+          gain[i] = Math.max(scene[i] - 100, 0);
+          if (gain[i] > gMax) gMax = gain[i];
+        }
+        if (gMax < 1e-9) gMax = 1;
+        for (i = 0; i < N; i++) {
+          gain[i] = gain[i] / gMax;
+        }
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 420;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function drawCurve(ctx, ys, x0, y0, w, h, yMax, color, lw) {
+        var i, x, y;
+        ctx.beginPath();
+        for (i = 0; i < ys.length; i++) {
+          x = x0 + (i / (ys.length - 1)) * w;
+          y = y0 + h - (Math.min(ys[i], yMax) / yMax) * h;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+      }
+
+      function draw() {
+        var road = roadEl.value;
+        var ratio = Number(ratioEl.value);
+        var k = Number(gainEl.value) / 100;
+        var peak = Number(peakEl.value);
+        var legacy = legacyEl.checked;
+
+        ratioOut.textContent = String(ratio);
+        gainOut.textContent = k.toFixed(2);
+        peakOut.textContent = String(peak);
+
+        build(ratio);
+
+        var i;
+        var outMax = 0;
+        var contentPeak = 0;
+        for (i = 0; i < N; i++) {
+          if (scene[i] > contentPeak) contentPeak = scene[i];
+        }
+
+        if (road === "A") {
+          // 多曝：融进 SDR 盒子，高光被压平到 ~100
+          for (i = 0; i < N; i++) {
+            // 示意：欠曝保住窗外，再归一到 SDR
+            var under = Math.min(scene[i] * 0.25, 100);
+            var mid = Math.min(scene[i], 100);
+            var wHi = Math.max(0, Math.min(1, (scene[i] - 200) / 2000));
+            out[i] = (1 - wHi) * mid + wHi * under;
+            if (out[i] > outMax) outMax = out[i];
+          }
+        } else if (road === "B") {
+          for (i = 0; i < N; i++) {
+            out[i] = softMap(scene[i], peak, contentPeak);
+            if (out[i] > outMax) outMax = out[i];
+          }
+        } else {
+          var kk = legacy ? 0 : k;
+          for (i = 0; i < N; i++) {
+            out[i] = (sdr[i] / 100) * (1 + kk * 3 * gain[i]) * 100;
+            if (out[i] > outMax) outMax = out[i];
+          }
+        }
+
+        var yMax = Math.max(contentPeak, peak, outMax, 120) * 1.08;
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        var plotX = 52;
+        var plotW = W - plotX - 16;
+        var plotY = 36;
+        var plotH = Math.floor(H * 0.52);
+
+        var title =
+          road === "A"
+            ? "路 A：多曝融成 SDR（高光已烘焙）"
+            : road === "B"
+              ? "路 B：场景按屏峰做显示端映射（HDR10 直觉）"
+              : legacy
+                ? "路 C：老软件只看底图（增益被忽略）"
+                : "路 C：底图 × (1 + k·G) 抬高光";
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(title, 16, 22);
+
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(plotX + 0.5, plotY + 0.5, plotW - 1, plotH - 1);
+
+        var paperY = plotY + plotH - (100 / yMax) * plotH;
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = GOLD;
+        ctx.beginPath();
+        ctx.moveTo(plotX, paperY);
+        ctx.lineTo(plotX + plotW, paperY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = GOLD;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("教学纸白 ≈100", plotX + 6, Math.max(plotY + 12, paperY - 4));
+
+        if (road === "B") {
+          var peakY = plotY + plotH - (peak / yMax) * plotH;
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = TEAL;
+          ctx.beginPath();
+          ctx.moveTo(plotX, peakY);
+          ctx.lineTo(plotX + plotW, peakY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = TEAL;
+          ctx.fillText("屏峰 " + peak, plotX + plotW - 70, Math.max(plotY + 12, peakY - 4));
+        }
+
+        drawCurve(ctx, scene, plotX, plotY, plotW, plotH, yMax, MUTED, 1.6);
+        drawCurve(ctx, sdr, plotX, plotY, plotW, plotH, yMax, WAVE, 2);
+        drawCurve(ctx, out, plotX, plotY, plotW, plotH, yMax, TEAL, 2.4);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("0", plotX - 18, plotY + plotH);
+        ctx.fillText(String(Math.round(yMax)), plotX - 40, plotY + 10);
+
+        // legend
+        var lx = plotX + 8;
+        var ly = plotY + 14;
+        ctx.fillStyle = MUTED;
+        ctx.fillRect(lx, ly, 12, 3);
+        ctx.fillStyle = INK;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("场景", lx + 16, ly + 4);
+        ctx.fillStyle = WAVE;
+        ctx.fillRect(lx + 60, ly, 12, 3);
+        ctx.fillStyle = INK;
+        ctx.fillText("SDR 底图", lx + 76, ly + 4);
+        ctx.fillStyle = TEAL;
+        ctx.fillRect(lx + 150, ly, 12, 3);
+        ctx.fillStyle = INK;
+        ctx.fillText("当前路线输出", lx + 166, ly + 4);
+
+        // gain strip for road C
+        var stripY = plotY + plotH + 24;
+        var stripH = 36;
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("增益图 G（路 C 用；A/B 可当「被切掉的高光地图」对照）", plotX, stripY);
+
+        var gY = stripY + 12;
+        for (i = 0; i < N; i++) {
+          var gx = plotX + (i / (N - 1)) * plotW;
+          var t = gain[i];
+          var r = Math.round(253 + (194 - 253) * t);
+          var gg = Math.round(232 + (77 - 232) * t);
+          var b = Math.round(223 + (40 - 223) * t);
+          ctx.fillStyle = "rgb(" + r + "," + gg + "," + b + ")";
+          ctx.fillRect(gx, gY, Math.ceil(plotW / N) + 1, stripH);
+        }
+        ctx.strokeStyle = GOLD;
+        ctx.strokeRect(plotX + 0.5, gY + 0.5, plotW - 1, stripH - 1);
+
+        var mood;
+        if (road === "A") {
+          mood = "多曝把大世界压进 SDR 碗里：兼容最好，但通常没有第二层可再抬。";
+          readout.style.background = SOFT;
+        } else if (road === "B") {
+          mood = "显示端按屏峰映射：这是视频 HDR10 家族的直觉，不是相册增益图。";
+          readout.style.background = TEAL_SOFT;
+        } else if (legacy) {
+          mood = "老软件忽略增益：你只看见底图，窗外仍可能糊——文件其实还带着 G。";
+          readout.style.background = SOFT;
+        } else {
+          mood = "Ultra HDR 思路：底图保兼容，G 告诉新软件哪里再乘大一点。不是 HDR10。";
+          readout.style.background = TEAL_SOFT;
+        }
+
+        readout.textContent =
+          "路线 " +
+          road +
+          "。场景峰 ≈ " +
+          contentPeak.toFixed(0) +
+          "；输出峰 ≈ " +
+          outMax.toFixed(0) +
+          "；k = " +
+          k.toFixed(2) +
+          "。" +
+          mood;
+      }
+
+      roadEl.addEventListener("change", draw);
+      ratioEl.addEventListener("input", draw);
+      gainEl.addEventListener("input", draw);
+      peakEl.addEventListener("input", draw);
+      legacyEl.addEventListener("change", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

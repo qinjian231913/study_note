@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 7 篇 · 增益图：底图 SDR，附加一张「哪里该更亮」</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        HDR · 亮暗与动图
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="06-photo-vs-video.html">第 6 篇</a>
+        <a href="07-gainmap.html" aria-current="page">第 7 篇</a>
+        <a href="08-uhdr-compat.html">第 8 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 7 篇 · 照片 HDR 怎么装进文件 · 约 50 分钟</p>
+    <h1>增益图：底图 SDR，附加一张「哪里该更亮」</h1>
+    <p class="lede">第 6 篇拆过名字：手机「HDR 照片」和电视 HDR10 不是一条管子。这一篇进入静图方案的核心招数——<strong>增益图（gain map）</strong>。文件里先放一张谁都能看的 SDR / JPEG 底图，再贴一张「哪里该再乘亮一点」的说明书。老软件当普通照片；新软件按说明书把窗边、灯丝「加回来」。这就是 Ultra HDR / ISO 21496-1 路线的白话版。</p>
+    <div class="meta">
+      <span class="pill">先读：第 6 篇 · 照片 ≠ 视频 HDR10</span>
+      <span class="pill">下一篇：UHDR 兼容与分享</span>
+      <span class="pill">增益图 · ISO 21496</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一张「HDR 照片」，微信里怎么变普通了？</a></li>
+        <li><a href="#what">白话：增益图 = 贴在底图上的「哪里更亮」说明书</a></li>
+        <li><a href="#ultra">Ultra HDR 与 ISO 21496-1：标准与牌子</a></li>
+        <li><a href="#layers">两层怎么叠：主图 SDR + 增益图</a></li>
+        <li><a href="#old">老阅读器只见 JPEG：兼容性魔法</a></li>
+        <li><a href="#formula">合成公式（配人话）</a></li>
+        <li><a href="#try">交互：拖增益与 capacity，看窗边亮起来</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一张「HDR 照片」，微信里怎么变普通了？</h2>
+    <p>你用新手机拍一张逆光窗边。系统相册里，窗外阳光「跳」得很真，室内也不死黑。转手发到某个聊天软件或网页相册——忽然变成一张<strong>普通照片</strong>：窗还在，但没那么刺眼地亮了，像被压回了 SDR 世界。</p>
+    <p>这不是网丢了像素那么简单。更常见的机制是：原文件其实是<strong>双层</strong>的——底下有一张标准 JPEG（谁都能解），上面（或旁边）还有一张<strong>增益图</strong>。相册懂第二层，就合成 HDR；聊天软件只啃 JPEG 主图，增益图被丢掉或根本不读——你看到的就是「能兼容、但不高动态」的那一面。</p>
+    <p>类比：同一份考卷，正面是标准答案（所有老师都能改），背面贴了一张「加分细则」。认背面的老师会给更高分；不认的老师只看正面——卷子没坏，只是<strong>加分项没生效</strong>。</p>
+    <figure>
+      <img src="assets/figures/ch07_sandwich.png" alt="底层 SDR JPEG 与上层增益图叠成三明治，右侧合成 HDR">
+      <figcaption>图 7-1　生活类比：Ultra HDR 像三明治。底层面包 = 普通 JPEG；上层酱料 = 增益图。只会啃面包的人也能吃；会吃酱的人尝到更「炸」的高光。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>请和第 5 篇的<strong>视频元数据纸条</strong>分开：那里是「告诉播放器整片有多亮」；这里是<strong>按像素（或按块）的增益贴图</strong>，专门服务<strong>静图</strong>。名字都带 HDR，管子不同。</p>
+    </div>
+
+    <h2 id="what">白话：增益图 = 贴在底图上的「哪里更亮」说明书</h2>
+    <p><strong>增益（gain）</strong>：乘法上的「再放大几倍」。亮度上，增益 = 2 表示「在底图线性亮度上再乘 2」。</p>
+    <p><strong>增益图（gain map）</strong>：一张和照片对齐的图，每个位置写着「这里该乘多少」。通常：</p>
+    <ul>
+      <li>室内墙、衣服大面积 → 增益接近 <strong>1</strong>（几乎不改，稳住中间调）。</li>
+      <li>窗户、天空、灯丝 → 增益 <strong>&gt; 1</strong>（底图已经发白贴边，说明书说：真实世界其实更亮，显示端有余量就再拉一把）。</li>
+    </ul>
+    <p>为什么不直接存一张「从头到尾都是 HDR」的单层图？因为老设备、老 App、网页 <code>&lt;img&gt;</code> 往往只认 SDR JPEG。双层策略让你：</p>
+    <ol>
+      <li><strong>永远有一张能看的底图</strong>（兼容）；</li>
+      <li><strong>懂行的设备再读增益图</strong>（增强）。</li>
+    </ol>
+    <p>这和「先拍多张曝光再合成」不是同一层：多曝合成发生在<strong>拍照当时</strong>；增益图是<strong>存进文件、给显示端用</strong>的附加层。第 6 篇三条路里，本篇专攻「文件内增益图」这一条。</p>
+    <figure>
+      <img src="assets/figures/ch07_compose_layers.png" alt="左：SDR 底图标注窗户与灯丝；右：增益图热力，窗与灯丝更亮">
+      <figcaption>图 7-2　左：SDR 底图里，窗和灯丝已经快白了——细节挤在天花板。右：增益图指出「这两块还该再乘亮」。黑 = 差不多 ×1；白/黄 = 提得狠。</figcaption>
+    </figure>
+
+    <h2 id="ultra">Ultra HDR 与 ISO 21496-1：标准与牌子</h2>
+    <p>零基础先分清两个常一起出现的词：</p>
+    <ul>
+      <li><strong>ISO 21496-1</strong>：国际标准里关于<strong>增益图怎么编码、怎么解码、和底图怎么合成</strong>的那一套「说明书语法」。你可以把它想成「增益图世界语」——讲清楚 0～1 的图怎么还原成倍数、最大能亮几倍（headroom / capacity）等。</li>
+      <li><strong>Ultra HDR（常写作 UHDR）</strong>：Android 生态里落地的<strong>静图 HDR 包装与体验名</strong>。实践中大量使用增益图思路，并与 JPEG / HEIF 等容器结合。教学上记：<strong>Ultra HDR ≈ 静图增益图路线的一个主流牌子</strong>，不是电视 HDR10。</li>
+    </ul>
+    <p>Apple 等平台也有自己的「增益图照片」实现，细节容器不同，但直觉同类：SDR 主图 + 增益附加。本篇不考厂商私有字段表，只钉住公共直觉。</p>
+    <div class="callout try">
+      <p>记忆口诀：<strong>ISO 21496-1 = 语法；Ultra HDR = 某家用这套语法做出的产品形态之一</strong>。下一篇再谈「发到不支持的 App 会丢什么」。</p>
+    </div>
+
+    <h2 id="layers">两层怎么叠：主图 SDR + 增益图</h2>
+    <p>概念上（不是十六进制课），一个 Ultra HDR / 增益图文件大致是：</p>
+    <ol>
+      <li><strong>主图（base）</strong>：标准 SDR 画面，常常是 JPEG。颜色、曝光已经调到「到处都能看还不错」。</li>
+      <li><strong>增益图</strong>：分辨率可与主图相同或有意缩小（显示时再放大），每个值描述相对提升。</li>
+      <li><strong>少量元数据</strong>：例如最大内容增益（capacity / hdr_capacity）、色彩空间提示、是否用 log 编码等——告诉解码器「怎么把增益图翻译成倍数」。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch07_file_stack.png" alt="三层概念：主图 JPEG、增益图、元数据说明">
+      <figcaption>图 7-3　文件叠层示意。底下那层 JPEG 是兼容保险；中间增益图是增强；顶上元数据是「说明书的说明书」。</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/figures/ch07_before_after.png" alt="沿窗户横切：SDR 贴白，乘增益后窗外继续升高">
+      <figcaption>图 7-4　沿虚线切一刀。灰线 = 底图：窗区贴在 1 附近走平。青线 = 乘增益后：窗外继续升高——这就是「加回高光」的剖面直觉。</figcaption>
+    </figure>
+
+    <h2 id="old">老阅读器只见 JPEG：兼容性魔法</h2>
+    <p><strong>老阅读器</strong>：只认主图的解码器 / App / 浏览器。它们打开文件时，走「普通 JPEG」路径，<strong>增益图像透明附件</strong>——不报错，也不使用。用户得到一张合法、好看的 SDR 图。</p>
+    <p><strong>新阅读器</strong>：系统相册、支持 Ultra HDR 的图库、部分社交 App。它们读元数据 → 解增益图 → 按公式与底图合成 → 再结合屏幕能力做显示端色调映射（第 2 篇那套「塞登机箱」又出现了，只是输入变成「合成后的 HDR 线性」）。</p>
+    <figure>
+      <img src="assets/figures/ch07_old_vs_new.png" alt="三栏：老阅读器 SDR、增益图、新阅读器合成 HDR">
+      <figcaption>图 7-5　同一文件三种脸。左：老软件只见底图。中：文件里多出来的增益图。右：新软件合成结果——亮暗拉开。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>兼容性的代价：若某次「另存为 / 二次压缩 / 截图」只导出了主图，增益图就没了——永远变回 SDR。下一篇专门讲分享链路里怎么丢。</p>
+    </div>
+
+    <h2 id="formula">合成公式（配人话）</h2>
+    <p>教学核心就一句乘法（线性光里想）：</p>
+    <p class="formula">L<sub>HDR</sub>(x, y) ≈ L<sub>SDR</sub>(x, y) × G(x, y)</p>
+    <p>白话：每个像素的「更亮版本」≈ 底图像素亮度 × 增益图给出的倍数。G = 1 表示「这里别动」；G = 4 表示「相对底图再亮约四倍」（在设备与 capacity 允许的范围内）。</p>
+    <p>文件里通常<strong>不直接存 G = 4.0 这种浮点倍数</strong>（占空间、也不好塞进 8 bit 图）。常见教学简化（贴近 ISO 21496 的 log 思路）：</p>
+    <p class="formula">map(x, y) ≈ log<sub>2</sub>(G) / log<sub>2</sub>(capacity)</p>
+    <p class="formula">G ≈ 2<sup>map · log<sub>2</sub>(capacity)</sup></p>
+    <p>白话：</p>
+    <ul>
+      <li><strong>capacity</strong>（内容增益上限）：这份图「最多打算比 SDR 再亮几倍」。像增益旋钮的满刻度。</li>
+      <li><strong>map</strong>：写成 0～1 的图。0 → G=1；1 → G=capacity。</li>
+      <li>用 <strong>log</strong> 是因为人眼和 HDR 常用对数感；大倍数也能均匀地塞进 0～1。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch07_formula.png" alt="左：SDR 乘 G 得到 HDR；右：G 用 log 编成 0～1">
+      <figcaption>图 7-6　左：散点落在「底图 × 增益」射线上；虚线 G=1，点线 G=capacity。右：倍数越大，写入的 map 越高，但被 log 压进 0～1。</figcaption>
+    </figure>
+    <p>真实标准里还有色彩、伽马/PQ 域、局部与全局参数等细节。零基础先练会：<strong>先乘倍数，倍数用一张图 + capacity 来表示</strong>。脚本与下方交互都按这套教学版，不假装是芯片里的每一行 C 代码。</p>
+
+    <h2 id="try">交互：拖增益与 capacity，看窗边亮起来</h2>
+    <p>画布左侧是假室内底图；右侧是合成结果。中间热力条表示当前增益图。拖「窗户增益」「灯丝增益」和「capacity」，看老视图（始终是底图）与新视图（合成）差在哪。capacity 太小会把大增益夹住——说明书写了 8 倍，满刻度却只有 4，窗就亮不到头。</p>
+    <div class="playground">
+      <canvas id="gain-demo" class="demo stack" width="820" height="420" aria-label="增益图合成交互"></canvas>
+      <div class="controls">
+        <label for="win-gain">窗户增益 G<sub>win</sub></label>
+        <input id="win-gain" type="range" min="1" max="10" step="0.1" value="4">
+        <output id="win-gain-out" for="win-gain">4.0</output>
+        <label for="lamp-gain">灯丝增益 G<sub>lamp</sub></label>
+        <input id="lamp-gain" type="range" min="1" max="12" step="0.1" value="8">
+        <output id="lamp-gain-out" for="lamp-gain">8.0</output>
+        <label for="capacity">capacity（最大倍数）</label>
+        <input id="capacity" type="range" min="2" max="16" step="0.5" value="8">
+        <output id="capacity-out" for="capacity">8.0</output>
+        <label for="room-gain">室内增益 G<sub>room</sub></label>
+        <input id="room-gain" type="range" min="1" max="2" step="0.01" value="1.05">
+        <output id="room-gain-out" for="room-gain">1.05</output>
+      </div>
+      <p id="gain-readout" class="readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <p>在 <code>HDR/</code> 目录执行（Windows PowerShell 示例）：</p>
+      <pre>$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; python code/ch07_gainmap.py</pre>
+      <p>若使用主题内虚拟环境，把 <code>python</code> 换成 <code>.venv\Scripts\python.exe</code>。成功时终端应打印各图路径，最后一行<strong>自检通过</strong>。图写入 <code>assets/figures/ch07_*.png</code>。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <div class="callout try">
+      <p>打开 <code>code/ch07_gainmap.py</code> 顶部的 <code># ===== 改这里 =====</code>：</p>
+      <ul>
+        <li><code>MY_WINDOW_GAIN</code>：窗户乘几倍。拉大，合成图窗更跳。</li>
+        <li><code>MY_SPECULAR_GAIN</code>：灯丝尖峰乘几倍。</li>
+        <li><code>MY_ROOM_GAIN</code>：大面积室内。建议贴近 1，否则整张图会被抬灰。</li>
+        <li><code>MY_HDR_CAPACITY</code>：满刻度。若小于窗户/灯丝增益，输出会被夹住。</li>
+      </ul>
+      <p>只影响 <code>ch07_my_gainmap.png</code>。改完重新跑脚本，对照课文图。</p>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 增益图是什么？它和「再拍一张更亮的照片」差在哪？</summary>
+      <p>增益图是贴在 SDR 底图上的「哪里该乘亮」说明书，按位置给出倍数。它不是另存一张完整 HDR 主图那么简单，而是为了让老软件只看底图、新软件再合成。和拍照时多曝合成也不同：多曝在拍摄端；增益图在文件/显示端。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 为什么老阅读器打开 Ultra HDR 往往仍能看到正常照片？</summary>
+      <p>因为主图是标准 JPEG（或等价 SDR 主图）。老阅读器只解码这一层，忽略增益图与相关元数据，所以兼容；只是看不到「再提亮」的那一层。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 用白话写出合成关系。G=1 和 G=4 各表示什么？</summary>
+      <p>L<sub>HDR</sub> ≈ L<sub>SDR</sub> × G。G=1：这里保持底图；G=4：相对底图线性亮度大约再乘四倍（还受 capacity 与屏幕能力限制）。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. ISO 21496-1 和 Ultra HDR 怎么分工记？和 HDR10 是一回事吗？</summary>
+      <p>ISO 21496-1 偏「增益图语法/标准」；Ultra HDR 是 Android 等落地的静图 HDR 产品形态。都不是电视 HDR10——HDR10 是视频 + PQ + 静态元数据那条管子。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. capacity 设太小会发生什么？二次压缩只留 JPEG 呢？</summary>
+      <p>capacity 是增益满刻度：说明书想乘 8，满刻度只有 4，高光增益会被夹住，窗不够「跳」。若另存/压缩只留主图，增益图丢失，以后任何新阅读器也只能当 SDR 看。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>增益图怎么工作讲清了。下一篇盯兼容与分享：Android Ultra HDR、Apple 增益图、转到普通 JPEG 会丢什么，以及和色域专题「贴错标签」怎么对照记。</p>
+    <p><a href="08-uhdr-compat.html">第 8 篇 · 兼容：谁看得见增益图</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="06-photo-vs-video.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="08-uhdr-compat.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fffdf8";
+      var SOFT = "#fde8df";
+      var TEAL_SOFT = "#e5f3f1";
+
+      var canvas = document.getElementById("gain-demo");
+      var winEl = document.getElementById("win-gain");
+      var lampEl = document.getElementById("lamp-gain");
+      var capEl = document.getElementById("capacity");
+      var roomEl = document.getElementById("room-gain");
+      var winOut = document.getElementById("win-gain-out");
+      var lampOut = document.getElementById("lamp-gain-out");
+      var capOut = document.getElementById("capacity-out");
+      var roomOut = document.getElementById("room-gain-out");
+      var readout = document.getElementById("gain-readout");
+
+      var W0 = 160;
+      var H0 = 100;
+      var sdr = new Float64Array(W0 * H0);
+      var gain = new Float64Array(W0 * H0);
+      var hdr = new Float64Array(W0 * H0);
+
+      function idx(x, y) {
+        return y * W0 + x;
+      }
+
+      function buildSdr() {
+        var x, y, i, xn, yn, lamp, v;
+        for (y = 0; y < H0; y++) {
+          for (x = 0; x < W0; x++) {
+            xn = x / (W0 - 1);
+            yn = y / (H0 - 1);
+            v = 0.16 + 0.03 * Math.sin(6.28 * 2.5 * xn) * Math.sin(6.28 * 2 * yn);
+            if (xn > 0.6 && xn < 0.92 && yn > 0.18 && yn < 0.72) v = 0.92;
+            lamp = Math.exp(-((xn - 0.26) * (xn - 0.26) + (yn - 0.38) * (yn - 0.38)) / (2 * 0.018 * 0.018));
+            v = Math.min(1, v + 0.75 * lamp);
+            sdr[idx(x, y)] = v;
+          }
+        }
+      }
+
+      function encodeMap(g, capacity) {
+        var cap = Math.max(capacity, 1.000001);
+        var gg = Math.min(Math.max(g, 1), cap);
+        return Math.log(gg) / Math.LN2 / (Math.log(cap) / Math.LN2);
+      }
+
+      function buildGain(gWin, gLamp, gRoom, capacity) {
+        var x, y, i, xn, yn, lamp, g;
+        var maxG = 1;
+        var meanMap = 0;
+        for (y = 0; y < H0; y++) {
+          for (x = 0; x < W0; x++) {
+            xn = x / (W0 - 1);
+            yn = y / (H0 - 1);
+            g = gRoom;
+            if (xn > 0.6 && xn < 0.92 && yn > 0.18 && yn < 0.72) g = gWin;
+            lamp = Math.exp(-((xn - 0.26) * (xn - 0.26) + (yn - 0.38) * (yn - 0.38)) / (2 * 0.018 * 0.018));
+            g = Math.max(g, 1 + (gLamp - 1) * lamp);
+            if (g > capacity) g = capacity;
+            if (g < 1) g = 1;
+            gain[idx(x, y)] = g;
+            hdr[idx(x, y)] = sdr[idx(x, y)] * g;
+            if (g > maxG) maxG = g;
+            meanMap += encodeMap(g, capacity);
+          }
+        }
+        meanMap /= W0 * H0;
+        return { maxG: maxG, meanMap: meanMap };
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 420;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function heatColor(t) {
+        // 0→黑，1→亮黄（近似 hot）
+        t = Math.max(0, Math.min(1, t));
+        var r = Math.min(255, Math.floor(255 * Math.min(1, t * 2.2)));
+        var g = Math.min(255, Math.floor(255 * Math.max(0, t * 1.6 - 0.35)));
+        var b = Math.min(255, Math.floor(80 * Math.max(0, 1 - t * 2)));
+        return "rgb(" + r + "," + g + "," + b + ")";
+      }
+
+      function grayColor(t) {
+        var v = Math.max(0, Math.min(255, Math.floor(t * 255)));
+        return "rgb(" + v + "," + v + "," + v + ")";
+      }
+
+      function magmaColor(t) {
+        t = Math.max(0, Math.min(1, t));
+        var r = Math.floor(255 * Math.min(1, 0.2 + 1.1 * t));
+        var g = Math.floor(255 * Math.min(1, 0.05 + 0.55 * t * t));
+        var b = Math.floor(255 * Math.min(1, 0.35 + 0.4 * (1 - t)));
+        return "rgb(" + r + "," + g + "," + b + ")";
+      }
+
+      function drawPanel(ctx, data, mode, x0, y0, pw, ph, capacity, vmax) {
+        var cellW = pw / W0;
+        var cellH = ph / H0;
+        var x, y, v, g, m;
+        for (y = 0; y < H0; y++) {
+          for (x = 0; x < W0; x++) {
+            if (mode === "sdr") {
+              ctx.fillStyle = grayColor(sdr[idx(x, y)]);
+            } else if (mode === "map") {
+              m = encodeMap(gain[idx(x, y)], capacity);
+              ctx.fillStyle = heatColor(m);
+            } else {
+              v = hdr[idx(x, y)] / vmax;
+              ctx.fillStyle = magmaColor(v);
+            }
+            ctx.fillRect(x0 + x * cellW, y0 + y * cellH, cellW + 0.5, cellH + 0.5);
+          }
+        }
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x0 + 0.5, y0 + 0.5, pw - 1, ph - 1);
+      }
+
+      function draw() {
+        var gWin = Number(winEl.value);
+        var gLamp = Number(lampEl.value);
+        var capacity = Number(capEl.value);
+        var gRoom = Number(roomEl.value);
+        winOut.textContent = gWin.toFixed(1);
+        lampOut.textContent = gLamp.toFixed(1);
+        capOut.textContent = capacity.toFixed(1);
+        roomOut.textContent = gRoom.toFixed(2);
+
+        var stats = buildGain(gWin, gLamp, gRoom, capacity);
+        var vmax = 1e-6;
+        var i;
+        for (i = 0; i < hdr.length; i++) if (hdr[i] > vmax) vmax = hdr[i];
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+        var pad = 16;
+        var titleH = 28;
+        var gap = 12;
+        var panelW = (W - pad * 2 - gap * 2) / 3;
+        var panelH = Math.min(H - titleH - 56, panelW * (H0 / W0) * 1.15);
+        var y0 = titleH + 8;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("左：老阅读器（只见底图） · 中：增益图 · 右：新阅读器合成", pad, 20);
+
+        drawPanel(ctx, null, "sdr", pad, y0, panelW, panelH, capacity, vmax);
+        drawPanel(ctx, null, "map", pad + panelW + gap, y0, panelW, panelH, capacity, vmax);
+        drawPanel(ctx, null, "hdr", pad + 2 * (panelW + gap), y0, panelW, panelH, capacity, vmax);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("SDR 底图", pad + panelW / 2, y0 + panelH + 16);
+        ctx.fillText("增益图 map", pad + panelW + gap + panelW / 2, y0 + panelH + 16);
+        ctx.fillText("HDR = SDR×G", pad + 2 * (panelW + gap) + panelW / 2, y0 + panelH + 16);
+
+        var clipped = gWin > capacity + 1e-6 || gLamp > capacity + 1e-6;
+        readout.style.background = clipped ? SOFT : TEAL_SOFT;
+        readout.textContent =
+          "当前 max G ≈ " +
+          stats.maxG.toFixed(2) +
+          "（已被 capacity=" +
+          capacity.toFixed(1) +
+          " 夹紧到 ≤ capacity）。平均 map ≈ " +
+          stats.meanMap.toFixed(2) +
+          "。合成峰 ≈ " +
+          vmax.toFixed(2) +
+          " ×SDR白。" +
+          (clipped
+            ? " 窗户或灯丝增益超过 capacity，高光被夹住——把 capacity 拉高或把增益降下来。"
+            : " 未撞满刻度，窗/灯增益可以完整生效。");
+      }
+
+      buildSdr();
+      winEl.addEventListener("input", draw);
+      lampEl.addEventListener("input", draw);
+      capEl.addEventListener("input", draw);
+      roomEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

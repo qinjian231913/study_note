@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 11 篇 · 自己比：亮度滑块、增益示意与名词对照</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        HDR · 亮暗与动图
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="10-motion-hdr.html">第 10 篇</a>
+        <a href="11-playground.html" aria-current="page">第 11 篇</a>
+        <a href="index.html">目录</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 11 篇 · 收官练习场 · 约 50 分钟</p>
+    <h1>自己比：亮度滑块、增益示意与名词对照</h1>
+    <p class="lede">前面把「亮暗装不下」「PQ / HLG 尺子」「增益图三明治」「Live Photo 动一下」都钉过了。这一篇不再加新标准，而是把<strong>色调映射</strong>和<strong>增益前后</strong>放在同一张练习场：拖屏峰看 SDR 焊顶 vs HDR 软肩；拖增益看窗边怎么「跳回来」；再用一张名词表把 PQ、HLG、UHDR、Live Photo 串回口袋。当作整套笔记的收官。</p>
+    <div class="meta">
+      <span class="pill">先读：第 10 篇 · 动图遇上 HDR</span>
+      <span class="pill">本篇收官 · 可回目录</span>
+      <span class="pill">映射 · 增益 · 名词表</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一窗边，三种「亮」说法</a></li>
+        <li><a href="#review">短回顾：四条主线收成一张图</a></li>
+        <li><a href="#names">名词对照：PQ / HLG / UHDR / Live Photo</a></li>
+        <li><a href="#map">白话：映射 = 大世界塞进小盒子</a></li>
+        <li><a href="#gain">白话：增益 = 底图再乘「哪里更亮」</a></li>
+        <li><a href="#formula">公式（配人话）</a></li>
+        <li><a href="#try">交互：亮度滑块 + 增益示意</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一窗边，三种「亮」说法</h2>
+    <p>还是那间逆光房间：脸要看得见，窗外又想保留阳光的「炸」。问三个人，你会听到三种完全不同的句子：</p>
+    <ul>
+      <li><strong>普通 SDR 屏 / 旧软件</strong>：「窗外已经白了，再亮也装不下。」——硬裁：焊在天花板上。</li>
+      <li><strong>HDR 电视播放器</strong>：「我峰值有几百 nit，可以把高光弯进盒子，脸先稳住。」——色调映射。</li>
+      <li><strong>手机相册（Ultra HDR）</strong>：「文件里还有一张说明书，告诉我窗边该再乘几倍。」——增益图。</li>
+    </ul>
+    <p>三种说法都对，只是<strong>管子不同</strong>。生活类比：同一箱行李——登机箱说塞不下（SDR 焊顶）；中号旅行箱说我弯着塞（映射）；箱子侧面还贴了「超重行李加购单」（增益图）——认单的柜台给你更大额度，不认的柜台只看原箱。</p>
+    <p>本篇要你<strong>自己比</strong>：左边拖屏峰，看硬裁 vs 软肩；右边拖增益，看底图乘倍数前后差在哪。</p>
+    <figure>
+      <img src="assets/figures/ch11_sdr_hdr_map.png" alt="同一场景剖面：硬裁 SDR 与软肩 400/1000 nit 对照，下方外观条带">
+      <figcaption>图 11-1　收官对照：虚线是真世界；陶土色硬裁焊在约 100 nit；青 / 金是软肩装进 400 / 1000 nit。下条带越「跳」，高光相对中间调越醒目。</figcaption>
+    </figure>
+
+    <h2 id="review">短回顾：四条主线收成一张图</h2>
+    <p>若你是一口气读到这里，先用一张图把整套路线收回口袋；若某条还糊，可以点回对应篇再补。</p>
+    <figure>
+      <img src="assets/figures/ch11_roadmap.png" alt="四条主线卡片：先认亮暗、视频 HDR、照片 UHDR、动图与收官">
+      <figcaption>图 11-2　本专题四条主线。① 先认亮暗（0–2）② 视频 HDR（3–5）③ 照片 UHDR（6–8）④ 动图与收官（9–11）。本篇落在④的终点：自己拖着比。</figcaption>
+    </figure>
+    <ol>
+      <li><strong>先认亮暗</strong>（第 0–2 篇）：窗户糊白；nit 与纸白；色调映射把大世界塞进小屏幕。和色域专题的「三角盒子」正交——那边管色鲜不鲜，这边管亮暗拉多开。</li>
+      <li><strong>视频 HDR</strong>（第 3–5 篇）：PQ 绝对标定；HLG 相对且兼顾 SDR；HDR10 家族靠元数据纸条告诉播放器「片源有多亮」。</li>
+      <li><strong>照片 Ultra HDR</strong>（第 6–8 篇）：手机「HDR 照片」≠ 电视 HDR10；增益图三明治；分享链路里增益怎么丢。</li>
+      <li><strong>Live Photo 与收官</strong>（第 9–11 篇）：封面 + 短视频是另一根轴；可与 HDR 封面叠在同一文件，但概念必须分开；本篇动手对照。</li>
+    </ol>
+    <div class="callout note">
+      <p>收官口诀（可贴显示器边）：<strong>先问亮暗装不装得下；再问视频尺子还是静图增益；动图是另一件事，别和 HDR10 捆死。</strong></p>
+    </div>
+
+    <h2 id="names">名词对照：PQ / HLG / UHDR / Live Photo</h2>
+    <p>名字都带 HDR 或「动态」，最容易搅成一锅。下图四张卡，各管一根管子：</p>
+    <figure>
+      <img src="assets/figures/ch11_glossary.png" alt="四张名词卡：PQ、HLG、Ultra HDR、Live Photo">
+      <figcaption>图 11-3　名词对照。PQ / HLG = 视频怎么把光写成数字；Ultra HDR = 静图增益图；Live Photo = 会不会动。四张卡不要互相冒充。</figcaption>
+    </figure>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>名词</th>
+            <th>一句话</th>
+            <th>典型场景</th>
+            <th>易混点</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>PQ（ST 2084）</td>
+            <td>绝对亮度编码：代码值钉到 nit</td>
+            <td>电影、HDR10 片源、流媒体</td>
+            <td>不是「兼容 SDR 随便打开」的曲线</td>
+          </tr>
+          <tr>
+            <td>HLG</td>
+            <td>相对场景光 + 兼顾 SDR 观众</td>
+            <td>广播、部分直播</td>
+            <td>别和 PQ 混称；选型逻辑不同</td>
+          </tr>
+          <tr>
+            <td>Ultra HDR / 增益图</td>
+            <td>静图：SDR 底图 + 「哪里更亮」说明书</td>
+            <td>手机相册、ISO 21496-1</td>
+            <td><strong>不是</strong> HDR10；老软件只见 JPEG</td>
+          </tr>
+          <tr>
+            <td>Live Photo / Motion Photo</td>
+            <td>封面静图 + 一两秒视频（常带声）</td>
+            <td>长按相册动起来</td>
+            <td>与增益图正交；可同文件，概念分开</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>再钉一句分工：色域专题管「颜色够不够鲜」；本专题管「亮暗能拉多开」以及手机上两种常和 HDR 搅在一起的容器（UHDR、Live Photo）。</p>
+
+    <h2 id="map">白话：映射 = 大世界塞进小盒子</h2>
+    <p><strong>色调映射</strong>：场景亮度范围（可能上千 nit）大于屏幕盒子时，要重新分配——先稳住脸和墙，再把高光弯进剩余 headroom。硬裁是反面教材：超过屏峰一律焊死，云和灯泡一样白。</p>
+    <p>屏峰越高，映射越从容：高光真的更「跳」，而不必靠把中间调一起抬灰来假装对比。这和第 2 篇是同一旋钮；本篇把它和增益并排放，方便你对照「视频/显示端映射」与「静图文件层增益」。</p>
+
+    <h2 id="gain">白话：增益 = 底图再乘「哪里更亮」</h2>
+    <p><strong>增益图</strong>：贴在 SDR 底图上的说明书。G≈1 表示「这里别动」；窗边 G=4 表示「相对底图再亮约四倍」（还受 capacity 与屏幕能力限制）。老阅读器只啃 JPEG；新阅读器再合成。</p>
+    <figure>
+      <img src="assets/figures/ch11_gain_before_after.png" alt="三栏：SDR 底图、增益热力图、合成后">
+      <figcaption>图 11-4　增益前后。左：谁都能看的底图。中：越亮=该乘得越狠。右：合成后窗外继续升高。虚线框≈窗户。</figcaption>
+    </figure>
+    <p>记住：映射发生在「显示端把 HDR 信号塞进这块屏」；增益发生在「文件里多一层说明书」。两条都能让窗边更真，但工程位置不同——别把 Ultra HDR 说成「小 HDR10」。</p>
+
+    <h2 id="formula">公式（配人话）</h2>
+    <p>硬裁（反面教材）：</p>
+    <p class="formula">L′ = min(L, L<sub>peak</sub>)</p>
+    <p>白话：超过屏峰的，全部焊死。细节没了。</p>
+    <p>教学软肩（与第 2 篇同一骨架）。先定屏上参考白 W′ ≈ min(100, 0.9·L<sub>display</sub>)，余量 H = L<sub>display</sub> − W′：</p>
+    <p class="formula">L ≤ 100 → L<sub>out</sub> = (L / 100) · W′</p>
+    <p>白话：纸白以下按比例落到屏上的参考白，脸先稳住。</p>
+    <p class="formula">L &gt; 100 → L<sub>out</sub> = W′ + H · (L−100) / ((L−100) + L<sub>mid</sub>)</p>
+    <p>白话：超出纸白的高光，去分剩余 headroom。L<sub>mid</sub> 越大，肩弯得越早。</p>
+    <p>增益合成（第 7 篇收官复习）：</p>
+    <p class="formula">L<sub>HDR</sub>(x, y) ≈ L<sub>SDR</sub>(x, y) × G(x, y)，　G 夹在 [1, capacity]</p>
+    <p>白话：每个位置再乘说明书上的倍数；capacity 是满刻度——说明书想乘 8，满刻度只有 4，就被夹住。</p>
+
+    <h2 id="try">交互：亮度滑块 + 增益示意</h2>
+    <p>画布<strong>上半</strong>是场景剖面：虚线=真世界，陶土=硬裁，青色=软肩。拖<strong>场景峰值</strong>与<strong>屏峰值</strong>，看盒子变高时高光怎么「跳」；拖<strong>中间调锚点</strong>看弯得有多早。</p>
+    <p>画布<strong>下半</strong>是假室内三栏：底图 / 增益热力 / 合成。拖窗户与灯丝增益、capacity，复习「老视图永远是底图，新视图才乘倍数」。</p>
+    <div class="playground">
+      <canvas id="pg-demo" class="demo stack" width="820" height="640" aria-label="收官练习场：映射剖面与增益三栏"></canvas>
+      <div class="controls">
+        <label for="scene-peak">场景峰值（nit）</label>
+        <input id="scene-peak" type="range" min="200" max="4000" step="50" value="2000">
+        <output id="scene-peak-out" for="scene-peak">2000</output>
+        <label for="disp-peak">屏峰值（nit）</label>
+        <input id="disp-peak" type="range" min="80" max="1000" step="10" value="400">
+        <output id="disp-peak-out" for="disp-peak">400</output>
+        <label for="mid-nit">中间调锚点</label>
+        <input id="mid-nit" type="range" min="40" max="300" step="5" value="100">
+        <output id="mid-nit-out" for="mid-nit">100</output>
+        <button type="button" data-preset="sdr">SDR 100</button>
+        <button type="button" data-preset="hdr400">HDR 400</button>
+        <button type="button" data-preset="hdr1000">HDR 1000</button>
+      </div>
+      <div class="controls">
+        <label for="win-gain">窗户增益</label>
+        <input id="win-gain" type="range" min="1" max="10" step="0.1" value="4">
+        <output id="win-gain-out" for="win-gain">4.0</output>
+        <label for="lamp-gain">灯丝增益</label>
+        <input id="lamp-gain" type="range" min="1" max="12" step="0.1" value="8">
+        <output id="lamp-gain-out" for="lamp-gain">8.0</output>
+        <label for="capacity">capacity</label>
+        <input id="capacity" type="range" min="2" max="16" step="0.5" value="8">
+        <output id="capacity-out" for="capacity">8.0</output>
+        <button type="button" data-preset="nogain">增益全 1</button>
+        <button type="button" data-preset="clipcap">capacity=3</button>
+      </div>
+      <p class="readout" id="pg-readout" aria-live="polite">拖动滑块，对照硬裁、软肩与增益前后。</p>
+    </div>
+    <p>建议玩法：</p>
+    <ul>
+      <li>点「SDR 100」：硬裁与软肩都挤在矮盒子里，窗外条带发闷。</li>
+      <li>点「HDR 400 / 1000」：同一场景，高光条带越来越跳——映射吃的是屏峰，不是整体乘常数。</li>
+      <li>把中间调锚点拖到 250：肩弯得更早，高光更老实，中间更容易闷。</li>
+      <li>点「增益全 1」：三栏几乎一样——说明书说「哪里都别动」。</li>
+      <li>点「capacity=3」且窗户增益仍 4：窗被夹住，体会满刻度不够。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd HDR
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch11_playground.py</code></pre>
+      <p>Windows PowerShell 若还没有主题内虚拟环境，可先：</p>
+      <pre class="terminal"><code>cd HDR
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+python code/ch11_playground.py</code></pre>
+      <p>会重画 <code>ch11_sdr_hdr_map.png</code>、<code>ch11_gain_before_after.png</code>、<code>ch11_glossary.png</code>、<code>ch11_roadmap.png</code>，以及你的 <code>ch11_my_playground.png</code>。结尾打印软肩与增益数值，并输出「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch11_playground.py"><code>code/ch11_playground.py</code></a>，只改文件顶部「改这里」：场景/屏峰、中间调、窗户与灯丝增益、capacity、以及 <code>MY_MODE</code>（<code>both</code> / <code>map</code> / <code>gain</code>）。课文四张对照图用固定参数重画，不跟这些开关走。</p>
+    <figure>
+      <img src="assets/figures/ch11_my_playground.png" alt="改这里默认：上半映射剖面，下半增益三栏">
+      <figcaption>图 11-5　改这里的默认：场景 2000 → 屏 400；窗增益 4、灯丝 8、capacity 8；模式 both。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认 <code>MY_MODE = "both"</code>，确认上半软肩峰值低于场景、高于纸白；下半窗外比底图亮。</li>
+        <li>把 <code>MY_DISPLAY_PEAK = 100</code>。软肩高光应明显更闷，接近「矮盒子」。</li>
+        <li><code>MY_MODE = "gain"</code>，<code>MY_WINDOW_GAIN = 1</code>、<code>MY_SPECULAR_GAIN = 1</code>。三栏应几乎一样。</li>
+        <li><code>MY_HDR_CAPACITY = 3</code>、<code>MY_WINDOW_GAIN = 8</code>。合成窗外应被夹在约 3 倍——满刻度不够。</li>
+        <li><code>MY_MODE = "map"</code>，<code>MY_MID_NIT = 250</code>。曲线更早弯，对照交互里的锚点滑块。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 把屏峰从 100 拖到 1000，软肩曲线主要在比什么？这和「整张图乘亮」一样吗？</summary>
+      <p>比「同一场景装进更高的显示盒子」时，高光能保留多少 headroom。不是整体乘常数：纸白附近仍锚定，超出部分去分剩余余量——所以脸不会被一起抬成满屏白。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 增益图 G=1 与 G=4 各表示什么？capacity 太小会怎样？</summary>
+      <p>G=1：该位置保持 SDR 底图。G=4：相对底图线性亮度大约再乘四倍（还受屏与 capacity 限制）。capacity 是满刻度：说明书想乘 8、满刻度只有 3，高光增益会被夹住，窗不够「跳」。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. PQ、HLG、Ultra HDR、Live Photo 各管哪根管子？哪个不是视频 HDR10？</summary>
+      <p>PQ / HLG：视频把光写成数字的尺子（绝对 vs 相对兼容）。Ultra HDR：静图增益图路线，不是 HDR10。Live Photo：封面+短视频，管「动不动」，与亮暗增益正交。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 为什么说「手机 HDR 照片」和「电视 HDR10」容易撞名？</summary>
+      <p>都叫 HDR，管子不同：电视 HDR10 走 PQ + 元数据 + 播放器映射；手机 Ultra HDR 走 SDR 底图 + 增益图兼容层。混名会导致分享丢增益还以为「色坏了」，或把静图当片源标准去套。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 用一句话串起本专题四条主线。</summary>
+      <p>示例：先认亮暗与映射，再学 PQ/HLG 与元数据，再分清静图增益图与兼容，最后把 Live Photo 当另一轴——收官时用滑块自己比映射与增益，并对名词表。</p>
+    </details>
+
+    <h2>全套读完了</h2>
+    <p>从「窗户为什么糊白」，走到「自己拖屏峰与增益」——你已经能分清：nit 与纸白、映射与硬裁、PQ 与 HLG、HDR10 元数据纸条、增益图三明治、UHDR 分享翻车、Live Photo 动效。接下来再看到「HDR」三个字母，先问三句：</p>
+    <ol>
+      <li><strong>亮暗轴还是色域轴？</strong></li>
+      <li><strong>视频尺子，还是静图增益？</strong></li>
+      <li><strong>会不会动，是不是另一件事？</strong></li>
+    </ol>
+    <p>若还想加深：回头把第 2 篇映射、第 7 篇增益公式、第 8 篇分享丢层再过一遍；色度三角与 P3 / 2020 请回色域专题。</p>
+    <p><a href="index.html">返回 HDR 专题目录</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="10-motion-hdr.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="index.html">回目录</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fffdf8";
+      var GOLD = "#b8860b";
+
+      var canvas = document.getElementById("pg-demo");
+      var sceneEl = document.getElementById("scene-peak");
+      var dispEl = document.getElementById("disp-peak");
+      var midEl = document.getElementById("mid-nit");
+      var winEl = document.getElementById("win-gain");
+      var lampEl = document.getElementById("lamp-gain");
+      var capEl = document.getElementById("capacity");
+      var sceneOut = document.getElementById("scene-peak-out");
+      var dispOut = document.getElementById("disp-peak-out");
+      var midOut = document.getElementById("mid-nit-out");
+      var winOut = document.getElementById("win-gain-out");
+      var lampOut = document.getElementById("lamp-gain-out");
+      var capOut = document.getElementById("capacity-out");
+      var readout = document.getElementById("pg-readout");
+
+      var N = 220;
+      var W0 = 160;
+      var H0 = 96;
+      var sdr = new Float64Array(W0 * H0);
+
+      function idx(x, y) {
+        return y * W0 + x;
+      }
+
+      function buildSdr() {
+        var x, y, xn, yn, lamp, v;
+        for (y = 0; y < H0; y++) {
+          for (x = 0; x < W0; x++) {
+            xn = x / (W0 - 1);
+            yn = y / (H0 - 1);
+            v = 0.16 + 0.03 * Math.sin(6.28 * 2.5 * xn) * Math.sin(6.28 * 2 * yn);
+            if (xn > 0.6 && xn < 0.92 && yn > 0.18 && yn < 0.72) v = 0.92;
+            lamp = Math.exp(-((xn - 0.26) * (xn - 0.26) + (yn - 0.38) * (yn - 0.38)) / (2 * 0.018 * 0.018));
+            v = Math.min(1, v + 0.75 * lamp);
+            sdr[idx(x, y)] = v;
+          }
+        }
+      }
+
+      function sceneAt(t, scenePeak) {
+        var wall = 18 + 6 * Math.sin(6.28 * 3 * t);
+        var face = 55 + 12 * Math.exp(-((t - 0.35) * (t - 0.35)) / (2 * 0.06 * 0.06));
+        var window = scenePeak * Math.exp(-((t - 0.78) * (t - 0.78)) / (2 * 0.07 * 0.07));
+        return Math.max(wall, face, window, 1);
+      }
+
+      function mapSoft(L, peak, mid) {
+        var white = 100;
+        var targetWhite = Math.min(100, peak * 0.9);
+        var headroom = Math.max(peak - targetWhite, 1e-6);
+        mid = Math.max(mid, 1e-6);
+        if (L <= white) return (L / white) * targetWhite;
+        var excess = L - white;
+        return Math.min(peak, targetWhite + headroom * (excess / (excess + mid)));
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 640;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function heatColor(t) {
+        t = Math.max(0, Math.min(1, t));
+        var r = Math.min(255, Math.floor(255 * Math.min(1, t * 2.2)));
+        var g = Math.min(255, Math.floor(255 * Math.max(0, t * 1.6 - 0.35)));
+        var b = Math.min(255, Math.floor(80 * Math.max(0, 1 - t * 2)));
+        return "rgb(" + r + "," + g + "," + b + ")";
+      }
+
+      function grayColor(t) {
+        var v = Math.max(0, Math.min(255, Math.floor(t * 255)));
+        return "rgb(" + v + "," + v + "," + v + ")";
+      }
+
+      function encodeMap(g, capacity) {
+        var cap = Math.max(capacity, 1.000001);
+        var gg = Math.min(Math.max(g, 1), cap);
+        return Math.log(gg) / Math.LN2 / (Math.log(cap) / Math.LN2);
+      }
+
+      function draw() {
+        var scenePeak = Number(sceneEl.value);
+        var dispPeak = Number(dispEl.value);
+        var mid = Number(midEl.value);
+        var gWin = Number(winEl.value);
+        var gLamp = Number(lampEl.value);
+        var capacity = Number(capEl.value);
+
+        sceneOut.textContent = String(Math.round(scenePeak));
+        dispOut.textContent = String(Math.round(dispPeak));
+        midOut.textContent = String(Math.round(mid));
+        winOut.textContent = gWin.toFixed(1);
+        lampOut.textContent = gLamp.toFixed(1);
+        capOut.textContent = capacity.toFixed(1);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+        var topH = Math.floor(H * 0.48);
+        var pad = 44;
+
+        // —— 上半：映射剖面 ——
+        var i, t, L, soft, clip, maxY;
+        maxY = Math.max(scenePeak * 1.05, dispPeak * 1.15, 120);
+        function mapX(u) {
+          return pad + u * (W - 2 * pad);
+        }
+        function mapY(v) {
+          return topH - 28 - (v / maxY) * (topH - 56);
+        }
+
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        for (i = 0; i <= 4; i++) {
+          var gv = (i / 4) * maxY;
+          ctx.beginPath();
+          ctx.moveTo(pad, mapY(gv));
+          ctx.lineTo(W - pad, mapY(gv));
+          ctx.stroke();
+        }
+
+        // 场景虚线
+        ctx.beginPath();
+        for (i = 0; i < N; i++) {
+          t = i / (N - 1);
+          L = sceneAt(t, scenePeak);
+          if (i === 0) ctx.moveTo(mapX(t), mapY(L));
+          else ctx.lineTo(mapX(t), mapY(L));
+        }
+        ctx.strokeStyle = MUTED;
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 硬裁
+        var clipPeak = Math.min(100, dispPeak);
+        ctx.beginPath();
+        var softMax = 0;
+        var clipMax = 0;
+        for (i = 0; i < N; i++) {
+          t = i / (N - 1);
+          L = sceneAt(t, scenePeak);
+          clip = Math.min(L, clipPeak);
+          if (clip > clipMax) clipMax = clip;
+          if (i === 0) ctx.moveTo(mapX(t), mapY(clip));
+          else ctx.lineTo(mapX(t), mapY(clip));
+        }
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        // 软肩
+        ctx.beginPath();
+        for (i = 0; i < N; i++) {
+          t = i / (N - 1);
+          L = sceneAt(t, scenePeak);
+          soft = mapSoft(L, dispPeak, mid);
+          if (soft > softMax) softMax = soft;
+          if (i === 0) ctx.moveTo(mapX(t), mapY(soft));
+          else ctx.lineTo(mapX(t), mapY(soft));
+        }
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        // 屏峰线
+        ctx.strokeStyle = TEAL;
+        ctx.globalAlpha = 0.55;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(pad, mapY(dispPeak));
+        ctx.lineTo(W - pad, mapY(dispPeak));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+
+        ctx.fillStyle = INK;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("映射剖面（nit）", pad, 18);
+        ctx.fillStyle = MUTED;
+        ctx.fillText("虚线=场景", pad + 130, 18);
+        ctx.fillStyle = WAVE;
+        ctx.fillText("硬裁", pad + 220, 18);
+        ctx.fillStyle = TEAL;
+        ctx.fillText("软肩→屏峰", pad + 270, 18);
+
+        // 外观条带
+        var bandY = topH - 18;
+        var bandH = 10;
+        for (i = 0; i < N; i++) {
+          t = i / (N - 1);
+          soft = mapSoft(sceneAt(t, scenePeak), dispPeak, mid) / dispPeak;
+          ctx.fillStyle = grayColor(soft);
+          ctx.fillRect(mapX(t), bandY, Math.ceil((W - 2 * pad) / N) + 1, bandH);
+        }
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("软肩外观条带", pad, bandY - 4);
+
+        // —— 下半：增益三栏 ——
+        var bottomTop = topH + 10;
+        var bottomH = H - bottomTop - 12;
+        var gap = 12;
+        var colW = (W - pad * 2 - gap * 2) / 3;
+        var cellH = Math.min(bottomH - 36, colW * 0.72);
+        var cellY = bottomTop + 28;
+
+        var maxG = 1;
+        var outMax = 0;
+        var panels = [
+          { title: "SDR 底图", kind: "sdr" },
+          { title: "增益图", kind: "gain" },
+          { title: "合成示意", kind: "out" }
+        ];
+
+        for (var p = 0; p < 3; p++) {
+          var x0 = pad + p * (colW + gap);
+          ctx.fillStyle = INK;
+          ctx.font = "12px sans-serif";
+          ctx.fillText(panels[p].title, x0, bottomTop + 18);
+
+          var scaleX = colW / W0;
+          var scaleY = cellH / H0;
+          var x, y, g, out, xn, yn, lamp;
+          for (y = 0; y < H0; y++) {
+            for (x = 0; x < W0; x++) {
+              xn = x / (W0 - 1);
+              yn = y / (H0 - 1);
+              g = 1.05;
+              if (xn > 0.6 && xn < 0.92 && yn > 0.18 && yn < 0.72) g = gWin;
+              lamp = Math.exp(-((xn - 0.26) * (xn - 0.26) + (yn - 0.38) * (yn - 0.38)) / (2 * 0.018 * 0.018));
+              g = Math.max(g, 1 + (gLamp - 1) * lamp);
+              if (g > capacity) g = capacity;
+              if (g < 1) g = 1;
+              if (g > maxG) maxG = g;
+              out = sdr[idx(x, y)] * g;
+              if (out > outMax) outMax = out;
+
+              if (panels[p].kind === "sdr") ctx.fillStyle = grayColor(sdr[idx(x, y)]);
+              else if (panels[p].kind === "gain") ctx.fillStyle = heatColor(encodeMap(g, capacity));
+              else ctx.fillStyle = grayColor(out / Math.max(outMax, 1e-6));
+
+              // 合成栏需要两遍才能正确归一；先用临时，下面再重画 out
+              if (panels[p].kind !== "out") {
+                ctx.fillRect(x0 + x * scaleX, cellY + y * scaleY, scaleX + 0.6, scaleY + 0.6);
+              }
+            }
+          }
+        }
+
+        // 重画合成栏（用最终 outMax）
+        var xOut0 = pad + 2 * (colW + gap);
+        for (y = 0; y < H0; y++) {
+          for (x = 0; x < W0; x++) {
+            xn = x / (W0 - 1);
+            yn = y / (H0 - 1);
+            g = 1.05;
+            if (xn > 0.6 && xn < 0.92 && yn > 0.18 && yn < 0.72) g = gWin;
+            lamp = Math.exp(-((xn - 0.26) * (xn - 0.26) + (yn - 0.38) * (yn - 0.38)) / (2 * 0.018 * 0.018));
+            g = Math.max(g, 1 + (gLamp - 1) * lamp);
+            if (g > capacity) g = capacity;
+            if (g < 1) g = 1;
+            out = sdr[idx(x, y)] * g;
+            ctx.fillStyle = grayColor(out / Math.max(outMax, 1e-6));
+            ctx.fillRect(xOut0 + x * scaleX, cellY + y * scaleY, scaleX + 0.6, scaleY + 0.6);
+          }
+        }
+
+        // 窗户虚线框
+        for (p = 0; p < 3; p++) {
+          var bx = pad + p * (colW + gap);
+          ctx.strokeStyle = TEAL;
+          ctx.setLineDash([4, 3]);
+          ctx.strokeRect(
+            bx + 0.6 * W0 * scaleX,
+            cellY + 0.18 * H0 * scaleY,
+            0.32 * W0 * scaleX,
+            0.54 * H0 * scaleY
+          );
+          ctx.setLineDash([]);
+        }
+
+        readout.textContent =
+          "映射：软肩峰值≈" + softMax.toFixed(1) + " nit（屏峰 " + dispPeak +
+          "）｜硬裁峰值≈" + clipMax.toFixed(1) +
+          "　||　增益：max≈" + maxG.toFixed(2) +
+          "｜合成峰值（相对 SDR 白）≈" + outMax.toFixed(2) +
+          (gWin > capacity + 1e-9 || gLamp > capacity + 1e-9
+            ? "　→ capacity 正在夹住大增益"
+            : "");
+      }
+
+      buildSdr();
+
+      [
+        sceneEl, dispEl, midEl, winEl, lampEl, capEl
+      ].forEach(function (el) {
+        el.addEventListener("input", draw);
+      });
+      window.addEventListener("resize", draw);
+
+      var PRESETS = {
+        sdr: function () {
+          dispEl.value = "100";
+          midEl.value = "100";
+        },
+        hdr400: function () {
+          dispEl.value = "400";
+          midEl.value = "100";
+          sceneEl.value = "2000";
+        },
+        hdr1000: function () {
+          dispEl.value = "1000";
+          midEl.value = "100";
+          sceneEl.value = "2000";
+        },
+        nogain: function () {
+          winEl.value = "1";
+          lampEl.value = "1";
+        },
+        clipcap: function () {
+          capEl.value = "3";
+          winEl.value = "4";
+          lampEl.value = "8";
+        }
+      };
+
+      document.querySelectorAll("[data-preset]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var fn = PRESETS[btn.getAttribute("data-preset")];
+          if (fn) {
+            fn();
+            draw();
+          }
+        });
+      });
+
+      draw();
+    })();
+  </script>
+</body>
+</html>

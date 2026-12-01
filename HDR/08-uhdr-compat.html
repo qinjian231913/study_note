@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 8 篇 · UHDR 兼容性：相册、社交、导出翻车</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        HDR · 亮暗与动图
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="07-gainmap.html">第 7 篇</a>
+        <a href="08-uhdr-compat.html" aria-current="page">第 8 篇</a>
+        <a href="09-livephoto.html">第 9 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 8 篇 · 兼容与翻车 · 约 45 分钟</p>
+    <h1>UHDR 兼容性：相册、社交、导出翻车</h1>
+    <p class="lede">上一篇讲清了增益图：底下一张普通 JPEG，上面再夹一层「哪里该更亮」。这一篇专门盯<strong>出门之后会怎样</strong>——Android Ultra HDR、Apple 增益图照片，一传到不支持的 App、一另存成普通 JPEG、一切屏再发，高光为什么「突然没了」。我们用色域专题里「撕掉标签」的直觉对照：那里丢标签偏色，这里剥增益层变 SDR。</p>
+    <div class="meta">
+      <span class="pill">先读：第 7 篇 · 增益图</span>
+      <span class="pill">下一篇：Live Photo 是封面 + 短视频</span>
+      <span class="pill">兼容 · 导出 · 标签类比</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：相册里很跳，发出去就「普通」了</a></li>
+        <li><a href="#sandwich">白话：兼容靠底图，HDR 靠夹层</a></li>
+        <li><a href="#platforms">Android Ultra HDR 与 Apple 增益图</a></li>
+        <li><a href="#export">转普通 JPEG：到底丢了什么</a></li>
+        <li><a href="#share">分享到不支持的 App：变 SDR</a></li>
+        <li><a href="#tag">与色域「标签」对照记</a></li>
+        <li><a href="#map">翻车地图：相册 / 社交 / 截图 / 打印</a></li>
+        <li><a href="#formula">公式（配人话）</a></li>
+        <li><a href="#try">交互：拖「剥层」与「App 支不支持」</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：相册里很跳，发出去就「普通」了</h2>
+    <p>你用新手机拍一张 Ultra HDR / 增益图照片。系统相册里，窗外天空、灯丝、反光都<strong>跳得厉害</strong>——像真的比普通照片更亮一档。</p>
+    <p>然后你做了其中一件很平常的事：</p>
+    <ul>
+      <li>发到某个聊天 App；</li>
+      <li>上传到只认「普通 JPEG」的网站；</li>
+      <li>用「导出 / 另存为 JPEG」交给同学；</li>
+      <li>或者——随手截图再发。</li>
+    </ul>
+    <p>对方打开一看：照片还在，脸还在，但<strong>高光那股「跳」没了</strong>，整张图变回普通 SDR 照片的感觉。你怀疑「是不是压缩坏了」。其实更常见的真相是：<strong>夹层（增益图）在路上被剥掉了，或对方软件根本不认夹层</strong>——底下那张兼容 JPEG 还好好的。</p>
+    <figure>
+      <img src="assets/figures/ch08_sandwich.png" alt="UHDR 三明治结构：下层 JPEG 底图与上层增益图合成一个文件">
+      <figcaption>图 8-1　先把文件想成三明治：下层是谁都能啃的普通 JPEG；上层是「哪里再加亮」的说明。翻车，多半是夹层丢了，不是整张照片没了。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>生活类比：你带了一份「原味面包 + 夹层说明书（再加三勺果酱）」。支持的餐厅按说明书多抹果酱；不支持的餐厅只烤面包——面包还在，只是没那么甜。UHDR 的「甜」就是高光增益。</p>
+    </div>
+
+    <h2 id="sandwich">白话：兼容靠底图，HDR 靠夹层</h2>
+    <p>把第 7 篇收成三句口诀，本篇全程要用：</p>
+    <ol>
+      <li><strong>底图（base image）</strong>：一张普通、可独立观看的 JPEG（或容器里的主图）。老软件、老网页、不识增益图的 App，<strong>只看这一层</strong>。教学上可把它想成「大约 SDR 参考白那一档」的观感（示意约 100 nit，圆整）。</li>
+      <li><strong>增益图（gain map）</strong>：额外一层，告诉新软件「每个地方相对底图再乘多少倍亮度」。没有它，就合成不出那股 HDR 高光。</li>
+      <li><strong>标记 / 元数据</strong>：「嘿，我里面有增益图，请按某某规范合成」。标记丢了，有的软件即使夹层还在，也可能<strong>当普通图</strong>处理。</li>
+    </ol>
+    <p>所以「兼容」两个字在 UHDR 里的意思很土：<strong>故意留下一张人人都能打开的底图</strong>；HDR 是加分项，不是唯一路径。这和视频 HDR10「整段按 PQ 编码、老电视可能一脸懵」不是同一条哲学——照片这条路更像 HLG 那句「先保证能看」。</p>
+    <figure>
+      <img src="assets/figures/ch08_peak_bars.png" alt="三根柱：底图 alone、支持端合成、不支持 App 的示意峰值">
+      <figcaption>图 8-2　同一文件三种「看见」：老软件只有底图；支持端能合成更高峰值；不支持的 App 观感掉回底图——哪怕原文件其实还带着增益图。</figcaption>
+    </figure>
+
+    <h2 id="platforms">Android Ultra HDR 与 Apple 增益图</h2>
+    <p>名字不同，<strong>大思路相同</strong>：主图可兼容 + 增益图恢复高光。差别主要在<strong>容器包装、系统相册默认行为、跨生态时谁更容易剥层</strong>。</p>
+    <ul>
+      <li><strong>Android Ultra HDR</strong>：常落在 JPEG 路线上，增益图按 ISO 21496-1 一类思路塞进文件。系统相册、部分原生分享链能合成；换到不认的 App，就自动只显示底图——这是设计好的退路，不是「坏了」。</li>
+      <li><strong>Apple 增益图照片</strong>：在 HEIC 等容器里带增益图（具体版本与系统能力随年份变）。本机相册很亮；一跨到 Android、普通网页、或强制转 JPEG 的上传器，夹层更容易掉。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch08_two_platforms.png" alt="左右对照 Android Ultra HDR 与 Apple 增益图照片的要点">
+      <figcaption>图 8-3　两家都是「底图 + 增益」。你不必背字段名；只要会问：对方设备 / App 认不认夹层？路上有没有人强迫转成普通 JPEG？</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>再次划清：Ultra HDR / 增益图照片 <strong>不是</strong> 电视 HDR10。HDR10 是视频片源 + PQ + 元数据那条链（第 5 篇）。这里是<strong>静图容器</strong>里的兼容技巧。</p>
+    </div>
+
+    <h2 id="export">转普通 JPEG：到底丢了什么</h2>
+    <p>「另存为 JPEG」「导出分享图」「让网站自动压缩一遍」——很多流程只会保住<strong>底图像素</strong>，不会把增益图原样搬过去。</p>
+    <p>于是你丢掉的通常是：</p>
+    <ul>
+      <li>增益图层本身；</li>
+      <li>「我是 Ultra HDR / 带增益图」的标记；</li>
+      <li>有时还有与 HDR 显示相关的辅助元数据。</li>
+    </ul>
+    <p>你<strong>没有</strong>丢掉的：脸、构图、底图上已经烤进去的影调。所以对方说「图还在啊」——对，底图还在；只是「再加亮」的说明书没了。</p>
+    <figure>
+      <img src="assets/figures/ch08_export_loss.png" alt="导出前 UHDR 两层齐全，导出后普通 JPEG 只剩底图">
+      <figcaption>图 8-4　转普通 JPEG：兼容层留下，增益层与 HDR 标记被剥掉。画面能看，高光天花板回到 SDR。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>截图 / 录屏再分享，几乎必然变成「屏幕当时画出来的 SDR（或色调映射后的一帧）」——增益图结构不会跟着截进去。要保留 UHDR，尽量<strong>发原文件</strong>，并确认对方 App 不重编码。</p>
+    </div>
+
+    <h2 id="share">分享到不支持的 App：变 SDR</h2>
+    <p>还有一种翻车更隐蔽：文件其实还是 UHDR，增益图还在，但<strong>接收端 App 不读增益图</strong>。它像老看图软件一样，只解码底图 JPEG → 你看见的就是 SDR。</p>
+    <p>链路可以拆成四步：</p>
+    <ol>
+      <li>相册里原片：两层齐全。</li>
+      <li>分享 / 上传：有的 App 原样转发；有的会重压缩、转码、剥元数据。</li>
+      <li>接收端：支持则合成 HDR 预览；不支持则只显示底图。</li>
+      <li>你的眼睛：看见哪一种，取决于<strong>整条链路最弱的那一环</strong>。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch08_share_pipeline.png" alt="从相册经分享分叉到支持与不支持 App 的流程图">
+      <figcaption>图 8-5　同一文件两条出路。口诀：谁剥层、谁不认，高光就回 SDR。</figcaption>
+    </figure>
+    <p>所以排查时先问两个问题，别一上来怪「手机坏了」：</p>
+    <ul>
+      <li>发出去的还是不是原容器？（有没有被转成普通 JPEG / 被二次压缩？）</li>
+      <li>对方用的 App / 系统认不认增益图？</li>
+    </ul>
+
+    <h2 id="tag">与色域「标签」对照记</h2>
+    <p>色域专题有一篇专门讲「贴错标签会怎样」：RGB 数字还在，ICC / 色彩标签撕掉或读错，颜色就会发灰、发艳、发飘。</p>
+    <p>UHDR 这边可以<strong>平行记忆</strong>：</p>
+    <ul>
+      <li>色域：丢的是「怎么解释颜色」的菜谱 → <strong>色偏</strong>。</li>
+      <li>UHDR：丢的是「哪里再乘亮」的夹层 → <strong>高光变平、变 SDR</strong>。</li>
+    </ul>
+    <p>两者都是「附加信息没了，主数据还在」。都不是像素凭空消失，而是<strong>下游用了更笨的默认读法</strong>。</p>
+    <figure>
+      <img src="assets/figures/ch08_tag_analogy.png" alt="左侧色域标签类比，右侧增益图层类比">
+      <figcaption>图 8-6　对照记：色域丢标签偏色；UHDR 丢增益层变暗平。两边都可以说「说明书没了，原料还在」。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>分工提醒：本专题主攻亮度轴与增益兼容；色度三角、P3 / sRGB 标签细节请回「色域」专题。两边都会碰到「元数据 / 标签」，但翻车症状不同——一个偏色，一个偏亮暗。</p>
+    </div>
+
+    <h2 id="map">翻车地图：相册 / 社交 / 截图 / 打印</h2>
+    <p>下面是一张<strong>教学用</strong>地图（不是某品牌官方兼容表）。用来建立直觉：哪些场景最容易掉夹层。</p>
+    <figure>
+      <img src="assets/figures/ch08_compat_matrix.png" alt="常见场景下增益图是否还在以及观感对照表">
+      <figcaption>图 8-7　相册支持端最稳；网页另存、截图、打印店收普通 JPEG，几乎都会回到 SDR 底图观感。</figcaption>
+    </figure>
+    <p>实操建议（零基础够用版）：</p>
+    <ul>
+      <li>要保留 HDR 观感：尽量原文件分享，两端都用认增益图的相册 / App。</li>
+      <li>要最大兼容（网页、打印、老设备）：接受「导出普通 JPEG = 主动变成 SDR」，并在导出前自己看一眼底图是否够用。</li>
+      <li>不要用截图当「HDR 交付」——截图交付的是屏幕画出来的那一帧，不是 UHDR 结构。</li>
+    </ul>
+
+    <h2 id="formula">公式（配人话）</h2>
+    <p>增益图合成（概念式，第 7 篇已展开；本篇只借用来谈兼容）：</p>
+    <p class="formula">L<sub>显示</sub> ≈ L<sub>底图</sub> × G<sub>增益</sub></p>
+    <p>白话：底图给出「人人能看」的亮度；增益 G 说「这里再乘几倍」。G 没了或软件不用 G，就只剩 L<sub>底图</sub>。</p>
+    <p>本篇的兼容规则（教学开关，不是协议原文）：</p>
+    <p class="formula">若 strip = 真 或 support = 假 → L<sub>看见</sub> = L<sub>底图</sub></p>
+    <p class="formula">若 strip = 假 且 support = 真 → L<sub>看见</sub> ≈ L<sub>底图</sub> × G</p>
+    <p>白话：<strong>剥层</strong>和<strong>不认</strong>效果一样——你都只能看见底图。两者同时为「好」，才看得到 UHDR 合成。</p>
+    <p>示意峰值（脚本里的柱状图用这个圆整）：</p>
+    <p class="formula">L<sub>峰,看见</sub> ≈ { L<sub>底峰</sub> ，若不支持或已剥层；　L<sub>底峰</sub> · boost ，若支持且保留 }</p>
+    <p>白话：boost 是「高光区大约能再抬几倍」的教学旋钮。真正文件里 G 随像素变；这里用一个数，方便你拖滑块建立数量级直觉。</p>
+
+    <h2 id="try">交互：拖「剥层」与「App 支不支持」</h2>
+    <p>左侧是三明治示意：增益层会随「剥层」开关消失。右侧柱子比较「底图 / 完整合成 / 你现在看见」。改 boost，看支持端能亮多少；再关掉支持或打开剥层，看柱子掉回底图。</p>
+    <div class="playground">
+      <canvas id="compat-demo" class="demo stack" width="820" height="480" aria-label="UHDR 兼容性交互"></canvas>
+      <div class="controls">
+        <label for="strip-gain">导出剥掉增益图</label>
+        <select id="strip-gain">
+          <option value="0">否（保留 UHDR）</option>
+          <option value="1" selected>是（转普通 JPEG）</option>
+        </select>
+        <label for="app-support">目标 App 认增益图</label>
+        <select id="app-support">
+          <option value="1">支持</option>
+          <option value="0" selected>不支持</option>
+        </select>
+        <label for="base-peak">底图峰值示意（nit）</label>
+        <input id="base-peak" type="range" min="60" max="120" step="5" value="100">
+        <output id="base-peak-out" for="base-peak">100</output>
+        <label for="gain-boost">增益倍数 boost</label>
+        <input id="gain-boost" type="range" min="1" max="8" step="0.5" value="4">
+        <output id="gain-boost-out" for="gain-boost">4</output>
+      </div>
+      <p id="compat-readout" class="readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <p>在 <code>HDR/</code> 目录执行（Windows PowerShell 示例）：</p>
+      <pre>$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; python code/ch08_uhdr_compat.py</pre>
+      <p>若使用主题内虚拟环境，把 <code>python</code> 换成 <code>.venv\Scripts\python.exe</code>。成功时终端应打印各图路径，最后一行<strong>自检通过</strong>。图写入 <code>assets/figures/ch08_*.png</code>。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <div class="callout try">
+      <p>打开 <code>code/ch08_uhdr_compat.py</code> 顶部的 <code># ===== 改这里 =====</code>：</p>
+      <ul>
+        <li><code>MY_APP_SUPPORTS_GAINMAP</code>：目标 App 是否认增益图。改成 <code>True</code> 且不剥层，才能看到合成峰值。</li>
+        <li><code>MY_STRIP_GAINMAP</code>：导出是否剥掉增益图。<code>True</code> = 转普通 JPEG 的翻车路径。</li>
+        <li><code>MY_BASE_PEAK_NITS</code>：底图峰值示意（老软件只能看见这个量级）。</li>
+        <li><code>MY_GAIN_BOOST</code>：支持端相对底图再抬多少倍。</li>
+      </ul>
+      <p>只影响 <code>ch08_my_compat.png</code>。改完重新跑脚本，对照课文图。</p>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. UHDR / 增益图照片为什么「老软件也能打开」？打开后缺的是什么？</summary>
+      <p>因为文件里故意留了一张普通底图（兼容 JPEG / 主图）。老软件只解码这一层，所以能看。缺的是增益图合成出来的额外高光——观感回到大致 SDR，不是整张图打不开。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 转成普通 JPEG 时，通常丢掉的是什么？什么还在？</summary>
+      <p>丢掉增益图层和「我是 HDR / 带增益图」一类标记；底图像素（构图、已烤进底图的影调）还在。所以对方说「图还在」，但高光不再「跳」。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 分享到不支持的 App，为什么会变成 SDR？文件一定被改坏了吗？</summary>
+      <p>不一定。可能文件仍带增益图，但 App 不读、只显示底图；也可能上传时被重编码剥层。两种路径的观感都像 SDR。要区分：是「被剥了」还是「还在但不认」。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 和色域专题的「撕掉标签」怎么对照记？</summary>
+      <p>两边都是附加说明没了、主数据还在。色域丢 ICC / 色彩标签 → 颜色被用错菜谱解读（偏色）；UHDR 丢增益层或不认 → 高光回落到底图（变 SDR）。一个偏色度，一个偏亮度。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 截图再发，为什么几乎留不住 Ultra HDR？</summary>
+      <p>截图抓住的是屏幕当时画出来的像素，不是「底图 + 增益图」那套文件结构。增益图与 HDR 标记不会作为可再合成的夹层进截图，所以再发基本就是普通图。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>静图的增益与兼容告一段落。下一篇换话题：Live Photo / 动态照片为什么是「封面 + 短视频」，它和增益图正交，却常被一起叫「会动的 HDR」。</p>
+    <p><a href="09-livephoto.html">第 9 篇 · Live Photo：封面静图 + 一段短视频</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="07-gainmap.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="09-livephoto.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GOLD = "#b8860b";
+      var PAPER = "#fffdf8";
+      var SOFT = "#fde8df";
+      var TEAL_SOFT = "#e5f3f1";
+      var GOLD_SOFT = "#f7efd6";
+
+      var canvas = document.getElementById("compat-demo");
+      var stripEl = document.getElementById("strip-gain");
+      var appEl = document.getElementById("app-support");
+      var baseEl = document.getElementById("base-peak");
+      var boostEl = document.getElementById("gain-boost");
+      var baseOut = document.getElementById("base-peak-out");
+      var boostOut = document.getElementById("gain-boost-out");
+      var readout = document.getElementById("compat-readout");
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 480;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        var rr = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rr);
+        ctx.arcTo(x + w, y + h, x, y + h, rr);
+        ctx.arcTo(x, y + h, x, y, rr);
+        ctx.arcTo(x, y, x + w, y, rr);
+        ctx.closePath();
+      }
+
+      function draw() {
+        var strip = stripEl.value === "1";
+        var support = appEl.value === "1";
+        var base = Number(baseEl.value);
+        var boost = Number(boostEl.value);
+        var full = base * boost;
+        var seen = strip || !support ? base : full;
+        var mode = strip || !support ? "SDR 底图" : "UHDR 合成";
+
+        baseOut.textContent = String(base);
+        boostOut.textContent = String(boost);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("三明治（左）· 峰值对照（右）", 16, 22);
+
+        // left sandwich
+        var lx = 24;
+        var ly = 44;
+        var lw = Math.min(340, W * 0.42);
+        var lh = H - ly - 24;
+
+        roundRect(ctx, lx, ly, lw, lh, 12);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fill();
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        var layerH = Math.min(70, (lh - 80) / 2);
+        var topY = ly + 48;
+        var botY = topY + layerH + 18;
+
+        // gain layer
+        if (!strip) {
+          roundRect(ctx, lx + 18, topY, lw - 36, layerH, 10);
+          ctx.fillStyle = TEAL_SOFT;
+          ctx.fill();
+          ctx.strokeStyle = TEAL;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.font = "12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("增益图 · boost ×" + boost, lx + lw / 2, topY + layerH / 2 + 4);
+        } else {
+          roundRect(ctx, lx + 18, topY, lw - 36, layerH, 10);
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = WAVE;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = WAVE;
+          ctx.font = "12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("增益图已被剥掉", lx + lw / 2, topY + layerH / 2 + 4);
+        }
+
+        roundRect(ctx, lx + 18, botY, lw - 36, layerH, 10);
+        ctx.fillStyle = SOFT;
+        ctx.fill();
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = INK;
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("底图 JPEG · ≈ " + base + " nit", lx + lw / 2, botY + layerH / 2 + 4);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.fillText(
+          support ? "App：会读增益图" : "App：不读增益图",
+          lx + lw / 2,
+          botY + layerH + 28
+        );
+
+        // right bars
+        var rx = lx + lw + 28;
+        var rw = W - rx - 20;
+        var ry = ly;
+        var rh = lh;
+        roundRect(ctx, rx, ry, rw, rh, 12);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fill();
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        var yMax = Math.max(full, base, 120) * 1.2;
+        var plotX = rx + 48;
+        var plotW = rw - 70;
+        var plotY = ry + 36;
+        var plotH = rh - 90;
+        var vals = [base, full, seen];
+        var labs = ["底图", "完整合成", "现在看见"];
+        var colors = [MUTED, TEAL, seen <= base + 0.01 ? WAVE : TEAL];
+        var barW = Math.min(56, (plotW / 3) * 0.55);
+
+        // 100 nit guide
+        var guideY = plotY + plotH - (100 / yMax) * plotH;
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = GOLD;
+        ctx.beginPath();
+        ctx.moveTo(plotX, guideY);
+        ctx.lineTo(plotX + plotW, guideY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = GOLD;
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("SDR≈100", plotX + 4, Math.max(plotY + 12, guideY - 4));
+
+        var i;
+        for (i = 0; i < 3; i++) {
+          var cx = plotX + ((i + 0.5) / 3) * plotW;
+          var bh = (vals[i] / yMax) * plotH;
+          var bx = cx - barW / 2;
+          var by = plotY + plotH - bh;
+          ctx.fillStyle = colors[i];
+          ctx.fillRect(bx, by, barW, bh);
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx + 0.5, by + 0.5, barW - 1, Math.max(bh - 1, 0));
+          ctx.fillStyle = INK;
+          ctx.font = "11px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(String(Math.round(vals[i])), cx, by - 6);
+          ctx.fillText(labs[i], cx, plotY + plotH + 18);
+        }
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("教学峰值（nit）", rx + 16, ry + 22);
+
+        var tip;
+        if (strip) {
+          tip = "导出已剥层：无论 App 支不支持，看见的都是底图 SDR。";
+        } else if (!support) {
+          tip = "文件可能仍带增益图，但 App 不读 → 观感仍是 SDR 底图。";
+        } else {
+          tip = "保留夹层且 App 支持：高光按 boost 抬起来，这才是 UHDR 合成。";
+        }
+
+        readout.style.background = mode.indexOf("UHDR") >= 0 ? TEAL_SOFT : SOFT;
+        readout.textContent =
+          "状态「" +
+          mode +
+          "」。底峰 " +
+          base +
+          " nit · boost ×" +
+          boost +
+          " · 完整合成 ≈ " +
+          Math.round(full) +
+          " nit · 现在看见 ≈ " +
+          Math.round(seen) +
+          " nit。" +
+          tip;
+      }
+
+      stripEl.addEventListener("change", draw);
+      appEl.addEventListener("change", draw);
+      baseEl.addEventListener("input", draw);
+      boostEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HDR · UHDR 与 Live Photo</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        HDR · 亮暗与动图
+      </a>
+      <nav>
+        <a href="../index.html">总目录</a>
+        <a href="index.html" aria-current="page">目录</a>
+      </nav>
+    </header>
+
+    <p class="kicker">全 12 篇 · 可以按顺序读</p>
+    <h1>HDR、UHDR 与 Live Photo：亮暗能拉多开，照片怎么动起来</h1>
+    <p class="lede">电视说 HDR10，手机说 Ultra HDR，相册里还有 Live Photo / 动态照片。这一套从「亮暗能差多少」讲到视频 HDR 编码，再到照片增益图（UHDR），最后讲清 Live Photo 是「静图 + 短视频」怎么装进一个文件。</p>
+
+    <div class="callout note">
+      <p>当前状态：第 0–11 篇都已写完，可以从第 0 篇读起。</p>
+    </div>
+
+    <h2>这套笔记要算清的事</h2>
+    <p>色域专题管「颜色够不够鲜」。本专题管另一根轴：<strong>亮暗能拉多开</strong>，以及手机里两种容易和 HDR 搅在一起的东西——Ultra HDR 照片、Live Photo 动图。</p>
+    <ul>
+      <li><strong>动态范围</strong>：场景最亮到最暗差多少倍；显示器能忠实重放多少，剩下的要做色调映射。</li>
+      <li><strong>nit（坎德拉每平方米）</strong>：屏幕亮度的常用尺子。SDR 大约「到 100 nit 左右当白」；HDR 可以把高光推到几百乃至上千 nit。</li>
+      <li><strong>PQ / HLG</strong>：两把把「光」写成数字的尺子。PQ 绝对标定；HLG 兼顾 SDR 兼容，广播常用。</li>
+      <li><strong>Ultra HDR（UHDR）</strong>：给<strong>静图</strong>用的 HDR——底下一张普通 JPEG，再塞一张增益图；老软件只看底图，新软件能合成更亮的高光。</li>
+      <li><strong>Live Photo / Motion Photo</strong>：一张封面图 + 一小段视频（常带声音）。和「亮不亮」是另一件事，但手机常把 HDR 封面和动图捆在一起，所以本专题后半一起讲清。</li>
+    </ul>
+    <div class="callout try">
+      <p>和色域专题怎么分工：色域讲三角、P3、Rec.2020；本专题讲亮度轴、传递曲线 PQ/HLG、色调映射。Rec.2100 = 大色域 + HDR 传递曲线，两边都会碰到，但公式与交互重心不同。UHDR / Live Photo 是照片容器，不走视频 HDR10 那条片源链。</p>
+    </div>
+
+    <h2>四条主线</h2>
+    <ol>
+      <li><strong>先认亮暗</strong>（第 0–2 篇）：SDR vs HDR、nit、为什么要映射。</li>
+      <li><strong>视频 HDR</strong>（第 3–5 篇）：PQ、HLG、元数据与 HDR10 家族。</li>
+      <li><strong>照片 Ultra HDR</strong>（第 6–8 篇）：增益图、ISO 21496、兼容性。</li>
+      <li><strong>Live Photo 与收官</strong>（第 9–11 篇）：动图怎么装、和 HDR 怎么叠、动手对比。</li>
+    </ol>
+
+    <h2>章节卡片</h2>
+    <div class="cards">
+      <a class="card" href="00-window.html">
+        <span class="pill">第 0 篇 · 约 40 分钟 · 已写</span>
+        <h2>窗户和外景：同一张图为什么有的糊白</h2>
+        <p>先看现象：逆光拍照，天空死白或脸太黑。建立「场景动态范围 vs 显示器能装下的范围」。</p>
+      </a>
+      <a class="card" href="01-nits.html">
+        <span class="pill">第 1 篇 · 约 45 分钟 · 已写</span>
+        <h2>nit 与纸白：亮度尺子怎么用</h2>
+        <p>什么是 nit；SDR 的「白」大约在哪；HDR 高光为什么能「跳出来」。和色域轴分开记。</p>
+      </a>
+      <a class="card" href="02-tonemap.html">
+        <span class="pill">第 2 篇 · 约 50 分钟 · 已写</span>
+        <h2>色调映射：大世界塞进小屏幕</h2>
+        <p>装不下时是压高光、抬阴影，还是局部对比。先建立感觉，公式后面再细。</p>
+      </a>
+      <a class="card" href="03-pq.html">
+        <span class="pill">第 3 篇 · 约 55 分钟 · 已写</span>
+        <h2>PQ：绝对亮度的编码曲线</h2>
+        <p>SMPTE ST 2084。代码值对应到多少 nit。为什么适合影院/电视片源，却不适合「随便打开就兼容 SDR」。</p>
+      </a>
+      <a class="card" href="04-hlg.html">
+        <span class="pill">第 4 篇 · 约 55 分钟 · 已写</span>
+        <h2>HLG：一条曲线照顾两拨观众</h2>
+        <p>Hybrid Log-Gamma。广播与部分直播为什么爱它；SDR 电视大概能看成什么样。</p>
+      </a>
+      <a class="card" href="05-hdr10-meta.html">
+        <span class="pill">第 5 篇 · 约 50 分钟 · 已写</span>
+        <h2>HDR10、HDR10+、杜比视界：元数据差在哪</h2>
+        <p>静态 vs 动态元数据；MaxCLL / MaxFALL 白话；播放器怎么据此做色调映射。不陷入厂商广告战。</p>
+      </a>
+      <a class="card" href="06-photo-vs-video.html">
+        <span class="pill">第 6 篇 · 约 50 分钟 · 已写</span>
+        <h2>照片 HDR ≠ 视频 HDR10</h2>
+        <p>先拆名：手机「HDR 照片」和电视 HDR10 不是同一套管线。引出增益图思路。</p>
+      </a>
+      <a class="card" href="07-gainmap.html">
+        <span class="pill">第 7 篇 · 约 55 分钟 · 已写</span>
+        <h2>增益图：底图 SDR，附加一张「哪里该更亮」</h2>
+        <p>Ultra HDR / ISO 21496-1。老软件只看 JPEG；新软件用增益图恢复高光。文件怎么叠两层。</p>
+      </a>
+      <a class="card" href="08-uhdr-compat.html">
+        <span class="pill">第 8 篇 · 约 50 分钟 · 已写</span>
+        <h2>UHDR 兼容性：相册、社交、导出翻车</h2>
+        <p>Android Ultra HDR、Apple 增益图、转成普通 JPEG 会丢什么。和色域专题的「标签」对照记。</p>
+      </a>
+      <a class="card" href="09-livephoto.html">
+        <span class="pill">第 9 篇 · 约 50 分钟 · 已写</span>
+        <h2>Live Photo：封面 + 一两秒视频</h2>
+        <p>Apple Live Photo（HEIC/JPG + MOV）与 Android Motion Photo（单文件嵌视频）。长按为什么能动。</p>
+      </a>
+      <a class="card" href="10-motion-hdr.html">
+        <span class="pill">第 10 篇 · 约 50 分钟 · 已写</span>
+        <h2>动图遇上 HDR：封面增益图与视频色调</h2>
+        <p>HDR 封面 + 短视频怎么同存；跨平台转换时 HDR 与动效谁先丢。HLG/PQ 短视频预览为何发灰。</p>
+      </a>
+      <a class="card" href="11-playground.html">
+        <span class="pill">第 11 篇 · 约 50 分钟 · 已写</span>
+        <h2>自己比：亮度滑块、增益示意与名词对照</h2>
+        <p>交互对比 SDR/HDR 映射、增益图前后；名词表串起 PQ/HLG/UHDR/Live Photo。脚本改顶部参数出图。</p>
+      </a>
+    </div>
+
+    <h2>建议阅读顺序</h2>
+    <ol>
+      <li>第 0–2 篇先把「亮暗装不下」立住，再进 PQ/HLG。</li>
+      <li>只关心手机拍照：可读第 6–8 篇 UHDR，再跳第 9–10 篇 Live Photo。</li>
+      <li>做电视/流媒体片源：第 3–5 篇为主，第 11 篇收名词。</li>
+    </ol>
+
+    <h2>整套路线与章节简介</h2>
+    <ol class="route">
+      <li id="ch00">
+        <span class="no">第 0 篇</span>
+        <span>
+          <strong><a href="00-window.html">窗户和外景：同一张图为什么有的糊白</a></strong>
+          <span class="goal">现象引入。场景动态范围 vs 捕获 vs 显示。SDR「白切」和「黑切」。本篇少公式。</span>
+        </span>
+      </li>
+      <li id="ch01">
+        <span class="no">第 1 篇</span>
+        <span>
+          <strong><a href="01-nits.html">nit 与纸白</a></strong>
+          <span class="goal">定义 nit；纸白 / 图形白；HDR 高光相对纸白的「爆出来」。和色域（xy 平面）正交的一轴。</span>
+        </span>
+      </li>
+      <li id="ch02">
+        <span class="no">第 2 篇</span>
+        <span>
+          <strong><a href="02-tonemap.html">色调映射入门</a></strong>
+          <span class="goal">全局压曲线 vs 局部保持对比。播放器根据屏峰值做映射。为 PQ 元数据铺垫。</span>
+        </span>
+      </li>
+      <li id="ch03">
+        <span class="no">第 3 篇</span>
+        <span>
+          <strong><a href="03-pq.html">PQ（ST 2084）</a></strong>
+          <span class="goal">感知量化曲线；代码值 ↔ nit 的绝对关系（给关键节点，不灌整张表）。适合掌握作、绝对亮度片源。</span>
+        </span>
+      </li>
+      <li id="ch04">
+        <span class="no">第 4 篇</span>
+        <span>
+          <strong><a href="04-hlg.html">HLG</a></strong>
+          <span class="goal">相对场景光；与 SDR 兼容的设计意图；和 PQ 选型对照表。</span>
+        </span>
+      </li>
+      <li id="ch05">
+        <span class="no">第 5 篇</span>
+        <span>
+          <strong><a href="05-hdr10-meta.html">HDR10 家族与元数据</a></strong>
+          <span class="goal">HDR10 静态元数据；HDR10+ / Dolby Vision 动态元数据白话；MaxCLL、MaxFALL。Rec.2100 与色域专题接力一句。</span>
+        </span>
+      </li>
+      <li id="ch06">
+        <span class="no">第 6 篇</span>
+        <span>
+          <strong><a href="06-photo-vs-video.html">照片 HDR ≠ 视频 HDR10</a></strong>
+          <span class="goal">拆清命名。多曝合成、显示端 HDR、文件内增益图三条路。引出 UHDR。</span>
+        </span>
+      </li>
+      <li id="ch07">
+        <span class="no">第 7 篇</span>
+        <span>
+          <strong><a href="07-gainmap.html">增益图与 Ultra HDR</a></strong>
+          <span class="goal">SDR 主图 + 增益图；ISO 21496-1 与 Android Ultra HDR 包装。合成公式白话版。老阅读器只见 JPEG。</span>
+        </span>
+      </li>
+      <li id="ch08">
+        <span class="no">第 8 篇</span>
+        <span>
+          <strong><a href="08-uhdr-compat.html">UHDR 兼容与导出</a></strong>
+          <span class="goal">分享到不支持的 App 会变 SDR；二次压缩丢增益图。和「贴错色彩标签」类比。</span>
+        </span>
+      </li>
+      <li id="ch09">
+        <span class="no">第 9 篇</span>
+        <span>
+          <strong><a href="09-livephoto.html">Live Photo / Motion Photo</a></strong>
+          <span class="goal">封面静图 + 短视频 + 时间戳元数据。Apple 双文件 vs Android 单文件 XMP。长按播放机制。</span>
+        </span>
+      </li>
+      <li id="ch10">
+        <span class="no">第 10 篇</span>
+        <span>
+          <strong><a href="10-motion-hdr.html">动图 × HDR</a></strong>
+          <span class="goal">HDR 封面（增益图）与视频轨独立。跨平台转换时常见：能动但不高亮，或高亮但不动。预览色调映射点一下。</span>
+        </span>
+      </li>
+      <li id="ch11">
+        <span class="no">第 11 篇</span>
+        <span>
+          <strong><a href="11-playground.html">自己比</a></strong>
+          <span class="goal">交互：峰值亮度滑块看映射；增益前后对照；名词速查。Python「改这里」出对比图。串起四条主线。</span>
+        </span>
+      </li>
+    </ol>
+
+    <footer class="site-foot">
+      <p>第 0–11 篇都可以读。从第 0 篇开始；只关心手机可看第 6–10 篇；第 11 篇收名词与动手。</p>
+    </footer>
+  </div>
+</body>
+</html>

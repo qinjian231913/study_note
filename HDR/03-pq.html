@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 3 篇 · PQ：绝对亮度的编码曲线</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        HDR · 亮暗与动图
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="02-tonemap.html">第 2 篇</a>
+        <a href="03-pq.html" aria-current="page">第 3 篇</a>
+        <a href="04-hlg.html">第 4 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 3 篇 · 绝对编码 · 约 50 分钟</p>
+    <h1>PQ：绝对亮度的编码曲线</h1>
+    <p class="lede">前面用 nit 量亮度，又用色调映射把「装不下」压进屏幕。这一篇把文件里的数字钉死：PQ（感知量化，SMPTE ST 2084）规定——某个代码值对应多少 nit。适合影院、电视片源掌握作；不适合指望「随便打开就兼容 SDR」。下一篇 HLG 再讲相对光与兼容路线。</p>
+    <div class="meta">
+      <span class="pill">先读：第 2 篇 · 色调映射</span>
+      <span class="pill">下一篇：HLG 相对兼容</span>
+      <span class="pill">ST 2084 · 绝对 nit · 掌握作</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：文件里的 0.5，到底有多亮？</a></li>
+        <li><a href="#what">白话：PQ = 把 nit 写成代码的绝对尺子</a></li>
+        <li><a href="#st2084">SMPTE ST 2084：标准名与设计上限</a></li>
+        <li><a href="#nodes">关键节点：0 / 100 / 1000 nit 直觉</a></li>
+        <li><a href="#absolute">绝对关系：适合掌握作，不适合随手兼容</a></li>
+        <li><a href="#formula">公式（配人话，不必默写系数）</a></li>
+        <li><a href="#try">交互：拖亮度，看 PQ 代码怎么走</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：文件里的 0.5，到底有多亮？</h2>
+    <p>打开一张 HDR 片子或一段母版文件，像素通道里常常是归一化到大约 0～1 的数字（或换算成 10 bit 整数）。问题来了：</p>
+    <ul>
+      <li>代码值 <strong>0.5</strong> 时，屏幕该亮多少？</li>
+      <li>代码值 <strong>0.75</strong> 又对应多亮？</li>
+      <li>不同播放器、不同电视，会不会把同一个数字理解成完全不同的物理亮度？</li>
+    </ul>
+    <p>若没有约定，色调映射只能猜：猜狠了画面发灰，猜轻了高光糊白——上一篇已经踩过这个坑。PQ 要做的事很直接：<strong>先把「代码 ↔ 多少 nit」写成一张大家共用的绝对表</strong>。播放器再按本机屏峰做映射时，至少知道片源「打算有多亮」。</p>
+    <div class="callout note">
+      <p>生活类比：以前大家说「把炉火开到一半」，每家灶火强弱不同；PQ 像换成「把锅烧到 180℃」——数字绑在物理量上，厨房才能复现同一道菜。</p>
+    </div>
+
+    <h2 id="what">白话：PQ = 把 nit 写成代码的绝对尺子</h2>
+    <p><strong>PQ（Perceptual Quantizer，感知量化）</strong>是一条传递曲线：一边是人眼大致能分辨的亮度台阶，另一边是文件里的代码值。它的特点不是「弯得好看」四个字，而是：</p>
+    <p class="formula">同一归一化代码值 N　→　约定好的绝对亮度 L（nit）</p>
+    <p>白话：不是「相对本屏满格的百分之几」，而是「大约多少坎德拉每平方米」。教学里 SDR 参考白约 100 nit；PQ 允许一直编到 <strong>10000 nit</strong> 的设计上限——远远高于普通电视日常峰值，母版先按绝对尺子写，再到你的屏上再压。</p>
+    <p>和上一篇的关系：色调映射问「这台屏装不下怎么办」；PQ 问「文件里这个数原本对应多亮」。没有 PQ（或同类绝对约定），左边那把「片源有多亮」的尺子就悬空。</p>
+    <figure>
+      <img src="assets/figures/ch03_pq_curve.png" alt="PQ 曲线：横轴 nit 对数，纵轴归一化代码值，标出 100、1000、10000 nit 节点">
+      <figcaption>图 3-1　横轴是绝对亮度（对数轴，方便一眼看见从暗到一万 nit），纵轴是归一化代码值 0～1。曲线不是直线：暗部码值分得更细，符合「感知量化」——人眼对暗处台阶更敏感。</figcaption>
+    </figure>
+
+    <h2 id="st2084">SMPTE ST 2084：标准名与设计上限</h2>
+    <p>工业里常说的「PQ 曲线」，正式文件名是 <strong>SMPTE ST 2084</strong>。Rec.2100 里 HDR 的一条传递函数就是它（另一条是下一篇的 HLG）。</p>
+    <p>先记住三个钉子，细节系数留给脚本算：</p>
+    <ol>
+      <li><strong>输入侧（OETF / 编码）</strong>：场景或显示光（nit）→ 写成代码值。</li>
+      <li><strong>输出侧（EOTF / 电光）</strong>：代码值 → 还原成应显示的绝对亮度（nit）。</li>
+      <li><strong>设计上限</strong>：L<sub>max</sub> = 10000 nit。满格代码对应一万尼特；再亮，这条尺子本身装不下。</li>
+    </ol>
+    <p>消费电视峰值常常只有几百到一千多 nit，为什么母版还要能编到一万？因为掌握作想保留「未来更亮的屏」和「极端高光」的余量；到你家电视，播放器再用元数据 + 色调映射压进盒子——上一篇讲过，这一篇把「左边的绝对尺子」钉上。</p>
+    <div class="callout note">
+      <p>名字对照：口语「PQ」= 标准「ST 2084」= Rec.2100 里的 PQ 传递函数。本篇只抓亮度轴；色域仍是另一根轴（色域专题）。</p>
+    </div>
+
+    <h2 id="nodes">关键节点：0 / 100 / 1000 nit 直觉</h2>
+    <p>零基础不必默写整张系数表。先把几个<strong>关键节点</strong>钉进直觉——脚本会用标准公式算出精确码值，你只要对得上数量级：</p>
+    <ul>
+      <li><strong>0 nit</strong> → 代码值约 <strong>0</strong>。没光，就不占码。</li>
+      <li><strong>100 nit</strong> → 代码值约 <strong>0.51</strong>（大约一半）。教学上的 SDR 纸白 / 参考白量级，落在 PQ 尺子的「中间偏一点」——不是满格。这很重要：PQ 里「正常白」远远不到 1.0。</li>
+      <li><strong>1000 nit</strong> → 代码值约 <strong>0.75</strong>。相对纸白大约 10 倍，常见 HDR 高光示意档。</li>
+      <li><strong>10000 nit</strong> → 代码值 <strong>1.0</strong>。满格，设计天花板。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch03_nodes.png" alt="四张卡片：0、100、1000、10000 nit 对应的 PQ 码值与白话">
+      <figcaption>图 3-2　四档直觉卡。口诀：0→黑；100→正常白；1000→刺眼高光；10000→满格。中间任意 nit 用公式正查/反查，不用背 c₁、m₂。</figcaption>
+    </figure>
+    <p>为什么 100 nit 不是码值 0.01 或 0.99？因为 PQ 按<strong>感知</strong>分配码字：暗部步子更密，亮部可以更疏。于是「日常纸白」大约落在半码附近，上面还留大段给高光去「跳」——和第 1 篇「纸白锚住、高光跳高」是同一套世界观。</p>
+
+    <h2 id="absolute">绝对关系：适合掌握作，不适合随手兼容</h2>
+    <p>把 PQ 和常见 SDR 伽马链路对比，差在「相对还是绝对」：</p>
+    <ul>
+      <li><strong>SDR 常见习惯</strong>：代码 1.0 =「满格白」。满格在你笔记本上也许约 100 nit，在另一台亮屏上可能更高——同一文件，物理亮度可以漂。</li>
+      <li><strong>PQ</strong>：代码钉在 nit 上。N≈0.51 就该按约 100 nit 理解（再由显示管线、元数据、色调映射落到本机）。母版说「这里是一千 nit 高光」，各地播放器至少共享同一把起点尺子。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch03_absolute_vs_relative.png" alt="左：PQ 码值对应绝对 nit；右：SDR 满格白在不同屏上可对应不同 nit">
+      <figcaption>图 3-3　左：PQ 把码钉在绝对 nit。右：SDR「满格」常是相对概念，换屏可以漂。掌握作爱绝对；「随便打开」爱相对兼容。</figcaption>
+    </figure>
+    <p>因此选型直觉很清楚：</p>
+    <ul>
+      <li><strong>适合</strong>：影院 / 电视片源掌握作、HDR10 一类绝对亮度片源、需要对齐 nit 的质检与调色。</li>
+      <li><strong>不太适合</strong>：指望老 SDR 设备「直通就好看」、广播现场要简单下变换兼听兼看——那是 <strong>HLG</strong> 更擅长的故事（下一篇）。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch03_mastering.png" alt="左栏适合掌握作；右栏不适合随便打开就兼容 SDR">
+      <figcaption>图 3-4　PQ 把「多亮」写死，方便掌握与复现；老 SDR 屏若没有正确的 HDR 映射，PQ 内容可能发灰、发闷或高光错位——别把它当成「免调兼容格式」。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>记一句选型口诀：<strong>要绝对、要掌握 → 先想 PQ；要相对、要随手兼容 SDR → 先想 HLG</strong>。两者都能做 HDR，场景不同，不要混称。</p>
+    </div>
+
+    <h2 id="formula">公式（配人话，不必默写系数）</h2>
+    <p>先把亮度归一到设计上限：</p>
+    <p class="formula">Y = L / 10000　　（L 的单位是 nit）</p>
+    <p>白话：把「多少尼特」收成 0～1 的比例。100 nit → Y=0.01；1000 nit → Y=0.1；满格一万 → Y=1。</p>
+    <p>编码（OETF，亮度 → 代码）：</p>
+    <p class="formula">N = ((c<sub>1</sub> + c<sub>2</sub>·Y<sup>m<sub>1</sub></sup>) / (1 + c<sub>3</sub>·Y<sup>m<sub>1</sub></sup>))<sup>m<sub>2</sub></sup></p>
+    <p>白话：一串标准系数把 Y 弯成代码 N。你<strong>不必默写</strong> c₁、m₂；记住「弯完之后 100 nit ≈ 0.51、1000 nit ≈ 0.75」即可。脚本里用 ST 2084 精确系数自检。</p>
+    <p>解码（EOTF，代码 → 亮度）：</p>
+    <p class="formula">L = 10000 · ((max(N<sup>1/m<sub>2</sub></sup> − c<sub>1</sub>, 0) / (c<sub>2</sub> − c<sub>3</sub>·N<sup>1/m<sub>2</sub></sup>))<sup>1/m<sub>1</sub></sup>)</p>
+    <p>白话：把弯过的代码掰直，乘回 10000，得到 nit。播放器、监视器按这条还原「作者写的绝对亮度」，再决定要不要按屏峰色调映射。</p>
+    <p>往返应接近恒等（忽略舍入）：</p>
+    <p class="formula">L ≈ EOTF(OETF(L))</p>
+    <p>白话：编进去再解出来，亮度应几乎不变。本篇脚本的「自检通过」就在查这件事，以及 100 / 1000 nit 节点是否落在教学区间。</p>
+
+    <h2 id="try">交互：拖亮度，看 PQ 代码怎么走</h2>
+    <p>画布左边是 PQ 曲线（横轴 nit 用对数示意，纵轴代码 0～1）。右边读出当前点的 nit 与 N。拖<strong>场景亮度</strong>滑块，看代码怎么爬；点预设跳到 100 / 1000 / 10000 三个钉子。再拖<strong>代码值</strong>做反查。</p>
+    <div class="playground">
+      <canvas id="pq-demo" class="demo stack" width="820" height="460" aria-label="PQ 代码与 nit 互查交互"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="paper">纸白 100 nit</button>
+        <button type="button" data-preset="k1">高光 1000 nit</button>
+        <button type="button" data-preset="cap">上限 10000 nit</button>
+        <button type="button" data-preset="dim">暗部 1 nit</button>
+      </div>
+      <div class="controls">
+        <label for="pq-nit">场景亮度（nit）</label>
+        <input id="pq-nit" type="range" min="0" max="10000" step="1" value="100">
+        <output id="pq-nit-out" for="pq-nit">100</output>
+        <label for="pq-code">PQ 代码值 N</label>
+        <input id="pq-code" type="range" min="0" max="1000" step="1" value="508">
+        <output id="pq-code-out" for="pq-code">0.508</output>
+      </div>
+      <p class="readout" id="pq-readout" aria-live="polite">拖动滑块，观察绝对亮度与代码值如何互相对应。</p>
+    </div>
+    <p>建议顺序：</p>
+    <ul>
+      <li>点「纸白 100 nit」：看 N 大约在 0.5 附近——正常白不是满格。</li>
+      <li>点「高光 1000 nit」：N 大约 0.75；相对纸白约 10×，码值明显抬高但仍不到 1。</li>
+      <li>点「上限 10000 nit」：N=1.0，到顶。</li>
+      <li>把亮度拖回很小：码值掉得很快，体会暗部分辨更细。</li>
+      <li>改拖代码滑块反查：同一把尺子，正查反查应能对上。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <p>在 <code>HDR/</code> 目录执行（Windows PowerShell 示例）：</p>
+      <pre><code>$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; python code/ch03_pq.py</code></pre>
+      <p>终端应打印「自检通过」，并写出 <code>ch03_pq_curve.png</code>、<code>ch03_nodes.png</code>、<code>ch03_absolute_vs_relative.png</code>、<code>ch03_mastering.png</code>，以及只跟随顶部参数的 <code>ch03_my_pq.png</code>。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <div class="callout try">
+      <p>只改 <code>code/ch03_pq.py</code> 顶部这一段，再跑脚本，看 <code>ch03_my_pq.png</code>：</p>
+      <pre><code># ===== 改这里 =====
+MY_NIT = 100.0
+MY_CODE = 0.75
+# ==================</code></pre>
+      <ol>
+        <li>保持默认：左图应标出 100 nit → N≈0.51；右图 0.75 → 大约一千 nit 量级。</li>
+        <li>把 <code>MY_NIT = 1000</code>：左图红点应爬到约 0.75。</li>
+        <li>把 <code>MY_CODE = 0.508</code>（约纸白码）：右图反查应回到约 100 nit。</li>
+        <li>试 <code>MY_NIT = 10000</code>：左图应贴在 N=1.0。</li>
+      </ol>
+    </div>
+    <figure>
+      <img src="assets/figures/ch03_my_pq.png" alt="改这里默认：正查 100 nit 与反查代码 0.75">
+      <figcaption>图 3-5　改这里的默认查表。课文对照图不跟这两个参数；只有这一张会变。</figcaption>
+    </figure>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. PQ / ST 2084 相对 SDR「满格白」最关键的差别是什么？</summary>
+      <p>PQ 把代码值钉在绝对亮度（nit）上；SDR 常见「1.0 = 满格」是相对本机/链路的白，换屏物理亮度可以漂。PQ 适合掌握作对齐，不靠「每台屏自己猜满格」。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 大约记住：100 nit 和 1000 nit 的归一化 PQ 码值各落在哪一带？10000 nit 呢？</summary>
+      <p>100 nit ≈ 0.51（约一半）；1000 nit ≈ 0.75；10000 nit = 1.0（满格）。精确值用公式算，教学记数量级即可。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 为什么说 PQ 适合掌握作，却不太适合「随便打开就兼容 SDR」？</summary>
+      <p>掌握作需要稳定的绝对亮度约定，方便质检与复现。老 SDR 设备若没有正确的 HDR 映射/下变换，直接拿 PQ 码当 SDR 伽马用，画面容易发灰或错位。要相对兼容，下一篇的 HLG 更对口。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. OETF 和 EOTF 各做哪一方向？设计上限为什么是 10000 nit？</summary>
+      <p>OETF：亮度 → 代码（编码进文件）；EOTF：代码 → 亮度（显示还原）。10000 nit 是 ST 2084 的设计天花板：给极端高光和更亮未来屏留码字，不等于你的电视真能亮到一万。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 上一篇的色调映射，和本篇 PQ，怎么拼成一句话？</summary>
+      <p>PQ 告诉播放器「片源这个码对应多少 nit」；色调映射再根据「本机屏峰能装多少」决定怎么压。缺 PQ（或同类绝对信息），映射只能猜左边那把尺子。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>下一篇讲 HLG：相对场景光、广播友好、更强调与 SDR 兼容的设计意图。把它和本篇 PQ 放进同一张选型对照表，以后看到片源标注就不会混称。</p>
+    <p><a href="04-hlg.html">第 4 篇 · HLG：一条曲线照顾两拨观众</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="02-tonemap.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="04-hlg.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GOLD = "#b8860b";
+      var PAPER = "#fffdf8";
+
+      // ST 2084 系数（与脚本一致，仅供交互）
+      var M1 = 2610 / 16384;
+      var M2 = (2523 / 4096) * 128;
+      var C1 = 3424 / 4096;
+      var C2 = (2413 / 4096) * 32;
+      var C3 = (2392 / 4096) * 32;
+      var LMAX = 10000;
+
+      function pqFromNit(L) {
+        L = Math.max(0, L);
+        var Y = L / LMAX;
+        var Ym = Math.pow(Y, M1);
+        var num = C1 + C2 * Ym;
+        var den = 1 + C3 * Ym;
+        return Math.max(0, Math.min(1, Math.pow(num / den, M2)));
+      }
+
+      function nitFromPq(N) {
+        N = Math.max(0, Math.min(1, N));
+        var Ni = Math.pow(N, 1 / M2);
+        var num = Math.max(Ni - C1, 0);
+        var den = C2 - C3 * Ni;
+        if (Math.abs(den) < 1e-12) den = 1e-12;
+        var Y = Math.pow(num / den, 1 / M1);
+        return Y * LMAX;
+      }
+
+      var canvas = document.getElementById("pq-demo");
+      var nitEl = document.getElementById("pq-nit");
+      var codeEl = document.getElementById("pq-code");
+      var nitOut = document.getElementById("pq-nit-out");
+      var codeOut = document.getElementById("pq-code-out");
+      var readout = document.getElementById("pq-readout");
+      var syncing = false;
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 460;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      // 对数映射：0 特殊处理
+      function nitToX(L, x0, w) {
+        var Lmin = 0.05;
+        var Lmax = 10000;
+        if (L <= 0) return x0;
+        var t = (Math.log(Math.max(L, Lmin)) - Math.log(Lmin)) / (Math.log(Lmax) - Math.log(Lmin));
+        return x0 + Math.max(0, Math.min(1, t)) * w;
+      }
+
+      function draw() {
+        var nit = Number(nitEl.value);
+        var code = Number(codeEl.value) / 1000;
+        nitOut.textContent = String(nit);
+        codeOut.textContent = code.toFixed(3);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        var plotX = 52;
+        var plotY = 36;
+        var plotW = Math.floor(W * 0.58) - plotX;
+        var plotH = H - plotY - 40;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("PQ 曲线：nit（对数）→ 代码值 N", 16, 22);
+
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(plotX + 0.5, plotY + 0.5, plotW - 1, plotH - 1);
+
+        // 曲线
+        var i, L, N, x, y;
+        ctx.beginPath();
+        for (i = 0; i <= 240; i++) {
+          var t = i / 240;
+          L = Math.pow(10, Math.log10(0.05) + t * (Math.log10(10000) - Math.log10(0.05)));
+          N = pqFromNit(L);
+          x = nitToX(L, plotX, plotW);
+          y = plotY + plotH - N * plotH;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        // 参考竖线 100 / 1000
+        function vline(Ln, color, label) {
+          var xx = nitToX(Ln, plotX, plotW);
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(xx, plotY);
+          ctx.lineTo(xx, plotY + plotH);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = color;
+          ctx.font = "11px sans-serif";
+          ctx.fillText(label, xx + 4, plotY + 14);
+        }
+        vline(100, TEAL, "100");
+        vline(1000, GOLD, "1000");
+
+        // 当前点（由 nit 正查）
+        var Ncur = pqFromNit(nit);
+        var cx = nitToX(Math.max(nit, 0.05), plotX, plotW);
+        if (nit <= 0) cx = plotX;
+        var cy = plotY + plotH - Ncur * plotH;
+        ctx.fillStyle = WAVE;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // 反查点（代码滑块）
+        var Lback = nitFromPq(code);
+        var bx = nitToX(Math.max(Lback, 0.05), plotX, plotW);
+        if (Lback <= 0) bx = plotX;
+        var by = plotY + plotH - code * plotH;
+        ctx.fillStyle = TEAL;
+        ctx.beginPath();
+        ctx.arc(bx, by, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("≈0.05", plotX, plotY + plotH + 16);
+        ctx.fillText("10000 nit", plotX + plotW - 58, plotY + plotH + 16);
+        ctx.fillText("0", plotX - 14, plotY + plotH);
+        ctx.fillText("1", plotX - 14, plotY + 10);
+
+        // 右侧读数面板
+        var rx = plotX + plotW + 24;
+        var rw = W - rx - 16;
+        ctx.fillStyle = "#e5f3f1";
+        roundRect(ctx, rx, plotY, rw, plotH, 10);
+        ctx.fill();
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("正查（陶土点）", rx + 14, plotY + 28);
+        ctx.font = "12px sans-serif";
+        ctx.fillText("亮度 L = " + nit + " nit", rx + 14, plotY + 52);
+        ctx.fillText("代码 N ≈ " + Ncur.toFixed(4), rx + 14, plotY + 72);
+
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("反查（青色点）", rx + 14, plotY + 110);
+        ctx.font = "12px sans-serif";
+        ctx.fillText("代码 N = " + code.toFixed(3), rx + 14, plotY + 134);
+        ctx.fillText("亮度 L ≈ " + (Lback < 10 ? Lback.toFixed(2) : Lback.toFixed(1)) + " nit", rx + 14, plotY + 154);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        var tip;
+        if (nit <= 0.5) tip = "近黑：码值接近 0。";
+        else if (nit < 80) tip = "暗于纸白：码值仍明显低于 0.5。";
+        else if (nit <= 120) tip = "纸白量级：正常白约在半码附近，不是满格。";
+        else if (nit < 900) tip = "中间高光：相对纸白开始「跳」。";
+        else if (nit < 5000) tip = "千 nit 级：常见 HDR 高光示意档。";
+        else tip = "接近 PQ 上限：满格留给极端高光。";
+        ctx.fillText(tip, rx + 14, plotY + plotH - 24);
+
+        var rel = nit > 0 ? (nit / 100).toFixed(2) : "0";
+        readout.style.background = nit >= 900 ? SOFT_SAFE() : "#e5f3f1";
+        readout.textContent =
+          "正查：" + nit + " nit → N≈" + Ncur.toFixed(4) +
+          "（相对教学纸白约 " + rel + "×）。反查：N=" + code.toFixed(3) +
+          " → ≈" + (Lback < 10 ? Lback.toFixed(2) : Lback.toFixed(1)) + " nit。";
+      }
+
+      function SOFT_SAFE() {
+        return "#fde8df";
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      nitEl.addEventListener("input", function () {
+        if (syncing) return;
+        syncing = true;
+        var nit = Number(nitEl.value);
+        var N = pqFromNit(nit);
+        codeEl.value = String(Math.round(N * 1000));
+        syncing = false;
+        draw();
+      });
+
+      codeEl.addEventListener("input", function () {
+        if (syncing) return;
+        syncing = true;
+        var code = Number(codeEl.value) / 1000;
+        var L = nitFromPq(code);
+        nitEl.value = String(Math.round(Math.min(10000, Math.max(0, L))));
+        syncing = false;
+        draw();
+      });
+
+      document.querySelectorAll("[data-preset]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var key = btn.getAttribute("data-preset");
+          var map = { paper: 100, k1: 1000, cap: 10000, dim: 1 };
+          var nit = map[key];
+          if (nit == null) return;
+          syncing = true;
+          nitEl.value = String(nit);
+          codeEl.value = String(Math.round(pqFromNit(nit) * 1000));
+          syncing = false;
+          draw();
+        });
+      });
+
+      window.addEventListener("resize", draw);
+      // 初始对齐滑块
+      syncing = true;
+      codeEl.value = String(Math.round(pqFromNit(Number(nitEl.value)) * 1000));
+      syncing = false;
+      draw();
+    })();
+  </script>
+</body>
+</html>

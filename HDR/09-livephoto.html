@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 9 篇 · Live Photo：封面 + 一两秒视频</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        HDR · 亮暗与动图
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="08-uhdr-compat.html">第 8 篇</a>
+        <a href="09-livephoto.html" aria-current="page">第 9 篇</a>
+        <a href="10-motion-hdr.html">第 10 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 9 篇 · 动起来的「照片」 · 约 50 分钟</p>
+    <h1>Live Photo：封面 + 一两秒视频</h1>
+    <p class="lede">前几篇一直在亮度轴上走：窗边装不下、增益图加亮、分享剥层。这一篇换一根轴——<strong>时间</strong>。相册里那张会「长按就动」的照片，并不是静图像素自己活过来了，而是<strong>一张封面静图 + 一小段视频</strong>绑在一起。Apple 叫 Live Photo，Android 常叫 Motion Photo / 动态照片。名字不同，核心一样。</p>
+    <div class="meta">
+      <span class="pill">先读：第 8 篇 · UHDR 兼容</span>
+      <span class="pill">下一篇：动图遇上 HDR</span>
+      <span class="pill">Live Photo · Motion Photo</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：长按一下，照片怎么动了？</a></li>
+        <li><a href="#what">白话：封面明信片 + 后面几页动画</a></li>
+        <li><a href="#apple">Apple Live Photo：HEIC/JPG + MOV</a></li>
+        <li><a href="#android">Android Motion Photo：单文件嵌视频 + XMP</a></li>
+        <li><a href="#longpress">长按为什么能动</a></li>
+        <li><a href="#ortho">与增益图正交：亮度 ≠ 会动</a></li>
+        <li><a href="#formula">公式（配人话）</a></li>
+        <li><a href="#try">交互：平台、时长、关键帧、长按</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：长按一下，照片怎么动了？</h2>
+    <p>你在系统相册里点开一张照片。平时它就是一张<strong>静图</strong>：孩子笑着、树叶停在半空、蛋糕蜡烛还没灭。</p>
+    <p>然后你<strong>按住不放</strong>（或用 3D Touch / 厂商提供的「动态」按钮）。画面忽然「活」了：前后大约一两秒，树叶晃一下，蜡烛火苗跳一下，甚至还能听见一点点环境声。松手，又定格回刚才那张封面。</p>
+    <p>很多人会直觉地想：「这张照片里藏了动画帧？」更准确的说法是：</p>
+    <ul>
+      <li>相册列表、分享缩略图、打印——默认给你看的是<strong>封面静图</strong>；</li>
+      <li>长按触发的是<strong>另一条轨道：附带的短视频</strong>；</li>
+      <li>静图往往对应视频时间轴上的某一个<strong>关键帧（key frame）</strong>——像书签钉在中间某一格。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch09_cover_clip.png" alt="左侧封面静图，右侧短视频多帧，合起来表示 Live Photo">
+      <figcaption>图 9-1　先立住结构：Live / Motion Photo ≈ 封面静图 + 一两秒短视频。长按是在「翻开后面那几页」，不是让 JPEG 里的像素自己长脚。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>生活类比：一张<strong>明信片</strong>。正面是好看的定格；背面（或夹层）贴了一小段拍立得影片。平时你只看正面；拇指按住，才让影片跑一遍。</p>
+    </div>
+
+    <h2 id="what">白话：封面明信片 + 后面几页动画</h2>
+    <p>把概念拆成三块，后面讲 Apple / Android 包装时就不容易晕：</p>
+    <ol>
+      <li><strong>封面（still / cover）</strong>：一张正常的照片文件（或文件里的主图）。所有老软件、网页、打印机，至少能看见这一层。</li>
+      <li><strong>短视频（clip）</strong>：大约 1～3 秒的运动画面，有时带麦克风录下的环境声。这是「能动」的来源。</li>
+      <li><strong>配对 / 指路信息</strong>：告诉系统「这两样是一对」或「视频藏在文件哪个字节」。没有它，软件可能只认静图，长按就失灵。</li>
+    </ol>
+    <p>所以「动态照片」这个中文口语，容易让人以为只有一张图在变形。教学上请改口：<strong>它是「静图容器体验」+「短视频附件」的合体产品</strong>。</p>
+    <figure>
+      <img src="assets/figures/ch09_timeline.png" alt="短视频时间轴上标出封面关键帧的位置">
+      <figcaption>图 9-2　关键帧：封面静图对应短视频里的某一个时刻。长按通常从附近往前/往后播完整小段，松手回到关键帧。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>自己试一次：在支持的相册里长按一张 Live / 动态照片，盯住<strong>开始动之前</strong>那一格——那一格往往就是封面。动起来的前后几帧，本来就不在「静图像素」里，而在视频轨道里。</p>
+    </div>
+
+    <h2 id="apple">Apple Live Photo：HEIC/JPG + MOV</h2>
+    <p>在苹果生态里，一张 Live Photo 常常以<strong>成对文件</strong>出现：</p>
+    <ul>
+      <li>一张静图：<code>.HEIC</code> 或 <code>.JPG</code>（封面）；</li>
+      <li>一段短视频：<code>.MOV</code>（动起来的那一两秒）。</li>
+    </ul>
+    <p>系统用<strong>内容标识 / 配对元数据</strong>把它们「手挽手」绑在一起。你在「照片」App 里看见的是一张卡片；底层其实可能是两份文件。</p>
+    <p>这带来一个很经典的翻车：</p>
+    <ul>
+      <li>你用数据线或网盘<strong>只拷走了 JPG/HEIC</strong>，把旁边的 MOV 落在原机 → 对面电脑只能看见静图，长按没了。</li>
+      <li>某些导出 /「另存为照片」流程会<strong>主动丢掉视频轨</strong>，只给你封面——体积变小，动效也没了。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch09_apple_pair.png" alt="Apple Live Photo：静图文件与 MOV 视频文件双向配对">
+      <figcaption>图 9-3　Apple 路线：双文件成对。口诀——「封面在静图，动作在 MOV；拆散配对，长按就死」。教学示意，不考具体字段名。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>HEIC 是容器，可以很省空间；Live Photo 的「能动」仍然依赖那条视频轨，不是 HEIC 魔法让静图自己动。</p>
+    </div>
+
+    <h2 id="android">Android Motion Photo：单文件嵌视频 + XMP</h2>
+    <p>安卓这边常见名字是 <strong>Motion Photo</strong>（部分厂商中文叫「动态照片」）。大思路仍是封面 + 短视频，但包装更常是：</p>
+    <ol>
+      <li><strong>一个</strong> <code>.JPG</code>（或 HEIC）文件；</li>
+      <li>文件前半（或主段）是普通静图像素——老看图软件只啃这里；</li>
+      <li>文件后部<strong>嵌着</strong>一整段短视频的字节；</li>
+      <li>用 <strong>XMP 元数据</strong>写明：「视频从第几个字节开始、长度多少」——像书里的目录页，告诉支持的相册去哪里抽出那段片。</li>
+    </ol>
+    <p>好处：分享时不容易「落下一半文件」。代价：很多「另存为 / 二次压缩 / 网页上传」只会重写出静图部分，把尾巴上的视频和 XMP 指路一起剥掉——封面还在，动效没了。这和第 8 篇 UHDR「剥增益层」是同一类<strong>兼容退路翻车</strong>，只是剥掉的东西从「增益图」换成了「嵌视频」。</p>
+    <figure>
+      <img src="assets/figures/ch09_android_embed.png" alt="单个文件内分层：XMP、静图封面、嵌套短视频">
+      <figcaption>图 9-4　Android Motion Photo：静图 + 视频塞进同一个文件；XMP 是「视频藏在哪」的小纸条。</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/figures/ch09_compare.png" alt="Apple Live Photo 与 Android Motion Photo 对照表">
+      <figcaption>图 9-5　对照记：一边双文件配对，一边单文件 + XMP。你看见的体验都是「封面 / 长按」，底层装箱法不同。</figcaption>
+    </figure>
+
+    <h2 id="longpress">长按为什么能动</h2>
+    <p>把交互翻译成程序脑子里的两句话：</p>
+    <ul>
+      <li><strong>轻点 / 滑动浏览</strong> → 解码封面静图，钉在关键帧；</li>
+      <li><strong>长按（或厂商「动态」手势）</strong> → 找到配对的短视频（或按 XMP 抽出嵌视频）→ 按时间轴播放 → 松手回到封面。</li>
+    </ul>
+    <p>所以「能动」从来不是静图格式突然支持动画，而是<strong>UI 切换到了视频播放器路径</strong>。不支持 Live / Motion 的 App，往往只会走第一条路——你永远只看见封面，还会以为「这就是一张普通照片」。</p>
+    <figure>
+      <img src="assets/figures/ch09_longpress.png" alt="左侧轻点只显示静图，右侧长按播放短视频帧条">
+      <figcaption>图 9-6　同一张「照片卡片」两种模式：默认静、长按动。动的部分来自视频轨。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>声音从哪来？短视频轨里可以带音频。封面静图本身没有「声音像素」——你听见风声、笑声，说明播放器已经切到 clip 了。</p>
+    </div>
+
+    <h2 id="ortho">与增益图正交：亮度 ≠ 会动</h2>
+    <p>本专题最容易搅在一起的两件事：</p>
+    <ul>
+      <li><strong>增益图 / Ultra HDR</strong>（第 7–8 篇）：管<strong>亮暗</strong>——底图 +「哪里再乘亮」；</li>
+      <li><strong>Live / Motion Photo</strong>（本篇）：管<strong>时间</strong>——封面 + 短视频。</li>
+    </ul>
+    <p>它们可以叠在同一份手机拍摄结果里（下一篇细讲：HDR 封面 + 短视频同存时谁先丢），但<strong>概念必须分开</strong>：</p>
+    <ul>
+      <li>一张可以「很 HDR」却完全不会动（纯静图增益图）；</li>
+      <li>一张可以「会动」却只是普通 SDR 封面（Live，但没有增益层）；</li>
+      <li>一张可以两者都有——那时你要分别问：高光还在吗？长按还能动吗？</li>
+    </ul>
+    <p>口诀：<strong>增益图 ≠ Live Photo</strong>。一个改亮度轴，一个加时间轴。正交，不是同义词。</p>
+    <figure>
+      <img src="assets/figures/ch09_orthogonal.png" alt="坐标轴示意：纵轴亮度对应增益图，横轴时间对应 Live Photo，右上角可叠加">
+      <figcaption>图 9-7　两条轴画在一起：上是增益图，右是 Live/Motion，右上角是「可以叠」——叠了也要分概念记。</figcaption>
+    </figure>
+
+    <h2 id="formula">公式（配人话）</h2>
+    <p>结构式（教学，不是文件格式 RFC）：</p>
+    <p class="formula">LivePhoto ≈ Cover + Clip</p>
+    <p>白话：一张能单独看的封面，加上一小段视频。缺了 Clip，就只剩普通照片。</p>
+    <p>关键帧落点（相对时间）：</p>
+    <p class="formula">t<sub>封面</sub> = τ · T<sub>clip</sub>　　（τ ∈ [0, 1]，T<sub>clip</sub> 为短视频秒数）</p>
+    <p>白话：τ = 0.5 表示封面钉在视频正中间；τ = 0 钉在开头。相册缩略图通常就取这一帧。</p>
+    <p>交互开关：</p>
+    <p class="formula">若 long_press = 假 → 显示 Cover(t<sub>封面</sub>)</p>
+    <p class="formula">若 long_press = 真 → 播放 Clip[0 … T<sub>clip</sub>]</p>
+    <p>白话：长按不是「给静图加特效」，是<strong>换一条轨道播放</strong>。</p>
+    <p>包装差异（记口诀用）：</p>
+    <p class="formula">Apple：Files = {Still, MOV}　　Android：File = Still ∥ EmbeddedClip + XMP</p>
+    <p>白话：苹果常两份文件手挽手；安卓常一份文件肚子里藏视频，用 XMP 指路。</p>
+
+    <h2 id="try">交互：平台、时长、关键帧、长按</h2>
+    <p>左侧示意「现在装箱法」；右侧是时间轴。改平台看双文件 / 单文件；拖时长与关键帧；打开「长按」看整段高亮播放，关掉则钉回封面点。</p>
+    <div class="playground">
+      <canvas id="live-demo" class="demo stack" width="820" height="460" aria-label="Live Photo 结构交互"></canvas>
+      <div class="controls">
+        <label for="platform">平台装箱</label>
+        <select id="platform">
+          <option value="apple" selected>Apple：静图 + MOV</option>
+          <option value="android">Android：单文件 + XMP</option>
+        </select>
+        <label for="clip-sec">短视频时长（秒）</label>
+        <input id="clip-sec" type="range" min="1" max="3" step="0.1" value="1.5">
+        <output id="clip-sec-out" for="clip-sec">1.5</output>
+        <label for="key-t">封面关键帧位置 τ</label>
+        <input id="key-t" type="range" min="0" max="1" step="0.05" value="0.5">
+        <output id="key-t-out" for="key-t">0.50</output>
+        <label for="long-press">长按播放短视频</label>
+        <select id="long-press">
+          <option value="0">否（只显示封面）</option>
+          <option value="1" selected>是（播放 clip）</option>
+        </select>
+      </div>
+      <p id="live-readout" class="readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <p>在 <code>HDR/</code> 目录执行（Windows PowerShell 示例）：</p>
+      <pre>$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; python code/ch09_livephoto.py</pre>
+      <p>若使用主题内虚拟环境，把 <code>python</code> 换成 <code>.venv\Scripts\python.exe</code>。成功时终端应打印各图路径，最后一行<strong>自检通过</strong>。图写入 <code>assets/figures/ch09_*.png</code>。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <div class="callout try">
+      <p>打开 <code>code/ch09_livephoto.py</code> 顶部的 <code># ===== 改这里 =====</code>：</p>
+      <ul>
+        <li><code>MY_PLATFORM</code>：<code>"apple"</code> 或 <code>"android"</code>，切换双文件 / 单文件嵌视频。</li>
+        <li><code>MY_CLIP_SECONDS</code>：短视频时长（秒）。</li>
+        <li><code>MY_KEYFRAME_T</code>：封面关键帧相对位置，0～1。</li>
+        <li><code>MY_LONG_PRESS</code>：<code>True</code> = 播短视频；<code>False</code> = 只显示封面。</li>
+      </ul>
+      <p>只影响 <code>ch09_my_livephoto.png</code>。改完重新跑脚本，对照课文图与上方 playground。</p>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. Live Photo / Motion Photo 本质上是什么？长按「动」的像素从哪来？</summary>
+      <p>本质是封面静图 + 一小段短视频（有时带声音）。长按时播放的是视频轨里的帧，不是静图像素自己变成动画。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. Apple Live Photo 常见怎么装箱？只拷走 JPG 会怎样？</summary>
+      <p>常见是静图（HEIC/JPG）与短视频（MOV）成对，靠标识配对。只拷走静图、丢掉 MOV，封面还在，但长按不能再动。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. Android Motion Photo 为什么常说「一个文件」？XMP 干什么？</summary>
+      <p>静图像素和嵌进去的短视频字节装在同一个文件里；XMP 元数据告诉支持的软件：视频从哪个字节开始、多长。另存若只重写静图，嵌视频与 XMP 可能一起被剥掉。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 为什么说增益图和 Live Photo「正交」？能不能同时存在？</summary>
+      <p>增益图管亮度（哪里再亮），Live/Motion 管时间（会不会动）。两根轴不同，所以叫正交。可以叠在同一拍摄结果里，但概念要分开问：高光还在吗？长按还能动吗？</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 不支持动态照片的 App 打开文件，你通常看见什么？</summary>
+      <p>通常只看见封面静图（兼容层）。它未必报错，只是不会走「长按播 clip」那条路径——和 UHDR 老软件只见底图是同一类「只啃能懂的那一层」。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>封面可以是 SDR，也可以带增益图变成 HDR 封面；短视频自己还有一套色调。下一篇专门讲：动图遇上 HDR 时，跨平台转换谁先丢。</p>
+    <p><a href="10-motion-hdr.html">第 10 篇 · 动图遇上 HDR：封面增益图与视频色调</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="08-uhdr-compat.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="10-motion-hdr.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GOLD = "#b8860b";
+      var PAPER = "#fffdf8";
+      var SOFT = "#fde8df";
+      var TEAL_SOFT = "#e5f3f1";
+      var GOLD_SOFT = "#f7efd6";
+
+      var canvas = document.getElementById("live-demo");
+      var platformEl = document.getElementById("platform");
+      var clipEl = document.getElementById("clip-sec");
+      var keyEl = document.getElementById("key-t");
+      var pressEl = document.getElementById("long-press");
+      var clipOut = document.getElementById("clip-sec-out");
+      var keyOut = document.getElementById("key-t-out");
+      var readout = document.getElementById("live-readout");
+
+      var phase = 0;
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 460;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        var rr = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rr);
+        ctx.arcTo(x + w, y + h, x, y + h, rr);
+        ctx.arcTo(x, y + h, x, y, rr);
+        ctx.arcTo(x, y, x + w, y, rr);
+        ctx.closePath();
+      }
+
+      function drawMiniScene(ctx, x, y, w, h, tNorm, playing) {
+        roundRect(ctx, x, y, w, h, 8);
+        ctx.fillStyle = "#e8f4f2";
+        ctx.fill();
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // ground
+        ctx.fillStyle = "#d9e8e4";
+        ctx.fillRect(x + 2, y + h * 0.62, w - 4, h * 0.38 - 2);
+
+        // sun
+        ctx.beginPath();
+        ctx.arc(x + w * 0.78, y + h * 0.28, Math.min(w, h) * 0.08, 0, Math.PI * 2);
+        ctx.fillStyle = GOLD;
+        ctx.fill();
+
+        // leaf / pendulum that moves with tNorm when playing
+        var sway = playing ? Math.sin(tNorm * Math.PI * 2) * 0.12 : 0;
+        var cx = x + w * (0.35 + sway);
+        var cy = y + h * 0.45;
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, y + h * 0.18);
+        ctx.lineTo(cx, cy);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 6, 10, 6, sway * 2, 0, Math.PI * 2);
+        ctx.fillStyle = TEAL;
+        ctx.fill();
+      }
+
+      function draw() {
+        var platform = platformEl.value;
+        var clip = Number(clipEl.value);
+        var tau = Number(keyEl.value);
+        var longPress = pressEl.value === "1";
+        var keyTime = tau * clip;
+
+        clipOut.textContent = clip.toFixed(1);
+        keyOut.textContent = tau.toFixed(2);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("装箱（左）· 时间轴与预览（右）", 16, 22);
+
+        // left packing panel
+        var lx = 18;
+        var ly = 40;
+        var lw = Math.min(320, W * 0.4);
+        var lh = H - ly - 18;
+
+        roundRect(ctx, lx, ly, lw, lh, 12);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fill();
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.textAlign = "center";
+        if (platform === "apple") {
+          ctx.fillText("Apple · 双文件", lx + lw / 2, ly + 28);
+          roundRect(ctx, lx + 20, ly + 50, lw - 40, 70, 10);
+          ctx.fillStyle = SOFT;
+          ctx.fill();
+          ctx.strokeStyle = WAVE;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.font = "12px sans-serif";
+          ctx.fillText("静图 HEIC / JPG", lx + lw / 2, ly + 90);
+
+          roundRect(ctx, lx + 20, ly + 140, lw - 40, 70, 10);
+          ctx.fillStyle = TEAL_SOFT;
+          ctx.fill();
+          ctx.strokeStyle = TEAL;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.fillText("短视频 MOV", lx + lw / 2, ly + 180);
+
+          ctx.strokeStyle = GOLD;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(lx + lw / 2, ly + 120);
+          ctx.lineTo(lx + lw / 2, ly + 140);
+          ctx.stroke();
+          ctx.fillStyle = GOLD;
+          ctx.font = "11px sans-serif";
+          ctx.fillText("内容标识配对", lx + lw / 2, ly + 132);
+        } else {
+          ctx.fillText("Android · 单文件", lx + lw / 2, ly + 28);
+          roundRect(ctx, lx + 16, ly + 48, lw - 32, lh - 70, 10);
+          ctx.fillStyle = PAPER;
+          ctx.fill();
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          var layers = [
+            { y: ly + 60, h: 48, face: GOLD_SOFT, edge: GOLD, text: "XMP 指路" },
+            { y: ly + 118, h: 56, face: SOFT, edge: WAVE, text: "静图封面" },
+            { y: ly + 184, h: 56, face: TEAL_SOFT, edge: TEAL, text: "嵌套短视频字节" }
+          ];
+          var i;
+          for (i = 0; i < layers.length; i++) {
+            var L = layers[i];
+            roundRect(ctx, lx + 28, L.y, lw - 56, L.h, 8);
+            ctx.fillStyle = L.face;
+            ctx.fill();
+            ctx.strokeStyle = L.edge;
+            ctx.lineWidth = 1.8;
+            ctx.stroke();
+            ctx.fillStyle = INK;
+            ctx.font = "12px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(L.text, lx + lw / 2, L.y + L.h / 2 + 4);
+          }
+        }
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(
+          longPress ? "模式：播放 clip" : "模式：只显示封面",
+          lx + lw / 2,
+          ly + lh - 18
+        );
+
+        // right panel
+        var rx = lx + lw + 20;
+        var rw = W - rx - 16;
+        var ry = ly;
+        var rh = lh;
+        roundRect(ctx, rx, ry, rw, rh, 12);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fill();
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        var previewW = Math.min(200, rw - 40);
+        var previewH = 120;
+        var px = rx + (rw - previewW) / 2;
+        var py = ry + 36;
+        var tNorm = longPress ? phase : tau;
+        drawMiniScene(ctx, px, py, previewW, previewH, tNorm, longPress);
+
+        ctx.fillStyle = INK;
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(
+          longPress ? "预览：短视频在动" : "预览：钉在封面关键帧",
+          rx + rw / 2,
+          py + previewH + 22
+        );
+
+        // timeline
+        var tx = rx + 28;
+        var tw = rw - 56;
+        var ty = py + previewH + 60;
+        ctx.fillStyle = TEAL_SOFT;
+        roundRect(ctx, tx, ty, tw, 18, 6);
+        ctx.fill();
+        if (longPress) {
+          ctx.fillStyle = "rgba(14,107,102,0.35)";
+          ctx.fillRect(tx, ty, tw, 18);
+        }
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 1.5;
+        roundRect(ctx, tx, ty, tw, 18, 6);
+        ctx.stroke();
+
+        var kx = tx + tau * tw;
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(kx, ty - 8);
+        ctx.lineTo(kx, ty + 26);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(kx, ty + 9, 5, 0, Math.PI * 2);
+        ctx.fillStyle = WAVE;
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        if (longPress) {
+          var playX = tx + phase * tw;
+          ctx.fillStyle = TEAL;
+          ctx.beginPath();
+          ctx.moveTo(playX - 4, ty - 14);
+          ctx.lineTo(playX + 4, ty - 14);
+          ctx.lineTo(playX, ty - 6);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("0 s", tx, ty + 40);
+        ctx.textAlign = "right";
+        ctx.fillText(clip.toFixed(1) + " s", tx + tw, ty + 40);
+        ctx.textAlign = "center";
+        ctx.fillStyle = WAVE;
+        ctx.fillText("关键帧 ≈ " + keyTime.toFixed(2) + " s", kx, ty + 54);
+
+        var tip;
+        if (platform === "apple") {
+          tip = longPress
+            ? "正在播配对的 MOV。若只保留静图文件，这一幕就不会发生。"
+            : "浏览态只解码封面静图。MOV 还在，只是还没被长按叫醒。";
+        } else {
+          tip = longPress
+            ? "正在按 XMP 抽出文件尾部的嵌视频播放。"
+            : "浏览态只看静图段；嵌视频仍可能在文件里睡觉。";
+        }
+
+        readout.style.background = longPress ? TEAL_SOFT : SOFT;
+        readout.textContent =
+          (platform === "apple" ? "Apple 双文件" : "Android 单文件+XMP") +
+          " · 时长 " +
+          clip.toFixed(1) +
+          " s · τ=" +
+          tau.toFixed(2) +
+          "（封面约 " +
+          keyTime.toFixed(2) +
+          " s）· " +
+          (longPress ? "长按播放中。" : "仅显示封面。") +
+          tip;
+      }
+
+      function tick() {
+        if (pressEl.value === "1") {
+          phase = (phase + 0.012) % 1;
+        }
+        draw();
+        requestAnimationFrame(tick);
+      }
+
+      platformEl.addEventListener("change", draw);
+      clipEl.addEventListener("input", draw);
+      keyEl.addEventListener("input", draw);
+      pressEl.addEventListener("change", function () {
+        if (pressEl.value !== "1") phase = Number(keyEl.value);
+        draw();
+      });
+      window.addEventListener("resize", draw);
+      tick();
+    })();
+  </script>
+</body>
+</html>

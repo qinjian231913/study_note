@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 4 篇 · HLG：一条曲线照顾两拨观众</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        HDR · 亮暗与动图
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="03-pq.html">第 3 篇</a>
+        <a href="04-hlg.html" aria-current="page">第 4 篇</a>
+        <a href="05-hdr10-meta.html">第 5 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 4 篇 · 相对曲线 · 约 55 分钟</p>
+    <h1>HLG：一条曲线照顾两拨观众</h1>
+    <p class="lede">上一篇 PQ 把代码值钉到绝对 nit：母带说「这块要 1000 nit」，文件里就有对应的数字。这一篇换一把尺子：<strong>HLG（Hybrid Log-Gamma）</strong>。它不问「绝对几尼特」，而问「相对参考白亮多少倍」；曲线下半段长得像老伽马，上半段走对数留高光。广播和直播爱它，是因为<strong>同一路信号</strong>，老 SDR 电视往往还能凑合看，HDR 电视又能把窗外再「跳」出来。记住口诀：HLG 是相对，PQ 是绝对——不要混称。</p>
+    <div class="meta">
+      <span class="pill">先读：第 3 篇 · PQ</span>
+      <span class="pill">下一篇：HDR10 与元数据</span>
+      <span class="pill">相对光 · SDR 兼容 · 广播</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：一场直播，家里两台电视</a></li>
+        <li><a href="#what">白话：Hybrid = 伽马 + 对数拼起来</a></li>
+        <li><a href="#relative">相对场景光：代码不钉死 nit</a></li>
+        <li><a href="#compat">兼容意图：老电视也能「认脸」</a></li>
+        <li><a href="#broadcast">广播 / 直播为何爱它</a></li>
+        <li><a href="#vs-pq">和 PQ 选型对照（勿混称）</a></li>
+        <li><a href="#formula">公式（配人话）</a></li>
+        <li><a href="#try">交互：拧相对高光与屏峰</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：一场直播，家里两台电视</h2>
+    <p>想象一场球赛或晚会直播。导播只有<strong>一路</strong>上行信号要送出去。观众家里却可能有两种屏：</p>
+    <ul>
+      <li>客厅那台老电视：只会当普通 SDR 播；</li>
+      <li>卧室那台新电视：宣称支持 HDR。</li>
+    </ul>
+    <p>若片源走「纯 PQ + 严格绝对亮度」路线，老电视常常需要另做一条 SDR 版，或者播放器狠做色调映射——直播现场多一条母带、多一次转码，都贵、都慢、都容易翻车。</p>
+    <p>HLG 的设计野心就是：<strong>尽量让同一条码流，两种电视都能看</strong>。不是说 SDR 上看起来和 HDR 一样炸，而是「脸还能认、高光不立刻糊成灾」；HDR 端再按屏峰把高光展开。这和「一张增益图照顾新旧相册」有点亲戚味，但 HLG 是<strong>视频传递曲线</strong>，不是照片增益图——别和后面 UHDR 搅在一起。</p>
+    <div class="callout note">
+      <p>生活类比：餐厅出一份菜单，既要让小孩看得懂大字，又要让美食家看出食材档次。HLG 像一份「正文用大白话、附录用细字」的菜单——下半段照顾普通观众，上半段给 HDR 屏留层次。</p>
+    </div>
+
+    <h2 id="what">白话：Hybrid = 伽马 + 对数拼起来</h2>
+    <p><strong>HLG</strong>全称 <strong>Hybrid Log-Gamma</strong>（混合对数伽马）。BBC 与 NHK 一带推出来，后来写进 Rec.2100 的亮度半边选项（和 PQ 二选一打包，不是同一种曲线）。</p>
+    <p>拆开三个词：</p>
+    <ul>
+      <li><strong>Gamma（伽马）</strong>：老电视、老相机爱用的弯路。中间调好人眼，暗部抬一点。HLG 的<strong>下半段</strong>故意长得像这种熟悉感觉。</li>
+      <li><strong>Log（对数）</strong>：越亮，台阶挤得越密——适合塞高光。HLG 的<strong>上半段</strong>走对数，让太阳、灯珠、金属反光还能分出层次。</li>
+      <li><strong>Hybrid（混合）</strong>：不是两条曲线乱切，而是在「参考白」附近接起来：下面像伽马，上面像对数，中间尽量顺滑。</li>
+    </ul>
+    <p>教学上把「场景里正常白墙 / 漫反射白」叫做<strong>参考白</strong>，相对光记成 <code>E = 1</code>。HLG 把它编码到代码值大约 <strong>0.5</strong>（半满）。比白更亮的高光，走 <code>E &gt; 1</code>，一直可以到大约 <code>E ≈ 12</code>（约 1200% 那么「过曝」的余量，教学圆整）。</p>
+    <figure>
+      <img src="assets/figures/ch04_hybrid_shape.png" alt="HLG 曲线：下半 sqrt 上半对数，参考白在代码 0.5">
+      <figcaption>图 4-1　横轴是场景相对光 E（参考白 = 1），纵轴是 HLG 代码值。青色虚线交点：E=1 → 0.5。左下阴影是「像 SDR 伽马」的半边；右上阴影是「对数留高光」的半边。虚线是「若 sqrt 一直延伸」——高光会顶穿，所以必须改走对数。</figcaption>
+    </figure>
+    <p>盯图只记一句：<strong>半满代码不是「半亮屏幕」，而是「参考白」</strong>。剩下那半截码位，专门留给比白更亮的东西去跳。</p>
+
+    <h2 id="relative">相对场景光：代码不钉死 nit</h2>
+    <p>这是 HLG 和 PQ 最重要的分水岭。</p>
+    <p><strong>相对场景光</strong>：文件里的数字描述的是「相对参考白亮多少」，不是「这块像素必须在屏上发多少 nit」。同一段 HLG，在 400 nit 电视和 1000 nit 电视上，显示端会按屏峰再弯一次（系统伽马 / OOTF），让脸仍大致待在「纸白」量级，高光去吃余量。</p>
+    <p>对比上一篇的 PQ：代码值本身就在说绝对 nit——100 nit、1000 nit 对应固定节点。屏不够亮，就要色调映射把绝对目标压进盒子。</p>
+    <figure>
+      <img src="assets/figures/ch04_relative_scene.png" alt="左：HLG 相对流程；右：PQ 绝对流程对照">
+      <figcaption>图 4-2　左：摄像机相对亮暗 → HLG 代码 → 显示端再决定 nit。右：PQ 路线是母带先钉 nit，再编码。两边都是 Rec.2100 可选的亮度半边，但<strong>尺子类型不同</strong>，不要叫成同一种 HDR。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>口诀：HLG 问「相对谁更亮」；PQ 问「绝对几 nit」。以后看见「HDR 片源」，先问一句：它走的是相对曲线还是绝对曲线？</p>
+    </div>
+
+    <h2 id="compat">兼容意图：老电视也能「认脸」</h2>
+    <p>HLG 下半段像伽马，有一个很实际的后果：很多老 SDR 设备若<strong>不认识 HDR 标签</strong>，把 HLG 当普通信号硬播，画面常常仍然「能看」——脸不过分发灰、高光不立刻全糊（当然也不是调色师理想成片）。</p>
+    <p>这叫<strong>兼容设计意图</strong>，不是魔法保证：</p>
+    <ul>
+      <li>意图：同一路信号，SDR 观众有可接受的兜底；</li>
+      <li>不是：SDR 上看起来等于 HDR，或任何设备都色彩完美；</li>
+      <li>HDR 端：识别出 HLG 后，按屏峰展开高光，窗外才能真正「跳」。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch04_sdr_compat.png" alt="同一相对场景：SDR 粗看约100nit与HDR1000nit展开对比">
+      <figcaption>图 4-3　上：场景相对光（参考白 E=1 画成青色虚线）。下：同一信号「当 SDR 粗看」（陶土色，满白约 100 nit）与「HDR 展开到约 1000 nit」（青色）。注意参考白在 SDR 粗看里故意不顶满——半截码位要留给高光；HDR 端高光才真正爬高。</figcaption>
+    </figure>
+    <p>所以「兼容」在本笔记里的意思是：<strong>少做两套母带的工程折中</strong>，不是「画质在两种屏上完全一样」。PQ 片源丢给不懂 HDR 的老电视，通常更惨，往往必须另出 SDR 或依赖播放器狠映射。</p>
+
+    <h2 id="broadcast">广播 / 直播为何爱它</h2>
+    <p>广播台、体育直播、部分手机预览链路，时间紧、链路长、终端杂。HLG 对上这些痛点：</p>
+    <ol>
+      <li><strong>一路上行</strong>：现场切信、编码、上星 / 上云，少开一条「SDR 专用」管线。</li>
+      <li><strong>终端参差</strong>：观众有的是机顶盒老电视，有的是新 HDR 电视；相对 + 类伽马兜底，翻车面更小。</li>
+      <li><strong>少依赖静态峰值元数据</strong>：PQ/HDR10 常要靠 MaxCLL 一类纸条告诉播放器「内容有多亮」；HLG 相对体系里，显示端更多靠「我自己峰值多少」来展开。元数据故事放到下一篇细讲——这里先知道选型压力不同。</li>
+      <li><strong>制作习惯</strong>：摄像监视器按相对曝光（像传统伽马），对直播团队更熟。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch04_broadcast_why.png" alt="演播一路HLG经分发网络分给SDR与HDR两拨观众">
+      <figcaption>图 4-4　演播 / 现场 → 一路 HLG → 分发网络 → 分叉给 SDR 观众与 HDR 观众。直播怕的是同一场要喂两种电视，却来不及做两套母带。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>影院级长片、流媒体电影更常走 PQ / HDR10 家族，因为母带要钉绝对观感、要元数据精细控映射。直播晚会更常听到 HLG。舞台不同，尺子可以不同——这就是选型，不是谁「更 HDR」。</p>
+    </div>
+
+    <h2 id="vs-pq">和 PQ 选型对照（勿混称）</h2>
+    <p>Rec.2100 ≈ 大色域（Rec.2020）+（PQ <strong>或</strong> HLG）。两边都是合法的 HDR 传递曲线，但：</p>
+    <ul>
+      <li>不要说「HLG 就是 PQ 的一种」；</li>
+      <li>不要把 HLG 代码值当成「绝对多少 nit」去读；</li>
+      <li>不要假定「支持 HDR10」就等于「支持 HLG」（常见消费设备支持矩阵不同）。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch04_pq_hlg_compare.png" alt="HLG与PQ在尺子、参考白、SDR兼容、典型舞台上的对照表">
+      <figcaption>图 4-5　选型对照表。HLG：相对、参考白约代码 0.5、偏广播兼容。PQ：绝对 nit、节点固定、偏掌握作片源。口诀写在图底，建议背下来。</figcaption>
+    </figure>
+    <p>本篇之后读元数据（第 5 篇）时，你会发现 HDR10 家族默认绑的是 PQ 思路。HLG 广播链路有自己的标志与显示变换。先把「相对 / 绝对」钉死，后面才不会把标签贴纸贴错。</p>
+
+    <h2 id="formula">公式（配人话）</h2>
+    <p>场景相对光 <code>E</code>：参考白 = 1；高光可到约 12。HLG 光电转换（OETF，编码）教学用 BT.2100 节点：</p>
+    <p class="formula">E ≤ 1　→　E′ = 0.5 · √E</p>
+    <p>白话：暗部和中间调走平方根，长得像熟悉的伽马感。E=1 时 E′=0.5。</p>
+    <p class="formula">E &gt; 1　→　E′ = a · ln(E − b) + c</p>
+    <p>白话：比白更亮的部分改走对数，<code>a, b, c</code> 是标准里接缝用的常数（脚本里写死，不必默写）。目的是让高光仍有台阶，又在 E=1 处和上式贴住。</p>
+    <p>从代码值还原相对光（逆变换，自检用）：</p>
+    <p class="formula">E′ ≤ 0.5　→　E = (2E′)<sup>2</sup>　　；　　E′ &gt; 0.5　→　E = exp((E′ − c)/a) + b</p>
+    <p>白话：编码怎么弯进去，解码就怎么弯回来。往返应贴住——脚本 <code>self_check()</code> 会验。</p>
+    <p>显示端（教学示意，不是完整工业监视器模型）：</p>
+    <p class="formula">L<sub>display</sub> ≈ f(E, L<sub>peak</sub>, γ)</p>
+    <p>白话：相对光 E、本机屏峰、系统伽马 γ 一起决定屏上 nit。参考白附近仍想待在「纸白」量级；E&gt;1 的高光去分屏峰余量。γ 越大，高光相对中间调越「跳」。交互和脚本用的是同一套示意弯路。</p>
+
+    <h2 id="try">交互：拧相对高光与屏峰</h2>
+    <p>左图：HLG 编码曲线，竖线是参考白。右图：同一相对剖面，「SDR 粗看」与「HDR 展开」。拖<strong>场景高光倍数</strong>看上半对数吃不吃得下；拖<strong>HDR 屏峰</strong>看高光能跳多高；拖<strong>系统伽马</strong>看脸与高光的相对台阶。</p>
+    <div class="playground">
+      <canvas id="hlg-demo" class="demo stack" width="820" height="520" aria-label="HLG 交互：相对高光与屏峰"></canvas>
+      <div class="controls">
+        <label for="scene-peak">场景高光倍数（相对参考白）</label>
+        <input id="scene-peak" type="range" min="2" max="12" step="0.5" value="8">
+        <output id="scene-peak-out" for="scene-peak">8</output>
+
+        <label for="hdr-peak">HDR 屏峰值（nit）</label>
+        <input id="hdr-peak" type="range" min="200" max="2000" step="50" value="1000">
+        <output id="hdr-peak-out" for="hdr-peak">1000</output>
+
+        <label for="sys-gamma">系统伽马 γ</label>
+        <input id="sys-gamma" type="range" min="100" max="160" step="5" value="120">
+        <output id="sys-gamma-out" for="sys-gamma">1.20</output>
+
+        <label for="view-mode">右图画什么</label>
+        <select id="view-mode">
+          <option value="both">SDR 粗看 + HDR</option>
+          <option value="sdr">只看 SDR 粗看</option>
+          <option value="hdr">只看 HDR 展开</option>
+        </select>
+      </div>
+      <p id="hlg-readout" class="readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <p>在 <code>HDR/</code> 目录执行（不要提交 <code>.venv</code>）：</p>
+      <pre><code># Windows PowerShell
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; python code/ch04_hlg.py
+
+# 若有主题内 .venv
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch04_hlg.py</code></pre>
+      <p>成功时终端应打印多行「已保存 …/ch04_*.png」，最后一行是<strong>自检通过</strong>。课文图：</p>
+      <ul>
+        <li><code>ch04_hybrid_shape.png</code> — 混合曲线形状</li>
+        <li><code>ch04_relative_scene.png</code> — 相对 vs 绝对</li>
+        <li><code>ch04_sdr_compat.png</code> — 兼容意图剖面</li>
+        <li><code>ch04_broadcast_why.png</code> — 广播分发示意</li>
+        <li><code>ch04_pq_hlg_compare.png</code> — 选型对照</li>
+        <li><code>ch04_my_hlg.png</code> — 只受顶部「改这里」影响</li>
+      </ul>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <div class="callout try">
+      <p>只改 <code>code/ch04_hlg.py</code> 顶部这一段，再跑脚本，看 <code>ch04_my_hlg.png</code>：</p>
+      <pre><code># ===== 改这里 =====
+MY_SCENE_PEAK_REL = 8.0
+MY_HDR_PEAK = 1000.0
+MY_SYSTEM_GAMMA = 1.2
+# ==================</code></pre>
+      <ol>
+        <li>把 <code>MY_SCENE_PEAK_REL</code> 改成 <code>3</code>：左图曲线更短，高光对数段用得少；右图 HDR 高光跳得也弱。</li>
+        <li>改成 <code>12</code>：贴近教学上限，代码值更接近满码，HDR 曲线肩部更满。</li>
+        <li><code>MY_HDR_PEAK = 400</code>：右图青色峰值明显降低，但参考白附近不应跟着整体「乘 mixed」变脸——对照相对映射直觉。</li>
+        <li><code>MY_SYSTEM_GAMMA = 1.5</code>：高光相对中间调更跳；改回 <code>1.0</code> 更平、更闷。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. Hybrid Log-Gamma 里，「Hybrid」混合的是哪两段？参考白大约落在代码值多少？</summary>
+      <p>下半段像伽马（平方根），上半段走对数留高光。参考白（E=1）大约落在代码值 0.5——半满码位留给比白更亮的高光。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 「相对场景光」和 PQ 的「绝对 nit」差在哪一句？为什么不要混称？</summary>
+      <p>HLG 的代码描述相对参考白亮多少，显示端再按屏峰决定 nit；PQ 的代码节点直接对应绝对显示亮度。混称会让你用错尺子：把 HLG 当绝对 nit 读，或指望 PQ 在老电视上「自动兼容」。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. HLG 的「SDR 兼容」承诺的是什么？不承诺什么？</summary>
+      <p>承诺的是设计意图：老设备常能凑合认出脸、画面不立刻毁。不承诺 SDR 观感等于 HDR，也不保证所有设备色彩完美。HDR 端仍要识别 HLG 并按屏峰展开。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 为什么广播 / 直播常爱 HLG，而影院长片更常走 PQ？</summary>
+      <p>直播要一路信号喂参差终端、少两套母带、时间紧；HLG 相对 + 类伽马兜底更省事。长片掌握作更在乎绝对观感与精细色调映射/元数据，PQ 更合适。舞台不同，选型不同。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. Rec.2100 里 PQ 和 HLG 是什么关系？支持 HDR10 是否等于支持 HLG？</summary>
+      <p>Rec.2100 的亮度半边是 PQ 或 HLG 二选一打包，二者是并列选项，不是同一种曲线。支持 HDR10（通常 PQ + 静态元数据）不等于自动支持 HLG，设备矩阵要分开看。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>下一篇进入 HDR10 家族与元数据：MaxCLL / MaxFALL 白话，静态 vs 动态元数据，播放器怎么拿着纸条做色调映射。你会更清楚——为什么 PQ 路线特别依赖「内容有多亮」这张纸条，而 HLG 广播链路压力点不同。</p>
+    <p><a href="05-hdr10-meta.html">第 5 篇 · HDR10、HDR10+、杜比视界：元数据差在哪</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="03-pq.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="05-hdr10-meta.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GOLD = "#b8860b";
+      var PAPER = "#fffdf8";
+
+      var HLG_A = 0.17883277;
+      var HLG_B = 1.0 - 4.0 * HLG_A;
+      var HLG_C = 0.5 - HLG_A * Math.log(4.0 * HLG_A);
+
+      var canvas = document.getElementById("hlg-demo");
+      var peakRelEl = document.getElementById("scene-peak");
+      var hdrPeakEl = document.getElementById("hdr-peak");
+      var gammaEl = document.getElementById("sys-gamma");
+      var modeEl = document.getElementById("view-mode");
+      var peakRelOut = document.getElementById("scene-peak-out");
+      var hdrPeakOut = document.getElementById("hdr-peak-out");
+      var gammaOut = document.getElementById("sys-gamma-out");
+      var readout = document.getElementById("hlg-readout");
+
+      function hlgOetf(E) {
+        if (E <= 1) return 0.5 * Math.sqrt(Math.max(E, 0));
+        return HLG_A * Math.log(Math.max(E - HLG_B, 1e-12)) + HLG_C;
+      }
+
+      function sdrPreview(E) {
+        var Ep = Math.max(0, Math.min(1, hlgOetf(E)));
+        return Math.pow(Ep, 2.2) * 100;
+      }
+
+      function hlgOotf(E, Lw, gamma) {
+        var paperFrac = Math.min(100, 0.25 * Lw) / Lw;
+        var head = Math.max(1 - paperFrac, 1e-6);
+        if (E <= 1) {
+          return Math.min(paperFrac, Math.pow(Math.max(E, 0), gamma) * paperFrac) * Lw;
+        }
+        var excess = E - 1;
+        return (paperFrac + head * (excess / (excess + 3))) * Lw;
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 520;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function drawCurve(ctx, xs, ys, x0, y0, w, h, xMax, yMax, color, lw) {
+        var i, x, y;
+        ctx.beginPath();
+        for (i = 0; i < xs.length; i++) {
+          x = x0 + (xs[i] / xMax) * w;
+          y = y0 + h - (ys[i] / yMax) * h;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+      }
+
+      function buildScene(n, scenePeak) {
+        var E = new Float64Array(n);
+        var i, x, indoor, outdoor, blend;
+        for (i = 0; i < n; i++) {
+          x = i / (n - 1);
+          indoor = 0.25 + 0.35 * Math.pow(Math.sin(2 * Math.PI * 2.5 * x), 2);
+          outdoor = 1.1 + (scenePeak - 1.1) * Math.exp(-Math.pow(x - 0.72, 2) / (2 * 0.04 * 0.04));
+          outdoor += 0.35 * (scenePeak - 1) * Math.exp(-Math.pow(x - 0.55, 2) / (2 * 0.025 * 0.025));
+          blend = 1 / (1 + Math.exp(-(x - 0.42) * 22));
+          E[i] = Math.max(0.02, indoor * (1 - blend) + outdoor * blend);
+        }
+        return E;
+      }
+
+      function draw() {
+        var scenePeak = Number(peakRelEl.value);
+        var hdrPeak = Number(hdrPeakEl.value);
+        var gamma = Number(gammaEl.value) / 100;
+        var mode = modeEl.value;
+
+        peakRelOut.textContent = String(scenePeak);
+        hdrPeakOut.textContent = String(hdrPeak);
+        gammaOut.textContent = gamma.toFixed(2);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        var pad = 16;
+        var midGap = 18;
+        var leftW = Math.floor((W - pad * 2 - midGap) / 2);
+        var rightW = W - pad * 2 - midGap - leftW;
+        var plotY = 40;
+        var plotH = H - plotY - 36;
+
+        // —— 左：OETF ——
+        var N = 220;
+        var xs = new Float64Array(N);
+        var ys = new Float64Array(N);
+        var i, e;
+        for (i = 0; i < N; i++) {
+          e = (i / (N - 1)) * scenePeak;
+          xs[i] = e;
+          ys[i] = Math.max(0, Math.min(1.02, hlgOetf(e)));
+        }
+
+        var x0 = pad;
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("HLG 编码：相对光 → 代码", x0, 22);
+
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x0 + 0.5, plotY + 0.5, leftW - 1, plotH - 1);
+
+        // 分区底色
+        var xRef = x0 + (Math.min(1, scenePeak) / scenePeak) * leftW;
+        ctx.fillStyle = "rgba(14,107,102,0.08)";
+        ctx.fillRect(x0, plotY, Math.max(0, xRef - x0), plotH);
+        ctx.fillStyle = "rgba(194,77,40,0.08)";
+        ctx.fillRect(xRef, plotY, leftW - (xRef - x0), plotH);
+
+        drawCurve(ctx, xs, ys, x0, plotY, leftW, plotH, scenePeak, 1.05, WAVE, 2.4);
+
+        // 参考白十字
+        var yRef = plotY + plotH - (0.5 / 1.05) * plotH;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = TEAL;
+        ctx.beginPath();
+        ctx.moveTo(xRef, plotY);
+        ctx.lineTo(xRef, plotY + plotH);
+        ctx.moveTo(x0, yRef);
+        ctx.lineTo(x0 + leftW, yRef);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = TEAL;
+        ctx.beginPath();
+        ctx.arc(xRef, yRef, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = "11px sans-serif";
+        ctx.fillText("参考白 0.5", x0 + 6, Math.max(plotY + 14, yRef - 6));
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("0", x0, plotY + plotH + 14);
+        ctx.fillText("E=" + scenePeak, x0 + leftW - 36, plotY + plotH + 14);
+        ctx.fillText("E′", x0 + 4, plotY + 12);
+
+        // —— 右：显示剖面 ——
+        var rx0 = x0 + leftW + midGap;
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("同一剖面：显示端 nit", rx0, 22);
+        ctx.strokeStyle = "#e6dccb";
+        ctx.strokeRect(rx0 + 0.5, plotY + 0.5, rightW - 1, plotH - 1);
+
+        var scene = buildScene(280, scenePeak);
+        var sdrY = new Float64Array(scene.length);
+        var hdrY = new Float64Array(scene.length);
+        var maxY = 100;
+        for (i = 0; i < scene.length; i++) {
+          sdrY[i] = sdrPreview(scene[i]);
+          hdrY[i] = hlgOotf(scene[i], hdrPeak, gamma);
+          if (sdrY[i] > maxY) maxY = sdrY[i];
+          if (hdrY[i] > maxY) maxY = hdrY[i];
+        }
+        maxY = Math.max(maxY, hdrPeak * 0.2, 120);
+
+        function drawProfile(arr, color, lw) {
+          ctx.beginPath();
+          for (i = 0; i < arr.length; i++) {
+            var px = rx0 + (i / (arr.length - 1)) * rightW;
+            var py = plotY + plotH - (arr[i] / maxY) * plotH;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.strokeStyle = color;
+          ctx.lineWidth = lw;
+          ctx.stroke();
+        }
+
+        if (mode === "both" || mode === "sdr") drawProfile(sdrY, WAVE, 2.1);
+        if (mode === "both" || mode === "hdr") drawProfile(hdrY, TEAL, 2.3);
+
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = GOLD;
+        var y100 = plotY + plotH - (100 / maxY) * plotH;
+        ctx.beginPath();
+        ctx.moveTo(rx0, y100);
+        ctx.lineTo(rx0 + rightW, y100);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = GOLD;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("100 nit", rx0 + 6, Math.max(plotY + 12, y100 - 4));
+
+        // legend
+        var lx = rx0 + rightW - 130;
+        if (mode !== "hdr") {
+          ctx.fillStyle = WAVE;
+          ctx.fillRect(lx, plotY + 10, 12, 3);
+          ctx.fillStyle = INK;
+          ctx.font = "12px sans-serif";
+          ctx.fillText("SDR 粗看", lx + 16, plotY + 14);
+        }
+        if (mode !== "sdr") {
+          ctx.fillStyle = TEAL;
+          ctx.fillRect(lx, plotY + 26, 12, 3);
+          ctx.fillStyle = INK;
+          ctx.font = "12px sans-serif";
+          ctx.fillText("HDR 展开", lx + 16, plotY + 30);
+        }
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("室内", rx0, plotY + plotH + 14);
+        ctx.fillText("窗外", rx0 + rightW - 28, plotY + plotH + 14);
+
+        var codeAtPeak = hlgOetf(scenePeak);
+        var sdrAtWhite = sdrPreview(1);
+        var hdrAtWhite = hlgOotf(1, hdrPeak, gamma);
+        var hdrAtPeak = hlgOotf(scenePeak, hdrPeak, gamma);
+
+        readout.style.background = "#e5f3f1";
+        readout.textContent =
+          "参考白代码 ≈ " + hlgOetf(1).toFixed(2) +
+          "；场景峰 E=" + scenePeak + " → 代码 ≈ " + codeAtPeak.toFixed(2) +
+          "。SDR 粗看：白≈" + sdrAtWhite.toFixed(0) + " nit（不满屏，留给高光位）。" +
+          "HDR @" + hdrPeak + " nit、γ=" + gamma.toFixed(2) +
+          "：白≈" + hdrAtWhite.toFixed(0) + " nit，高光≈" + hdrAtPeak.toFixed(0) + " nit。" +
+          (scenePeak > 6
+            ? " 高光倍数大，对数段吃得更满。"
+            : " 高光倍数不大时，上半对数段较空。");
+      }
+
+      peakRelEl.addEventListener("input", draw);
+      hdrPeakEl.addEventListener("input", draw);
+      gammaEl.addEventListener("input", draw);
+      modeEl.addEventListener("change", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

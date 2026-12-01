@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 1 篇 · nit 与纸白：亮度尺子怎么用</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        HDR · 亮暗与动图
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="00-window.html">第 0 篇</a>
+        <a href="01-nits.html" aria-current="page">第 1 篇</a>
+        <a href="02-tonemap.html">第 2 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 1 篇 · 亮度尺子 · 约 45 分钟</p>
+    <h1>nit 与纸白：亮度尺子怎么用</h1>
+    <p class="lede">上一篇用窗户和外景看见「装不下」。这一篇先把尺子钉死：亮度常用单位叫 nit；SDR 教学上把「正常的白」大约钉在 100 nit；纸白 / 图形白是画面里白纸该有多亮；HDR 的高光是相对纸白再往上跳一截。它和色域那根「鲜不鲜」的轴是正交的——可以很鲜但不 HDR，也可以 HDR 但色域一般。</p>
+    <div class="meta">
+      <span class="pill">先读：第 0 篇 · 窗户和外景</span>
+      <span class="pill">下一篇：色调映射</span>
+      <span class="pill">100 nit · 纸白 · 两根轴</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：电视参数里的「尼特」是什么</a></li>
+        <li><a href="#nit">白话：nit = 坎德拉每平方米</a></li>
+        <li><a href="#sdr100">SDR 参考白约 100 nit</a></li>
+        <li><a href="#paper">纸白 / 图形白：正常的白钉在哪</a></li>
+        <li><a href="#pop">HDR 高光相对纸白「跳出来」</a></li>
+        <li><a href="#axes">与色域轴正交</a></li>
+        <li><a href="#formula">公式：单位与相对倍数</a></li>
+        <li><a href="#try">交互：拧纸白和峰值</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：电视参数里的「尼特」是什么</h2>
+    <p>买电视、读手机评测，常撞上这些句子：</p>
+    <ul>
+      <li>「峰值亮度 1200 尼特」；</li>
+      <li>「全屏亮度约 500 nit」；</li>
+      <li>「HDR 高光更刺眼」。</li>
+    </ul>
+    <p>三个地方都在说「亮」，但尺子到底是什么？100、400、1000 差在哪？「更亮」是指把整张图拧亮，还是只有太阳、灯珠、金属反光那一小块更亮？</p>
+    <p>若尺子没钉死，后面谈 PQ、色调映射、增益图都会飘：你以为在比「谁更 HDR」，其实在比「谁把参数写得吓人」。这一篇只做一件事——把亮度尺子和「纸白」这两个词钉牢，并和色域那根轴拆开。</p>
+    <div class="callout note">
+      <p>先记住一句：<strong>nit 量的是屏幕发出的光有多「刺」</strong>；纸白是「正常白纸」该落在尺子的哪一格；HDR 高光是相对纸白再往上跳，不是整页一起漂白。</p>
+    </div>
+
+    <h2 id="nit">白话：nit = 坎德拉每平方米</h2>
+    <p><strong>nit（尼特）</strong>是屏幕亮度的常用口语单位。正式写法是：</p>
+    <p class="formula">1 nit = 1 cd/m²</p>
+    <p>白话：一平方米的表面上，发出相当于 1 坎德拉的光。坎德拉（cd）是发光强度的单位；除以面积，就变成「这块屏有多亮」。</p>
+    <p>生活类比：你站在一块发光板上。板越大、同样总光量摊得越薄，单位面积就越不刺眼。nit 量的是「单位面积刺不刺眼」，不是整块屏一共发出多少流明。评测里写峰值亮度，多半是小窗测最亮那一块；全屏平均往往低一截——同一把尺子，测法不同，数字会差一截。</p>
+    <p>为什么 HDR 笔记爱用 nit，不爱只用「百分比」？因为百分比是相对的：文件里 100% 白，在不同显示器上可以是 80 nit，也可以是 300 nit。nit 是绝对亮度的口语尺子，方便说「大概亮到哪一档」。</p>
+    <figure>
+      <img src="assets/figures/ch01_nit_ruler.png" alt="竖直亮度尺子：暗部、约100 nit纸白、400与1000 nit高光示意">
+      <figcaption>图 1-1　把亮度竖着画成一把尺子。底下近黑，中间约 100 nit 是教学用的 SDR「白」，再往上是 HDR 常见的高光量级。数字是示意档位，不是某台电视的承诺书。</figcaption>
+    </figure>
+
+    <h2 id="sdr100">SDR 参考白约 100 nit</h2>
+    <p><strong>SDR（Standard Dynamic Range）</strong>是传统电视、电脑显示器那一套「标准动态范围」。口语里说「普通显示器」，多半指 SDR 链路。</p>
+    <p>本专题锁定一句教学约定（与大纲一致）：</p>
+    <p class="formula">SDR 参考白 ≈ 100 nit　　（教学圆整）</p>
+    <p>白话：在 SDR 世界里，编码里的「满格白」大致对应屏幕上大约 100 nit 那么亮。真实演播室、影院、消费屏会有校准差异；有人严谨写 80、100、120。本笔记<strong>一律圆整成约 100 nit</strong>，方便零基础对照，不在这里抠标准文档的小数。</p>
+    <p>为什么要有一个「参考白」？因为编码数字本身没有物理单位。说「代码值 1.0」，必须再约定：显示端把 1.0 渲染成多少 nit。SDR 把这个天花板钉得比较低；HDR 把天花板抬高，并允许画面里某些点远远超过「正常白」。</p>
+    <div class="callout note">
+      <p>看到「约 100 nit」请自动翻译：这是教学钉子，不是实验室证书。后面 PQ 篇会碰到 100 / 1000 nit 等节点，仍沿用这把教学尺子。</p>
+    </div>
+
+    <h2 id="paper">纸白 / 图形白：正常的白钉在哪</h2>
+    <p>光有尺子还不够。画面里有两种「白」，最容易搅在一起：</p>
+    <ol>
+      <li><strong>纸白（paper white）</strong>：一张白纸、一面白墙、界面上的「纯白背景」——看起来该是「正常的白」，刺眼但不该像焊枪。</li>
+      <li><strong>图形白 / 界面白</strong>：字幕、图标、网页背景那一类「我就是白」的元素。制作时往往对齐纸白，避免字比场景还刺眼。</li>
+    </ol>
+    <p>在 SDR 里，纸白几乎贴着天花板：白纸已经是满格，太阳和白纸抢同一层顶。在 HDR 里，纸白仍然可以停在大约一百 nit 量级（具体母版会定），但显示器允许更高亮度留给高光——于是「正常白」和「刺眼高光」终于能分开站。</p>
+    <p>类比：房间里台灯照着的白纸是纸白；窗外正午的反光是高光。SDR 像把窗帘拉上，两样都挤成「一片白」；HDR 像允许窗外那一小块继续更亮，纸上的字却还认得清。</p>
+
+    <h2 id="pop">HDR 高光相对纸白「跳出来」</h2>
+    <p>HDR 宣传常说「更亮」。零基础最容易听成：整张图拧亮一档。真正关键的感觉是：</p>
+    <p class="formula">高光相对纸白「跳出来」　≠　整图一起漂白</p>
+    <p>白话：白纸还是白纸；灯丝、铬合金反光、日落边缘可以比纸白高好几倍，眼睛才会觉得「哇，这块真的刺」。若把纸白也拧到上千 nit，字体会烫眼睛，场景反而失去层次。</p>
+    <figure>
+      <img src="assets/figures/ch01_paper_vs_specular.png" alt="左：SDR 白纸与太阳都挤在约100 nit；右：HDR 白纸仍在纸白，太阳更高一截">
+      <figcaption>图 1-2　左：SDR 里白纸和太阳抢同一层天花板，相对差几乎消失。右：HDR 保留纸白，把高光抬到更高——「跳出来」指的是相对差，不是全局曝光。</figcaption>
+    </figure>
+    <p>读图时抓住三句：</p>
+    <ul>
+      <li><strong>纸白是锚</strong>：先问「正常白在哪」，再问「高光高多少」。</li>
+      <li><strong>峰值亮度</strong>多半描述「最亮能到哪」，常是小面积；不等于整屏长时间都那么亮。</li>
+      <li>下一篇的色调映射，就是在「装不下」时，决定怎么把超高高光压回你这块屏还能显示的范围——但锚仍然是纸白与相对关系。</li>
+    </ul>
+
+    <h2 id="axes">与色域轴正交</h2>
+    <p>色域专题问：颜色盒子宽不宽、红绿蓝能有多鲜。那是<strong>色度平面</strong>上的事。</p>
+    <p>本专题问：同一场景最暗到最亮能拉开多远、屏幕用多少 nit 来重放。那是<strong>亮度轴</strong>上的事。</p>
+    <p>两根轴正交——像平面上的横轴和竖轴，可以独立变：</p>
+    <ul>
+      <li>可以有「广色域但不 HDR」的内容；</li>
+      <li>也可以有「HDR 但色域只到 Display P3」的设备；</li>
+      <li>宣传页爱捆着卖；读书时请拆开钉。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch01_two_axes.png" alt="横轴色域、竖轴nit，示意正交；SDR与HDR亮度柱对照">
+      <figcaption>图 1-3　横轴：色域（鲜不鲜）。竖轴：nit（亮不亮）。纸白是竖轴上的锚。Rec.2100 常把大色域和 HDR 曲线捆在一起，但概念上仍是两半。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>口诀：色域看横着的盒子；HDR 看竖着的尺子。本篇只认尺子和纸白；PQ / HLG 怎么把 nit 编进数字，留给第 3、4 篇。</p>
+    </div>
+
+    <h2 id="formula">公式：单位与相对倍数</h2>
+    <p>单位定义：</p>
+    <p class="formula">1 nit = 1 cd/m²</p>
+    <p>白话：尼特就是「坎德拉每平方米」的常用别名。看见 cd/m²，心里换成 nit 即可。</p>
+    <p>教学参考白：</p>
+    <p class="formula">L<sub>ref,SDR</sub> ≈ 100 nit</p>
+    <p>白话：SDR 满格白，教学上约等于 100 nit。后面对比「高了几倍」，默认除以这个锚。</p>
+    <p>相对纸白的倍数（高光有多「跳」）：</p>
+    <p class="formula">相对倍数 = L<sub>peak</sub> / L<sub>paper</sub></p>
+    <p>白话：峰值亮度 ÷ 纸白。例如纸白 100 nit、高光 1000 nit → 相对约 10 倍。倍数大，高光才容易相对纸白跳出来；倍数接近 1，就还是 SDR 味的「白到顶」。</p>
+    <p>再钉一句防误会：</p>
+    <p class="formula">峰值亮度 ↑　⇏　纸白必须一起 ↑</p>
+    <p>白话：屏能到 1000 nit，不代表界面白也要 1000 nit。好的 HDR 往往是：纸白稳住，高光去跳高。</p>
+
+    <h2 id="try">交互：拧纸白和峰值</h2>
+    <p>下面画布左边是亮度柱：暗部、纸白、峰值。右边读出相对倍数。拖两个滑块，看「跳出来」的感觉从哪来——先动峰值，再故意把纸白也拧高，对比整图漂白。</p>
+    <div class="playground">
+      <canvas id="nit-demo" class="demo stack" width="820" height="420" aria-label="纸白与峰值亮度交互示意"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="sdr">SDR 味（100 / 100）</button>
+        <button type="button" data-preset="mild">轻度 HDR（100 / 400）</button>
+        <button type="button" data-preset="hdr">常见示意（100 / 1000）</button>
+        <button type="button" data-preset="bleach">整图漂白（800 / 1000）</button>
+      </div>
+      <div class="controls">
+        <label for="paper">纸白（nit）</label>
+        <input id="paper" type="range" min="50" max="800" step="10" value="100">
+        <output id="paper-out" for="paper">100</output>
+        <label for="peak">峰值（nit）</label>
+        <input id="peak" type="range" min="100" max="2000" step="50" value="1000">
+        <output id="peak-out" for="peak">1000</output>
+      </div>
+      <p class="readout" id="nit-readout" aria-live="polite">拖动滑块，观察相对纸白的倍数。</p>
+    </div>
+    <p>建议顺序：</p>
+    <ul>
+      <li>点「SDR 味」：峰值贴着纸白，相对倍数 ≈ 1，高光跳不出来。</li>
+      <li>点「常见示意」：纸白 100、峰值 1000，倍数约 10——HDR 宣传里常说的「跳」。</li>
+      <li>点「整图漂白」：纸白也被拧到很高。峰值虽高，但相对倍数变小，白纸也刺眼——体会「锚歪了」。</li>
+      <li>自己把峰值拖回贴近纸白：无论绝对值多高，相对差没了，HDR 感觉就淡了。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd HDR
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch01_nits.py</code></pre>
+      <p>Windows PowerShell：</p>
+      <pre class="terminal"><code>cd HDR
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+python code/ch01_nits.py</code></pre>
+      <p>会重画 <code>ch01_nit_ruler.png</code>、<code>ch01_paper_vs_specular.png</code>、<code>ch01_two_axes.png</code>，以及你的 <code>ch01_my_ruler.png</code>。结尾打印纸白 / 峰值 / 相对倍数，并输出「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch01_nits.py"><code>code/ch01_nits.py</code></a>，只改文件顶部「改这里」里的 <code>MY_PAPER_WHITE</code>、<code>MY_PEAK</code>。课文三张对照图按固定参数重画，不跟这两个数走。</p>
+    <figure>
+      <img src="assets/figures/ch01_my_ruler.png" alt="改这里默认：纸白100 nit与峰值1000 nit的柱状对照">
+      <figcaption>图 1-4　改这里的默认：纸白 100 nit、峰值 1000 nit。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认 100 / 1000，确认相对约 10×，图注偏 HDR 味。</li>
+        <li>改成 <code>MY_PAPER_WHITE = 100</code>、<code>MY_PEAK = 100</code>。相对约 1×，应接近 SDR「白到顶」。</li>
+        <li>改成 <code>MY_PAPER_WHITE = 300</code>、<code>MY_PEAK = 1000</code>。绝对值仍高，但相对倍数变小——体会纸白锚一抬，高光就不那么「跳」。</li>
+        <li>再试 <code>MY_PEAK = 400</code>（纸白仍 100）。这是不少消费屏日常能摸到的量级示意。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 1 nit 等于什么？为什么 HDR 笔记爱用 nit 而不是只用「百分之百白」？</summary>
+      <p>1 nit = 1 cd/m²。百分比白是相对编码，不同显示器上可以对应完全不同的物理亮度；nit 给出绝对亮度的口语尺子，方便说「大约亮到哪一档」。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 本专题把 SDR 参考白钉在大约多少 nit？这是实验室精确值吗？</summary>
+      <p>约 100 nit，教学圆整。真实校准可能略有出入；笔记里不抠演播室小数，统一用这个钉子方便对照。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 纸白和高光差在哪？「HDR 更亮」该怎么理解才不容易误读？</summary>
+      <p>纸白是正常白纸 / 界面白该有多亮；高光是太阳、灯丝、镜面反光等可以比纸白更高的部分。HDR 关键的是高光相对纸白跳出来，不是把整张图一起拧亮。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 色域和 HDR（nit）是同一根轴吗？各问什么？</summary>
+      <p>不是，两根轴正交。色域问色度平面上盒子宽不宽、颜色鲜不鲜；HDR / nit 问亮度尺子长不长、明暗能拉多开。可以很鲜但不 HDR，也可以 HDR 但色域一般。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 峰值 1000 nit、纸白也 800 nit，和峰值 1000、纸白 100，哪种更像「高光跳出来」？为什么？</summary>
+      <p>后者。相对倍数 = 峰值 ÷ 纸白：1000/100≈10，而 1000/800≈1.25。纸白锚太高时，高光相对差变小，更容易变成「整页都刺眼」，而不是高光单独跳出来。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>尺子和纸白钉住以后，下一个现实问题是：场景动辄上千倍亮暗差，你的屏却装不下。怎么办？压高光、抬阴影，还是局部动刀——那就是<strong>色调映射</strong>。</p>
+    <p><a href="02-tonemap.html">第 2 篇 · 色调映射：大世界塞进小屏幕</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="00-window.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="02-tonemap.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fbf8f2";
+      var SOFT = "#fde8df";
+
+      var canvas = document.getElementById("nit-demo");
+      var paperEl = document.getElementById("paper");
+      var peakEl = document.getElementById("peak");
+      var paperOut = document.getElementById("paper-out");
+      var peakOut = document.getElementById("peak-out");
+      var readout = document.getElementById("nit-readout");
+
+      var PRESETS = {
+        sdr: { paper: 100, peak: 100 },
+        mild: { paper: 100, peak: 400 },
+        hdr: { paper: 100, peak: 1000 },
+        bleach: { paper: 800, peak: 1000 }
+      };
+
+      function draw() {
+        var paper = Number(paperEl.value);
+        var peak = Number(peakEl.value);
+        if (peak < paper) {
+          peak = paper;
+          peakEl.value = String(peak);
+        }
+        paperOut.textContent = String(paper);
+        peakOut.textContent = String(peak);
+
+        var ratio = paper > 0 ? peak / paper : 0;
+        var ctx = canvas.getContext("2d");
+        var w = canvas.width;
+        var h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, w, h);
+
+        var maxNit = 2000;
+        var chartLeft = 70;
+        var chartRight = 470;
+        var chartTop = 36;
+        var chartBottom = h - 48;
+        var chartH = chartBottom - chartTop;
+
+        function yOf(nit) {
+          return chartBottom - (nit / maxNit) * chartH;
+        }
+
+        // 网格
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        [0, 100, 400, 1000, 2000].forEach(function (n) {
+          var y = yOf(n);
+          ctx.beginPath();
+          ctx.moveTo(chartLeft, y);
+          ctx.lineTo(chartRight, y);
+          ctx.stroke();
+          ctx.fillStyle = MUTED;
+          ctx.font = "12px sans-serif";
+          ctx.textAlign = "right";
+          ctx.fillText(String(n), chartLeft - 8, y + 4);
+        });
+
+        // 暗部、纸白、峰值三根柱
+        var dark = Math.max(paper * 0.08, 8);
+        var bars = [
+          { x: 120, v: dark, c: MUTED, label: "暗部" },
+          { x: 230, v: paper, c: TEAL, label: "纸白" },
+          { x: 340, v: peak, c: WAVE, label: "峰值" }
+        ];
+        bars.forEach(function (b) {
+          var y = yOf(b.v);
+          ctx.fillStyle = b.c;
+          ctx.fillRect(b.x, y, 56, chartBottom - y);
+          ctx.fillStyle = INK;
+          ctx.font = "13px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(b.label, b.x + 28, chartBottom + 22);
+          ctx.fillStyle = b.c;
+          ctx.font = "12px sans-serif";
+          ctx.fillText(Math.round(b.v) + " nit", b.x + 28, y - 8);
+        });
+
+        // 纸白虚线
+        var yPaper = yOf(paper);
+        ctx.strokeStyle = TEAL;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(chartLeft, yPaper);
+        ctx.lineTo(chartRight, yPaper);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 右侧说明卡
+        ctx.fillStyle = SOFT;
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 2;
+        roundRect(ctx, 500, 48, 290, 300, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = INK;
+        ctx.font = "bold 16px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("相对纸白", 520, 88);
+        ctx.font = "bold 36px sans-serif";
+        ctx.fillStyle = WAVE;
+        ctx.fillText(ratio.toFixed(2) + "×", 520, 140);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "14px sans-serif";
+        var tip;
+        if (ratio < 1.2) {
+          tip = "接近 SDR：高光几乎贴着纸白天花板，跳不出来。";
+        } else if (ratio < 3) {
+          tip = "轻度 HDR：高光开始比纸白高一截。";
+        } else if (paper > 400) {
+          tip = "峰值不低，但纸白锚偏高——容易整页刺眼，相对差变小。";
+        } else {
+          tip = "HDR 味：纸白稳住，高光相对跳出来。";
+        }
+        wrapText(ctx, tip, 520, 180, 250, 22);
+
+        ctx.fillStyle = INK;
+        ctx.font = "13px sans-serif";
+        wrapText(
+          ctx,
+          "提示：先看倍数，再看绝对值。倍数 ≈ 峰值 ÷ 纸白。",
+          520,
+          280,
+          250,
+          20
+        );
+
+        readout.textContent =
+          "纸白 " +
+          paper +
+          " nit，峰值 " +
+          peak +
+          " nit，相对倍数 ≈ " +
+          ratio.toFixed(2) +
+          "×。" +
+          tip;
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+        var chars = text.split("");
+        var line = "";
+        for (var i = 0; i < chars.length; i++) {
+          var test = line + chars[i];
+          if (ctx.measureText(test).width > maxWidth && line) {
+            ctx.fillText(line, x, y);
+            line = chars[i];
+            y += lineHeight;
+          } else {
+            line = test;
+          }
+        }
+        if (line) ctx.fillText(line, x, y);
+      }
+
+      function applyPreset(name) {
+        var p = PRESETS[name];
+        if (!p) return;
+        paperEl.value = String(p.paper);
+        peakEl.value = String(p.peak);
+        draw();
+      }
+
+      paperEl.addEventListener("input", draw);
+      peakEl.addEventListener("input", draw);
+      document.querySelectorAll(".playground .actions button").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          applyPreset(btn.getAttribute("data-preset"));
+        });
+      });
+
+      draw();
+    })();
+  </script>
+</body>
+</html>

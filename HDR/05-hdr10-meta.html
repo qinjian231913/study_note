@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 5 篇 · HDR10、HDR10+、杜比视界：元数据差在哪</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        HDR · 亮暗与动图
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="04-hlg.html">第 4 篇</a>
+        <a href="05-hdr10-meta.html" aria-current="page">第 5 篇</a>
+        <a href="06-photo-vs-video.html">第 6 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 5 篇 · 纸条怎么贴 · 约 45 分钟</p>
+    <h1>HDR10、HDR10+、杜比视界：元数据差在哪</h1>
+    <p class="lede">前面讲过：播放器要把大世界塞进小屏幕，需要两把尺子——片源「有多亮」、屏幕「能多亮」。这一篇专门拆左边那把尺子：文件里那几行<strong>元数据</strong>。HDR10 整片贴一张静态纸条；HDR10+ 与杜比视界会按镜头换纸条。我们用白话讲清 MaxCLL / MaxFALL，以及播放器怎么据此做色调映射。杜比的私有码流不展开；色域三角交给「色域」专题接力。</p>
+    <div class="meta">
+      <span class="pill">先读：第 3–4 篇 · PQ / HLG</span>
+      <span class="pill">下一篇：照片 HDR ≠ 视频 HDR10</span>
+      <span class="pill">静态 · 动态 · MaxCLL</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一部 HDR 片，暗室为什么有时发闷？</a></li>
+        <li><a href="#what">白话：元数据 = 给播放器的「有多亮」纸条</a></li>
+        <li><a href="#max">MaxCLL / MaxFALL：尖峰与整帧晃眼程度</a></li>
+        <li><a href="#static">HDR10：整片一张静态纸条</a></li>
+        <li><a href="#dynamic">HDR10+ 与杜比视界：纸条跟着镜头换</a></li>
+        <li><a href="#player">播放器怎么据此色调映射</a></li>
+        <li><a href="#family">三家对照 + Rec.2100 接力一句</a></li>
+        <li><a href="#formula">公式（配人话）</a></li>
+        <li><a href="#try">交互：拖 MaxCLL 与屏峰，看映射松紧</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一部 HDR 片，暗室为什么有时发闷？</h2>
+    <p>你看一部 HDR10 电影。前面半小时是夜里对话，画面本该沉、稳；后半段突然烟花炸上天。奇怪的是：有些电视上，<strong>连前面的暗室也略发灰、发闷</strong>，好像整部片子都按「烟花那么亮」在小心翼翼地压。</p>
+    <p>这不是你眼睛的错。很多时候，播放器拿到的「片源有多亮」信息，是<strong>整部片子共用的一组数字</strong>。烟花把「全片最亮」抬到一千多 nit；暗室镜头其实只有一两百，但纸条还写着那串吓人的大数字——映射就可能压得偏狠。</p>
+    <p>若片子改用<strong>动态元数据</strong>（HDR10+ 或杜比视界常见做法），暗室可以贴「这一镜不亮」的纸条，烟花再贴「这一镜很炸」的纸条。同一块屏，观感会松很多。</p>
+    <figure>
+      <img src="assets/figures/ch05_sticky_note.png" alt="电影胶卷旁贴一张写着 MaxCLL 和 MaxFALL 的静态纸条">
+      <figcaption>图 5-1　生活类比：整部片子贴一张「有多亮」纸条。HDR10 就是这种静态贴法——烟花再亮，暗室也共用同一张。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>把元数据想成<strong>快递单上的重量备注</strong>。静态 = 整箱只写一个「最重可能到 50 公斤」；动态 = 每一件行李单独写重量。搬运工（播放器）按备注决定要不要用大力气——备注虚高，轻箱子也可能被扛得很别扭。</p>
+    </div>
+
+    <h2 id="what">白话：元数据 = 给播放器的「有多亮」纸条</h2>
+    <p><strong>元数据（metadata）</strong>：不是画面像素本身，而是<strong>描述画面</strong>的附加信息。HDR 视频里，和亮度相关的几行，专门告诉解码器 / 播放器：这份内容「打算」亮到什么量级。</p>
+    <p>和第 2 篇色调映射接起来：</p>
+    <ul>
+      <li><strong>像素 / PQ 代码值</strong>：每个点「现在」有多亮（第 3 篇的绝对尺子）。</li>
+      <li><strong>亮度元数据</strong>：整片或这一镜「大概用到了多高」的摘要，方便播放器<strong>不用逐像素先扫完全片</strong>，就能决定映射策略。</li>
+      <li><strong>屏幕能力</strong>：本机峰值多少 nit、是不是 HDR 模式。</li>
+    </ul>
+    <p>本篇只盯<strong>亮度轴</strong>上的纸条。色域（Rec.2020 三角多大）是另一张纸条，主战场在「色域」专题；两边在 Rec.2100 碰头，文末接力一句即可。</p>
+    <p>再分清两个词，后面就不混：</p>
+    <ul>
+      <li><strong>静态元数据</strong>：整部节目（或很长一段）共用同一组数。HDR10 核心就是这套。</li>
+      <li><strong>动态元数据</strong>：按场景、按镜头、甚至按帧换数组。HDR10+、杜比视界走这条路（实现细节不同，直觉一样）。</li>
+    </ul>
+
+    <h2 id="max">MaxCLL / MaxFALL：尖峰与整帧晃眼程度</h2>
+    <p>HDR10 纸条上最常被提到的两个亮度摘要：</p>
+    <ul>
+      <li><strong>MaxCLL</strong>（Maximum Content Light Level）：整份内容里，<strong>最亮那一个像素</strong>大概到多少 nit。像「尖峰电压」——灯丝、太阳反光、烟花芯，往往决定这个数。</li>
+      <li><strong>MaxFALL</strong>（Maximum Frame-Average Light Level）：先算每一帧的<strong>整帧平均亮度</strong>，再取这些平均值里的<strong>最大值</strong>。像「最晃眼那一帧有多亮」——满屏雪地可能 MaxFALL 很高；只有一颗像素亮、周围全黑，MaxCLL 可以很高但 MaxFALL 仍不大。</li>
+    </ul>
+    <p>教学直觉（圆整，不抠标准委员会的每一个例外）：</p>
+    <ul>
+      <li>通常 <strong>MaxCLL ≥ MaxFALL</strong>（尖峰不会比「最亮那一帧的平均」还低）。</li>
+      <li>MaxCLL 管「会不会有像素顶穿屏」；MaxFALL 管「整屏会不会平均太晃、电视电源 / 全局背光吃不消」一类的粗判断。</li>
+      <li>两者都是<strong>摘要</strong>，不是逐像素贴图。播放器还要结合本机峰值做色调映射（第 2 篇那套「塞登机箱」）。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch05_maxcll_maxfall.png" alt="左图标注最亮像素为 MaxCLL；右图柱状图展示各帧峰值与平均及 MaxFALL">
+      <figcaption>图 5-2　左：一帧里圈出最亮像素——MaxCLL 的直觉。右：假片各镜的峰值与平均；金色虚线是各帧平均里的最大者，即 MaxFALL 直觉。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>类比体检：MaxCLL 像「瞬时心率冲到过多少」；MaxFALL 像「某一整分钟平均心率最高到多少」。急救策略（映射）两者都要看，但不是同一件事。</p>
+    </div>
+
+    <h2 id="static">HDR10：整片一张静态纸条</h2>
+    <p><strong>HDR10</strong> 可以粗记成三块积木（本篇只深挖第三块）：</p>
+    <ol>
+      <li>传递曲线：PQ（ST 2084）——代码值钉到绝对 nit。</li>
+      <li>色域：通常按宽色域（Rec.2020 容器）送；真正三角多大，见色域专题。</li>
+      <li><strong>静态元数据</strong>：含掌握监视器信息，以及 MaxCLL、MaxFALL 等。</li>
+    </ol>
+    <p>静态的好处：简单、设备支持面广、开源生态友好。坏处正是开头的现象——<strong>纸条必须按全片最狠的那一镜来写</strong>。暗室、窗边、烟花共用同一天花板时，播放器为了烟花不糊白，可能对暗室也偏保守。</p>
+    <figure>
+      <img src="assets/figures/ch05_static_vs_dynamic.png" alt="上图静态 MaxCLL 横线压在所有镜头上；下图动态元数据跟随每镜峰值">
+      <figcaption>图 5-3　同一条假片时间轴。上：HDR10 静态 MaxCLL 钉在全片最高点，阴影区表示「纸条虚高」。下：动态元数据跟每镜峰值走——暗室轻压，烟花才狠压。</figcaption>
+    </figure>
+
+    <h2 id="dynamic">HDR10+ 与杜比视界：纸条跟着镜头换</h2>
+    <p><strong>HDR10+</strong>：在 HDR10 那条路上，加上<strong>动态元数据</strong>。直觉：每个场景（或更细）带自己的「这一段有多亮、建议怎么映射」说明。开放规范，不少电视厂支持。</p>
+    <p><strong>杜比视界（Dolby Vision）</strong>：同样是「动态」思路——映射可以按镜头 / 帧调整。它还有自己的层级、双层增强等<strong>私有细节</strong>；本篇<strong>不展开码流与授权</strong>。你只需要记住：和 HDR10+ 一样，核心卖点之一是<strong>纸条会换</strong>，不是整片焊死。</p>
+    <p>零基础只需会回答：</p>
+    <ul>
+      <li>静态 = 一张纸条管到底；动态 = 多张纸条跟着内容变。</li>
+      <li>动态更不容易「因为烟花而委屈暗室」。</li>
+      <li>能不能播，还取决于片源带没带、设备认不认——本篇讲原理，不作家电导购。</li>
+    </ul>
+    <div class="callout try">
+      <p>本篇边界：听到「杜比视界有增强层 / 私有编码」时，点头记「实现更复杂」，然后停住。亮度轴的教学目标到「动态元数据」白话即可。</p>
+    </div>
+
+    <h2 id="player">播放器怎么据此色调映射</h2>
+    <p>把第 2 篇的流程写具体一点：</p>
+    <ol>
+      <li>读出 MaxCLL（以及可能的 MaxFALL、掌握屏峰值）。动态格式则读<strong>当前镜</strong>的对应值。</li>
+      <li>问本机：HDR 峰值多少 nit？</li>
+      <li>若内容峰值 ≫ 屏峰：必须弯肩色调映射，高光进盒子，中间调尽量稳住。</li>
+      <li>若内容峰值 ≤ 屏峰：可以少压，甚至接近直通——高光更「跳」。</li>
+      <li>静态且 MaxCLL 被烟花抬很高时：即使当前是暗室，算法仍可能按「全片很亮」选型 → 发闷风险。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch05_player_pipeline.png" alt="片源元数据与屏峰箭头指向色调映射">
+      <figcaption>图 5-4　片源元数据 + 本机屏峰 → 色调映射。左边纸条不准或太粗，右边再聪明也只能猜。</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/figures/ch05_map_effect.png" alt="暗室镜头在静态高 MaxCLL 与本镜峰值两种映射下的曲线与条带对比">
+      <figcaption>图 5-5　故意拿一镜「其实不亮」的暗室：按全片静态 MaxCLL=1600 映射（陶土色）vs 按本镜真实峰值映射（青色）。同一屏峰，纸条不同，条带观感不同。</figcaption>
+    </figure>
+
+    <h2 id="family">三家对照 + Rec.2100 接力一句</h2>
+    <figure>
+      <img src="assets/figures/ch05_family_compare.png" alt="HDR10、HDR10+、杜比视界在元数据静态或动态上的对照表">
+      <figcaption>图 5-6　对照只抓「纸条会不会换」。杜比视界的私有层点到为止；色域细节请到色域专题。</figcaption>
+    </figure>
+    <p><strong>Rec.2100</strong> = 宽色域（与 Rec.2020 同一套原色叙事）+ HDR 传递曲线（PQ 或 HLG）。本专题主攻亮度轴与 PQ/HLG/元数据；<strong>色度三角、P3 / Rec.2020 覆盖</strong>请到「色域」专题接力——两边都会提到 Rec.2100，但公式与交互重心不同。</p>
+    <p>也请和后面照片篇划清：手机「HDR 照片」、Ultra HDR 增益图，<strong>不是</strong>电视 HDR10 那条片源链。名字都叫 HDR，管子完全不同——下一篇专门拆。</p>
+
+    <h2 id="formula">公式（配人话）</h2>
+    <p>MaxCLL（概念式，单位 nit / cd/m²）：</p>
+    <p class="formula">MaxCLL ≈ max<sub>全片像素</sub>(L)</p>
+    <p>白话：把整部片子所有像素的亮度扫一遍（实际制作里按标准采样与量化），取最大那个。纸条上的「尖峰」。</p>
+    <p>MaxFALL（概念式）：</p>
+    <p class="formula">MaxFALL ≈ max<sub>帧 f</sub>( mean<sub>像素∈f</sub>(L) )</p>
+    <p>白话：每一帧先算平均亮度，再在这些平均值里取最大。满屏亮的那一帧会把它抬高；只有一颗星很亮时，它往往远小于 MaxCLL。</p>
+    <p>教学用映射松紧（脚本里的示意，不是电视厂秘方）。令屏峰为 L<sub>display</sub>，纸条上的内容峰为 L<sub>content</sub>（静态就用 MaxCLL，动态就用本镜峰值）：</p>
+    <p class="formula">ratio = max(L<sub>content</sub> / L<sub>display</sub>, 1)</p>
+    <p class="formula">肩锚点 mid′ = mid · (0.55 + 0.45 · min(ratio, 4))</p>
+    <p>白话：内容比屏亮得越多，肩弯得越早——播放器更「胆小」。动态元数据让 L<sub>content</sub> 能随镜头变小，暗室就不会永远被烟花的 MaxCLL 绑架。</p>
+
+    <h2 id="try">交互：拖 MaxCLL 与屏峰，看映射松紧</h2>
+    <p>画布上方是一条「当前镜头」亮度剖面（陶土色）和映射结果（青色）。下方时间轴：灰点是各镜真实峰值；金色虚线是你拖的<strong>静态 MaxCLL</strong>；青色点是「动态」时跟镜头走的纸条。切换模式，看暗室镜被压得有多闷。</p>
+    <div class="playground">
+      <canvas id="meta-demo" class="demo stack" width="820" height="540" aria-label="元数据与色调映射交互"></canvas>
+      <div class="controls">
+        <label for="mode-meta">元数据模式</label>
+        <select id="mode-meta">
+          <option value="static">静态（HDR10 示意）</option>
+          <option value="dynamic" selected>动态（HDR10+ / 杜比示意）</option>
+        </select>
+        <label for="max-cll">静态 MaxCLL（nit）</label>
+        <input id="max-cll" type="range" min="200" max="4000" step="50" value="1600">
+        <output id="max-cll-out" for="max-cll">1600</output>
+        <label for="disp-peak">屏峰值（nit）</label>
+        <input id="disp-peak" type="range" min="100" max="1000" step="20" value="400">
+        <output id="disp-peak-out" for="disp-peak">400</output>
+        <label for="scene-idx">当前镜头</label>
+        <input id="scene-idx" type="range" min="0" max="7" step="1" value="2">
+        <output id="scene-idx-out" for="scene-idx">3</output>
+      </div>
+      <p id="meta-readout" class="readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <p>在 <code>HDR/</code> 目录执行（Windows PowerShell 示例）：</p>
+      <pre>$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; python code/ch05_hdr10_meta.py</pre>
+      <p>若使用主题内虚拟环境，把 <code>python</code> 换成 <code>.venv\Scripts\python.exe</code>。成功时终端应打印各图路径，最后一行<strong>自检通过</strong>。图写入 <code>assets/figures/ch05_*.png</code>。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <div class="callout try">
+      <p>打开 <code>code/ch05_hdr10_meta.py</code> 顶部的 <code># ===== 改这里 =====</code>：</p>
+      <ul>
+        <li><code>MY_MAX_CLL</code>：整片静态尖峰。拉到 2000+，看暗室映射是否更闷。</li>
+        <li><code>MY_MAX_FALL</code>：最晃眼那一帧的平均（图上作参考线；教学上应 ≤ MaxCLL）。</li>
+        <li><code>MY_DISPLAY_PEAK</code>：本机屏峰。升高后，同样 MaxCLL 会「没那么可怕」。</li>
+        <li><code>MY_SCENE_PEAK</code>：某一镜自己的峰值，模拟动态纸条。</li>
+      </ul>
+      <p>只影响 <code>ch05_my_meta.png</code>。改完重新跑脚本，对照课文图。</p>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 元数据和像素数据差在哪？播放器为什么需要 MaxCLL 这类摘要？</summary>
+      <p>元数据是描述信息，不是每个像素的颜色本身。MaxCLL 等摘要让播放器快速知道「内容尖峰大概到哪」，好和本机屏峰对比，决定色调映射压多重——不必先把全片逐像素扫完再决定策略。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 用一句话区分 MaxCLL 和 MaxFALL。</summary>
+      <p>MaxCLL 看整片最亮的那一颗像素（尖峰）；MaxFALL 先对每帧求平均亮度，再取这些平均里的最大值（最晃眼那一帧有多亮）。尖峰高不等于整帧都晃。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. HDR10 的「静态」会带来什么观感副作用？HDR10+ / 杜比视界动态纸条如何缓解？</summary>
+      <p>静态必须按全片最亮来写纸条，暗室等低亮度镜头也可能被按「很亮」来压，显得发闷。动态元数据按镜或按帧换纸条，暗室可轻压、烟花再狠压。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 屏峰 400 nit，片源 MaxCLL = 1000，播放器大概会怎样？若 MaxCLL 降到 350 呢？</summary>
+      <p>1000 ≫ 400：必须色调映射，高光弯进盒子，否则易糊白。降到 350 ≤ 400：可以少压甚至接近直通，高光更接近片源意图。动态格式则看「当前镜」的峰值，不必永远用全片 MaxCLL。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 本篇为什么不讲杜比私有码流？Rec.2100 和色域专题怎么分工？</summary>
+      <p>教学目标停在「动态元数据」白话；私有增强层与授权细节不增加零基础理解亮度轴。Rec.2100 = 宽色域 + HDR 曲线：本专题主攻亮度 / PQ·HLG / 元数据，色度三角交给色域专题接力。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>视频这条 HDR10 家族告一段落。下一篇拆名字：手机里的「HDR 照片」和电视 HDR10<strong>不是</strong>同一套管线，并引出静图增益图思路。</p>
+    <p><a href="06-photo-vs-video.html">第 6 篇 · 照片 HDR ≠ 视频 HDR10</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="04-hlg.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="06-photo-vs-video.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GOLD = "#b8860b";
+      var PAPER = "#fffdf8";
+      var SOFT = "#fde8df";
+
+      var canvas = document.getElementById("meta-demo");
+      var modeEl = document.getElementById("mode-meta");
+      var cllEl = document.getElementById("max-cll");
+      var peakEl = document.getElementById("disp-peak");
+      var sceneEl = document.getElementById("scene-idx");
+      var cllOut = document.getElementById("max-cll-out");
+      var peakOut = document.getElementById("disp-peak-out");
+      var sceneOut = document.getElementById("scene-idx-out");
+      var readout = document.getElementById("meta-readout");
+
+      var scenePeaks = [180, 420, 950, 1100, 260, 700, 1600, 320];
+      var sceneFalls = [40, 90, 220, 310, 55, 160, 380, 70];
+      var labels = ["暗室", "窗边", "烟花前", "烟花", "走廊", "车灯", "爆炸", "尾声"];
+
+      var N = 320;
+      var profile = new Float64Array(N);
+
+      function buildProfile(peak) {
+        var i, x, base, hi;
+        for (i = 0; i < N; i++) {
+          x = i / (N - 1);
+          base = 22 + 40 * Math.pow(Math.sin(2 * Math.PI * 2.2 * x), 2);
+          hi = Math.exp(-Math.pow(x - 0.7, 2) / (2 * 0.04 * 0.04));
+          profile[i] = Math.max(1, base + (peak - 35) * hi);
+        }
+      }
+
+      function softMap(L, displayPeak, contentPeak) {
+        var peak = displayPeak;
+        var cpeak = Math.max(contentPeak, 1);
+        var white = 100;
+        var targetWhite = Math.min(100, peak * 0.9);
+        var headroom = Math.max(peak - targetWhite, 1e-6);
+        var ratio = Math.max(cpeak / Math.max(peak, 1e-6), 1);
+        var mid = 120 * (0.55 + 0.45 * Math.min(ratio, 4));
+        if (L <= white) {
+          return Math.max(0, Math.min(peak, (L / white) * targetWhite));
+        }
+        var excess = L - white;
+        return Math.max(0, Math.min(peak, targetWhite + headroom * (excess / (excess + mid))));
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 540;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function drawCurve(ctx, ys, x0, y0, w, h, yMax, color, lw) {
+        var i, x, y;
+        ctx.beginPath();
+        for (i = 0; i < ys.length; i++) {
+          x = x0 + (i / (ys.length - 1)) * w;
+          y = y0 + h - (ys[i] / yMax) * h;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+      }
+
+      function draw() {
+        var mode = modeEl.value;
+        var maxCll = Number(cllEl.value);
+        var disp = Number(peakEl.value);
+        var idx = Number(sceneEl.value);
+        var truePeak = scenePeaks[idx];
+        var trueFall = sceneFalls[idx];
+        var contentPeak = mode === "static" ? maxCll : truePeak;
+
+        cllOut.textContent = String(maxCll);
+        peakOut.textContent = String(disp);
+        sceneOut.textContent = String(idx + 1) + " · " + labels[idx];
+
+        buildProfile(truePeak);
+        var mapped = new Float64Array(N);
+        var i;
+        var outMax = 0;
+        for (i = 0; i < N; i++) {
+          mapped[i] = softMap(profile[i], disp, contentPeak);
+          if (mapped[i] > outMax) outMax = mapped[i];
+        }
+
+        var yMax = Math.max(truePeak, maxCll, disp, 200) * 1.08;
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        var plotX = 52;
+        var plotW = W - plotX - 16;
+        var plotY = 34;
+        var plotH = Math.floor(H * 0.48);
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(
+          "镜头「" + labels[idx] + "」剖面 → 用 " + (mode === "static" ? "静态 MaxCLL" : "本镜峰值") + " 映射",
+          16,
+          22
+        );
+
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(plotX + 0.5, plotY + 0.5, plotW - 1, plotH - 1);
+
+        var peakY = plotY + plotH - (disp / yMax) * plotH;
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = GOLD;
+        ctx.beginPath();
+        ctx.moveTo(plotX, peakY);
+        ctx.lineTo(plotX + plotW, peakY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = GOLD;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("屏峰 " + disp, plotX + 6, Math.max(plotY + 12, peakY - 4));
+
+        drawCurve(ctx, profile, plotX, plotY, plotW, plotH, yMax, WAVE, 2);
+        drawCurve(ctx, mapped, plotX, plotY, plotW, plotH, yMax, TEAL, 2.4);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("0", plotX - 18, plotY + plotH);
+        ctx.fillText(String(Math.round(yMax)), plotX - 40, plotY + 10);
+
+        ctx.fillStyle = WAVE;
+        ctx.fillRect(plotX + plotW - 168, plotY + 8, 12, 4);
+        ctx.fillStyle = INK;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("场景", plotX + plotW - 150, plotY + 14);
+        ctx.fillStyle = TEAL;
+        ctx.fillRect(plotX + plotW - 168, plotY + 22, 12, 4);
+        ctx.fillStyle = INK;
+        ctx.fillText("映射结果", plotX + plotW - 150, plotY + 28);
+
+        // timeline
+        var tlY = plotY + plotH + 28;
+        var tlH = Math.max(90, H - tlY - 36);
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("假片时间轴：各镜峰值 vs 纸条", plotX, tlY + 4);
+
+        var axisY = tlY + tlH - 28;
+        var topY = tlY + 18;
+        var tlMax = Math.max.apply(null, scenePeaks.concat([maxCll, disp]));
+        ctx.strokeStyle = "#e6dccb";
+        ctx.beginPath();
+        ctx.moveTo(plotX, axisY);
+        ctx.lineTo(plotX + plotW, axisY);
+        ctx.stroke();
+
+        // static line
+        var staticY = axisY - (maxCll / tlMax) * (axisY - topY - 8);
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = GOLD;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(plotX, staticY);
+        ctx.lineTo(plotX + plotW, staticY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = GOLD;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("静态 MaxCLL " + maxCll, plotX + 4, Math.max(topY + 12, staticY - 4));
+
+        var n = scenePeaks.length;
+        for (i = 0; i < n; i++) {
+          var cx = plotX + ((i + 0.5) / n) * plotW;
+          var py = axisY - (scenePeaks[i] / tlMax) * (axisY - topY - 8);
+          var active = i === idx;
+          ctx.beginPath();
+          ctx.arc(cx, py, active ? 7 : 5, 0, Math.PI * 2);
+          ctx.fillStyle = mode === "dynamic" ? TEAL : MUTED;
+          ctx.fill();
+          if (active) {
+            ctx.strokeStyle = WAVE;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.fillStyle = SOFT;
+            ctx.fillRect(cx - 22, axisY + 6, 44, 16);
+          }
+          ctx.fillStyle = INK;
+          ctx.font = "10px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(labels[i], cx, axisY + 18);
+        }
+        ctx.textAlign = "left";
+
+        var gap = contentPeak - truePeak;
+        var mood =
+          mode === "static" && gap > 200
+            ? "静态纸条比本镜高一截，映射偏保守，暗室易发闷。"
+            : mode === "dynamic"
+              ? "动态纸条跟本镜走，压多少更贴这一镜。"
+              : "静态纸条与本镜接近，或本镜本身就是尖峰镜。";
+
+        readout.style.background = mode === "static" && gap > 200 ? SOFT : "#e5f3f1";
+        readout.textContent =
+          "模式「" +
+          (mode === "static" ? "静态 HDR10 示意" : "动态示意") +
+          "」。本镜真实峰 ≈ " +
+          truePeak +
+          " nit，帧均 ≈ " +
+          trueFall +
+          "；用于映射的内容峰 = " +
+          Math.round(contentPeak) +
+          "；屏峰 " +
+          disp +
+          "；映射后峰 ≈ " +
+          outMax.toFixed(0) +
+          " nit。" +
+          mood;
+      }
+
+      modeEl.addEventListener("change", draw);
+      cllEl.addEventListener("input", draw);
+      peakEl.addEventListener("input", draw);
+      sceneEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>
