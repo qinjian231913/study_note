@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 5 篇 · Rec.2020：超大三角，多数屏装不满</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        色域 · 颜色的盒子
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="04-display-p3.html">第 4 篇</a>
+        <a href="05-rec2020.html" aria-current="page">第 5 篇</a>
+        <a href="06-white-transfer.html">第 6 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 5 篇 · 超大盒子 · 约 50 分钟</p>
+    <h1>Rec.2020：超大三角，多数屏装不满</h1>
+    <p class="lede">上一篇看到 Display P3 已经比 sRGB 大一号。这一篇把盒子再放大：Rec.2020（常和 UHDTV / HDR 片源标签一起出现）。三角几乎贴到马蹄边上，绿原色几乎在光谱上——可是多数消费屏装不满。片源常按 2020 编码，再映射到你的设备。</p>
+    <div class="meta">
+      <span class="pill">先读：第 4 篇 · Display P3</span>
+      <span class="pill">下一篇：白点与传递曲线</span>
+      <span class="pill">原色锁定 · D65</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：片源写 2020，屏却是 P3</a></li>
+        <li><a href="#what">白话：Rec.2020 是什么盒子</a></li>
+        <li><a href="#primaries">锁定原色：绿几乎贴在光谱上</a></li>
+        <li><a href="#compare">三层三角：sRGB → P3 → 2020</a></li>
+        <li><a href="#screen">多数屏装不满，怎么办</a></li>
+        <li><a href="#label">点到 UHDTV / HDR 标签（不展开 PQ）</a></li>
+        <li><a href="#try">交互：看点落在哪一层盒子里</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：片源写 2020，屏却是 P3</h2>
+    <p>打开一部 4K / HDR 电影的媒体信息，色彩空间一栏常写着 <strong>BT.2020</strong> 或 <strong>Rec.2020</strong>。你的手机、笔记本宣传页却写 Display P3。电视菜单可能写「广色域」，实测又够不着 2020 的绿。</p>
+    <p>这不矛盾。可以想成：</p>
+    <ul>
+      <li><strong>片源</strong>按超大颜料盒记账——数字按 Rec.2020 的红绿蓝约定写。</li>
+      <li><strong>屏幕</strong>手里只有中号或小号颜料盒——P3 或 sRGB。</li>
+      <li>播放器 / 显示器芯片要把「大盒子里的颜色」压进「小盒子装得下」的范围。这一步叫色域映射（第 8 篇细讲）。</li>
+    </ul>
+    <p>所以你看到的往往不是「2020 原色原汁原味打到眼睛上」，而是「按 2020 写的票，在你这块屏上尽量诚实重演」。票很大，柜台货架更小——店员必须改配方。</p>
+    <div class="callout note">
+      <p>本篇主攻色度方向的「盒子有多大」。亮度拉多高、PQ / HLG 曲线怎么算，本专题只点名，不展开公式（第 9 篇会区分色域轴与亮度轴）。</p>
+    </div>
+
+    <h2 id="what">白话：Rec.2020 是什么盒子</h2>
+    <p>Rec.2020 是 ITU-R 给超高清电视（UHDTV）定的一套色彩相关标准里的<strong>色度部分</strong>。口语里常说「2020 色域」：三个原色钉在 CIE 1931 xy 图上，连成一个很大的三角形。</p>
+    <p>和前面两篇对齐：</p>
+    <ul>
+      <li><strong>sRGB / Rec.709</strong>：日常网页、多数旧显示器、高清视频的小盒子。</li>
+      <li><strong>Display P3</strong>：手机、笔记本常说的广色域，中号盒子。</li>
+      <li><strong>Rec.2020</strong>：UHDTV / 许多 HDR 片源用的大盒子。</li>
+    </ul>
+    <p>白点仍是本专题默认的 <strong>D65</strong>：<code>(0.3127, 0.3290)</code>。和 sRGB、Display P3 同一盏「白天日光」白，比色域边界时先不用纠结白点搬家。</p>
+    <p>类比：仓库进货按「特大号货架」编号（片源标签写 2020）；你家客厅只有中号柜子（P3 屏）。货还是那批货，摆上柜之前得重新码垛。</p>
+
+    <h2 id="primaries">锁定原色：绿几乎贴在光谱上</h2>
+    <p>本专题把 Rec.2020 的三个原色钉死如下（CIE 1931 xy），正文、脚本、自检共用，不要另算一套：</p>
+    <p class="formula">R = (0.708, 0.292)，　G = (0.170, 0.797)，　B = (0.131, 0.046)</p>
+    <p>白话：红钉子更靠光谱红端；绿钉子几乎贴在马蹄上沿（光谱轨迹）；蓝也更靠外。三钉一连，三角比 P3 再胀一圈。</p>
+    <p>「几乎在光谱上」是什么意思？光谱轨迹上的点，可以想成「某种单色光」——纯度最高、最「浓」的那一类色度。绿原色若贴在轨迹上，等于说：标准希望你的绿灯原料接近一种近乎单色的绿。真实消费级面板很难做出这么纯的绿，所以<strong>标准三角很大，设备三角往往更小</strong>。</p>
+    <figure>
+      <img src="assets/figures/ch05_green_on_locus.png" alt="全图与放大绿端：sRGB、P3、Rec.2020 的绿原色逐步靠近光谱轨迹">
+      <figcaption>图 5-1　左：三层三角。右：放大绿端。sRGB 绿在内侧，P3 绿更靠外，Rec.2020 绿几乎贴在光谱轨迹上。贴边 = 原料约定很「纯」；多数屏做不到，这正是「装不满」的物理原因之一。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>和 Display P3 对照记：P3 绿是 <code>(0.265, 0.690)</code>，2020 绿是 <code>(0.170, 0.797)</code>。y 更大、更靠上沿——图上一眼能看出「绿钉子往光谱上挪」。</p>
+    </div>
+
+    <h2 id="compare">三层三角：sRGB → P3 → 2020</h2>
+    <p>把第 2 篇那张马蹄再摊开，只强调一层比一层大：</p>
+    <figure>
+      <img src="assets/figures/ch05_three_triangles.png" alt="CIE xy 上叠加 sRGB、Display P3、Rec.2020 三个色域三角">
+      <figcaption>图 5-2　陶土色 sRGB，青色 Display P3，深蓝 Rec.2020。白点 D65 落在三个三角内部。平面面积：sRGB &lt; P3 &lt; 2020（面积好用，仍不是感知鲜艳比例）。</figcaption>
+    </figure>
+    <p>读图时抓住三句：</p>
+    <ul>
+      <li>sRGB 的三颗钉子都在 2020 里面；P3 的绿、蓝也在里面。整体上看，2020 仍是最大的一层。</li>
+      <li>有个小例外值得记：Display P3 的<strong>红</strong> <code>(0.680, 0.320)</code> 会略微探出 Rec.2020 三角——不是「中号一定被大号严格包住」。主战场仍是 2020 多出来的那一大圈<strong>鲜绿</strong>。</li>
+      <li>你的屏若只有 P3，2020 多出来的色度硬件调不出来，只能映射（压缩、裁切等）。</li>
+    </ul>
+    <p class="formula">设备能装 ≈ 设备原色三角　∩　片源色度</p>
+    <p>白话：片源写了很大的范围，不等于屏幕点得亮。真正进眼睛的，是「片源要的」和「设备装得下」的交集；外面那圈要靠映射收进来。</p>
+
+    <h2 id="screen">多数屏装不满，怎么办</h2>
+    <p>宣传语有时写「支持 Rec.2020」。要拆开听：</p>
+    <ul>
+      <li><strong>能解码 2020 标签的内容</strong>：播放链路认识这个色彩空间名字，知道怎么解释数字——多数现代设备做得到。</li>
+      <li><strong>面板色域覆盖接近 2020</strong>：红绿蓝灯真的够纯、三角真的够大——消费级里很少见，专业监视器 / 某些高端投影更常见。</li>
+    </ul>
+    <p>日常路径更像流水线：</p>
+    <figure>
+      <img src="assets/figures/ch05_map_pipeline.png" alt="片源 Rec.2020 编码经色域映射到设备 P3 或 sRGB 的示意流程">
+      <figcaption>图 5-3　片源按 Rec.2020 编码 → 色域映射 → 落到设备常见的 P3 / sRGB 盒子。本图不谈 PQ 曲线；只钉「大标签进小柜子要重码」这件事。</figcaption>
+    </figure>
+    <p>映射时常见观感：最狠的绿稍微收一点、整体仍比「按 sRGB 误读」好看——因为流程知道源是 2020、目标是 P3，会尽量保住相对关系。若标签错了（把 2020 当 sRGB 硬显示），颜色会整体发闷或发飘。第 8、第 10 篇会拆「怎么压」和「标签错了会怎样」。</p>
+
+    <h2 id="label">点到 UHDTV / HDR 标签（不展开 PQ）</h2>
+    <p>媒体信息里，这几个词常捆在一起出现，容易搅成一锅：</p>
+    <ul>
+      <li><strong>UHDTV / 4K / 8K</strong>：主要说像素多少（分辨率）。</li>
+      <li><strong>Rec.2020 / BT.2020</strong>：主要说色度盒子多大（本篇）。</li>
+      <li><strong>HDR10 / HLG / Dolby Vision 等</strong>：还牵涉亮度范围与传递曲线（PQ、HLG…）。</li>
+    </ul>
+    <p>Rec.2100 一类标准会把「大色域 + HDR 传递函数」打包。你可以先记口诀：</p>
+    <p class="formula">广色域 ≠ HDR，　HDR 标签里却常带着广色域</p>
+    <p>白话：盒子宽不宽，和亮暗能拉多开，是两根轴。HDR 片源常常<strong>同时</strong>用大色域（常是 2020）和大动态范围；但「支持 HDR」不等于面板色域真有 2020 那么大，「写了 2020」也不等于你看见了完整 HDR 亮度。</p>
+    <div class="callout note">
+      <p>PQ / HLG 的公式、nit、峰值亮度，本篇到此打住。第 9 篇只区分「色域轴」与「亮度轴」；更完整的 HDR 留给专门专题。</p>
+    </div>
+
+    <h2 id="try">交互：看点落在哪一层盒子里</h2>
+    <p>画布上是近似马蹄与三层三角。拖动试探点的 x、y，或直接在图上点击。读数会告诉你：这个色度在 sRGB / P3 / Rec.2020 里分别在内还是在外。</p>
+    <p>建议先把点拖到很绿的一带（例如 x≈0.20，y≈0.70）：出 sRGB、出 P3，仍在 2020 内——这就是「大盒子多出来的那一圈」。</p>
+    <div class="playground">
+      <canvas id="rec-demo" class="demo stack" width="820" height="560" aria-label="CIE xy：叠加 sRGB / P3 / Rec.2020，拖动试探点"></canvas>
+      <div class="controls">
+        <label><input id="show-srgb" type="checkbox" checked> 叠加 sRGB</label>
+        <label><input id="show-p3" type="checkbox" checked> 叠加 Display P3</label>
+        <label><input id="show-2020" type="checkbox" checked> 叠加 Rec.2020</label>
+        <label for="mark-x">试探 x</label>
+        <input id="mark-x" type="range" min="0.02" max="0.75" step="0.001" value="0.200">
+        <output id="mark-x-out" for="mark-x">0.200</output>
+        <label for="mark-y">试探 y</label>
+        <input id="mark-y" type="range" min="0.02" max="0.85" step="0.001" value="0.700">
+        <output id="mark-y-out" for="mark-y">0.700</output>
+        <button type="button" data-preset="d65">跳到 D65</button>
+        <button type="button" data-preset="green">跳到饱和绿</button>
+        <button type="button" data-preset="g2020">跳到 2020 绿原色</button>
+      </div>
+      <p class="readout" id="rec-readout" aria-live="polite">拖动滑块或点击画布，查看三层盒子的内外关系。</p>
+    </div>
+    <p>可以再试：</p>
+    <ul>
+      <li>D65：三层都应「在内」。</li>
+      <li>Rec.2020 绿原色本身：只在 2020 边界上「在内」，对 sRGB / P3 应「在外」——标准绿钉子比设备常见盒子更狠。</li>
+      <li>关掉 2020、只留 P3：同一饱和绿若读数变「在外」，就是在模拟「屏装不满片源」。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 色域
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch05_rec2020.py</code></pre>
+      <p>Windows PowerShell 若还没有主题内虚拟环境，可先：</p>
+      <pre class="terminal"><code>cd 色域
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+python code/ch05_rec2020.py</code></pre>
+      <p>会重画 <code>ch05_three_triangles.png</code>、<code>ch05_green_on_locus.png</code>、<code>ch05_map_pipeline.png</code>，以及你的 <code>ch05_my_compare.png</code>。结尾打印三角面积、绿原色距光谱距离，并输出「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch05_rec2020.py"><code>code/ch05_rec2020.py</code></a>，只改文件顶部「改这里」里的开关和试探点。课文三张对照图用锁定原色重画，不跟这些开关走。</p>
+    <figure>
+      <img src="assets/figures/ch05_my_compare.png" alt="改这里默认：三层三角与饱和绿试探点">
+      <figcaption>图 5-4　改这里的默认：三层都打开，试探点 (0.20, 0.70)。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_MARK_X</code>、<code>MY_MARK_Y</code> 改成 Rec.2020 绿 <code>0.170</code>、<code>0.797</code>。图注应显示：sRGB / P3 在外，2020 在内。</li>
+        <li>改成 D65 <code>0.3127</code>、<code>0.3290</code>，三个开关都开。应全部在内。</li>
+        <li>只开 <code>MY_SHOW_P3 = True</code>（另两个 False），试探点仍用 <code>0.20, 0.70</code>。应判在外——就是在模拟「P3 屏装不满」。</li>
+        <li>把试探点改到 sRGB 红 <code>0.64, 0.33</code>，三层都开。应全部在内。再试 P3 红 <code>0.680, 0.320</code>：对 2020 会判「在外」——中号红钉子略探出大三角的例外。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. Rec.2020 锁定的三个原色 xy 是多少？白点呢？</summary>
+      <p>R (0.708, 0.292)，G (0.170, 0.797)，B (0.131, 0.046)。白点 D65：(0.3127, 0.3290)。与 sRGB / Display P3 同一白点约定。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 为什么说 Rec.2020 的绿「几乎在光谱上」？这对真实屏幕意味着什么？</summary>
+      <p>绿原色 (0.170, 0.797) 非常靠近 CIE xy 光谱轨迹（马蹄上沿）。标准把绿钉子钉得很纯。真实消费级面板很难做出这么纯的绿，所以多数屏的实际色域三角比 Rec.2020 标准三角小——装不满。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 片源标签写 Rec.2020，手机是 Display P3，播放时大概发生什么？</summary>
+      <p>数字按 2020 盒子解释，再映射（压缩 / 裁切等）到 P3 装得下的范围。你看见的是映射后的结果，不是面板真的铺满了 2020。细节在第 8 篇。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 「支持 Rec.2020」一定等于面板色域达到 2020 吗？</summary>
+      <p>不一定。常只表示能正确识别 / 解码带 2020 标签的内容；面板覆盖是否接近 2020 是另一件事。消费级多数只能到 P3 量级或更低。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 广色域和 HDR 是同一件事吗？本篇为什么只点到 UHDTV / HDR 标签？</summary>
+      <p>不是同一件事。广色域管色度盒子宽不宽；HDR 主攻亮度范围与传递曲线。UHDTV / HDR 片源标签里常同时出现 Rec.2020，所以本篇点名；PQ 公式不展开，留给第 9 篇区分两根轴。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>色域三角只钉了六个原色数字。完整「色彩空间」还要白点和传递曲线。下一篇把六个数 + 白点 + 曲线收成一套配方，并看标错曲线会怎样。</p>
+    <p><a href="06-white-transfer.html">第 6 篇 · 白点与传递曲线：六个数字定一个空间</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="04-display-p3.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="06-white-transfer.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var REC = "#3d5a80";
+
+      var SRGB = { name: "sRGB", R: [0.64, 0.33], G: [0.30, 0.60], B: [0.15, 0.06], color: WAVE };
+      var P3 = { name: "Display P3", R: [0.680, 0.320], G: [0.265, 0.690], B: [0.150, 0.060], color: TEAL };
+      var REC2020 = { name: "Rec.2020", R: [0.708, 0.292], G: [0.170, 0.797], B: [0.131, 0.046], color: REC };
+      var D65 = [0.3127, 0.3290];
+
+      var LOCUS = [
+        [0.1741, 0.0050], [0.1689, 0.0140], [0.1461, 0.0246], [0.1241, 0.0578],
+        [0.0913, 0.1327], [0.0454, 0.2949], [0.0082, 0.5384], [0.0139, 0.7502],
+        [0.0743, 0.8338], [0.1547, 0.8059], [0.2296, 0.7543], [0.3016, 0.6923],
+        [0.3731, 0.6245], [0.4441, 0.5547], [0.5125, 0.4866], [0.5752, 0.4242],
+        [0.6270, 0.3725], [0.6658, 0.3340], [0.6915, 0.3083], [0.7079, 0.2920],
+        [0.7190, 0.2809], [0.7260, 0.2740], [0.7347, 0.2653]
+      ];
+
+      var canvas = document.getElementById("rec-demo");
+      var showS = document.getElementById("show-srgb");
+      var showP = document.getElementById("show-p3");
+      var show2 = document.getElementById("show-2020");
+      var xEl = document.getElementById("mark-x");
+      var yEl = document.getElementById("mark-y");
+      var xOut = document.getElementById("mark-x-out");
+      var yOut = document.getElementById("mark-y-out");
+      var readout = document.getElementById("rec-readout");
+      var dragging = false;
+
+      var XMIN = -0.02, XMAX = 0.82, YMIN = -0.02, YMAX = 0.92;
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 560;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function mapX(x, W, pad) {
+        return pad + (x - XMIN) / (XMAX - XMIN) * (W - 2 * pad);
+      }
+      function mapY(y, H, pad) {
+        return H - pad - (y - YMIN) / (YMAX - YMIN) * (H - 2 * pad);
+      }
+      function unmap(px, py, W, H, pad) {
+        var x = XMIN + (px - pad) / (W - 2 * pad) * (XMAX - XMIN);
+        var y = YMIN + (H - pad - py) / (H - 2 * pad) * (YMAX - YMIN);
+        return [
+          Math.min(XMAX, Math.max(XMIN, x)),
+          Math.min(YMAX, Math.max(YMIN, y))
+        ];
+      }
+
+      function pointInTriangle(px, py, sp) {
+        var ax = sp.R[0], ay = sp.R[1];
+        var bx = sp.G[0], by = sp.G[1];
+        var cx = sp.B[0], cy = sp.B[1];
+        var denom = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+        if (Math.abs(denom) < 1e-15) return false;
+        var w1 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / denom;
+        var w2 = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / denom;
+        var w3 = 1 - w1 - w2;
+        return w1 >= -1e-9 && w2 >= -1e-9 && w3 >= -1e-9;
+      }
+
+      function drawTriangle(ctx, sp, W, H, pad, fillAlpha) {
+        var pts = [sp.R, sp.G, sp.B];
+        ctx.beginPath();
+        ctx.moveTo(mapX(pts[0][0], W, pad), mapY(pts[0][1], H, pad));
+        for (var i = 1; i < 3; i++) {
+          ctx.lineTo(mapX(pts[i][0], W, pad), mapY(pts[i][1], H, pad));
+        }
+        ctx.closePath();
+        ctx.fillStyle = sp.color;
+        ctx.globalAlpha = fillAlpha;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = sp.color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        for (var j = 0; j < 3; j++) {
+          var p = pts[j];
+          ctx.fillStyle = sp.color;
+          ctx.beginPath();
+          ctx.arc(mapX(p[0], W, pad), mapY(p[1], H, pad), 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function draw() {
+        var mx = Number(xEl.value);
+        var my = Number(yEl.value);
+        xOut.textContent = mx.toFixed(3);
+        yOut.textContent = my.toFixed(3);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+        var pad = 48;
+
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        for (var g = 0; g <= 8; g++) {
+          var gv = g / 10;
+          ctx.beginPath();
+          ctx.moveTo(mapX(gv, W, pad), mapY(YMIN, H, pad));
+          ctx.lineTo(mapX(gv, W, pad), mapY(YMAX, H, pad));
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(mapX(XMIN, W, pad), mapY(gv, H, pad));
+          ctx.lineTo(mapX(XMAX, W, pad), mapY(gv, H, pad));
+          ctx.stroke();
+        }
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = "#e3d9c8";
+        ctx.beginPath();
+        ctx.moveTo(mapX(0, W, pad), mapY(1, H, pad));
+        ctx.lineTo(mapX(1, W, pad), mapY(0, H, pad));
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.beginPath();
+        ctx.moveTo(mapX(LOCUS[0][0], W, pad), mapY(LOCUS[0][1], H, pad));
+        for (var i = 1; i < LOCUS.length; i++) {
+          ctx.lineTo(mapX(LOCUS[i][0], W, pad), mapY(LOCUS[i][1], H, pad));
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#f3eee4";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(mapX(LOCUS[0][0], W, pad), mapY(LOCUS[0][1], H, pad));
+        for (var k = 1; k < LOCUS.length; k++) {
+          ctx.lineTo(mapX(LOCUS[k][0], W, pad), mapY(LOCUS[k][1], H, pad));
+        }
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(mapX(LOCUS[LOCUS.length - 1][0], W, pad), mapY(LOCUS[LOCUS.length - 1][1], H, pad));
+        ctx.lineTo(mapX(LOCUS[0][0], W, pad), mapY(LOCUS[0][1], H, pad));
+        ctx.strokeStyle = "#6b4c9a";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        if (showS.checked) drawTriangle(ctx, SRGB, W, H, pad, 0.12);
+        if (showP.checked) drawTriangle(ctx, P3, W, H, pad, 0.10);
+        if (show2.checked) drawTriangle(ctx, REC2020, W, H, pad, 0.08);
+
+        ctx.fillStyle = INK;
+        ctx.beginPath();
+        ctx.arc(mapX(D65[0], W, pad), mapY(D65[1], H, pad), 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = "12px sans-serif";
+        ctx.fillStyle = INK;
+        ctx.fillText("D65", mapX(D65[0], W, pad) + 8, mapY(D65[1], H, pad) + 4);
+
+        ctx.fillStyle = WAVE;
+        ctx.beginPath();
+        ctx.arc(mapX(mx, W, pad), mapY(my, H, pad), 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        var parts = [];
+        var spaces = [];
+        if (showS.checked) spaces.push(SRGB);
+        if (showP.checked) spaces.push(P3);
+        if (show2.checked) spaces.push(REC2020);
+        if (!spaces.length) {
+          readout.textContent = "请至少勾选一个色域三角。";
+          return;
+        }
+        for (var s = 0; s < spaces.length; s++) {
+          var sp = spaces[s];
+          parts.push(sp.name + "：" + (pointInTriangle(mx, my, sp) ? "在内" : "在外"));
+        }
+        var layerHint = "";
+        var inS = pointInTriangle(mx, my, SRGB);
+        var inP = pointInTriangle(mx, my, P3);
+        var in2 = pointInTriangle(mx, my, REC2020);
+        if (!inS && !inP && in2) {
+          layerHint = "　→ 落在「只有 2020 装得下」的那一圈。";
+        } else if (!inS && inP) {
+          layerHint = "　→ 超出 sRGB，仍在 P3（或更大）里。";
+        } else if (inS) {
+          layerHint = "　→ 小盒子也装得下。";
+        } else if (!in2) {
+          layerHint = "　→ 连 2020 标准三角都出界（或未勾选 2020）。";
+        }
+        readout.textContent =
+          "试探点 (" + mx.toFixed(3) + ", " + my.toFixed(3) + ")　" +
+          parts.join("　") + layerHint;
+      }
+
+      function setXY(x, y) {
+        xEl.value = String(x);
+        yEl.value = String(y);
+        draw();
+      }
+
+      function pointerToValue(evt) {
+        var rect = canvas.getBoundingClientRect();
+        var pad = 48;
+        var xy = unmap(evt.clientX - rect.left, evt.clientY - rect.top, rect.width, rect.height, pad);
+        var x = Math.min(0.75, Math.max(0.02, xy[0]));
+        var y = Math.min(0.85, Math.max(0.02, xy[1]));
+        setXY(x.toFixed(3), y.toFixed(3));
+      }
+
+      canvas.addEventListener("pointerdown", function (evt) {
+        dragging = true;
+        canvas.setPointerCapture(evt.pointerId);
+        pointerToValue(evt);
+      });
+      canvas.addEventListener("pointermove", function (evt) {
+        if (!dragging) return;
+        pointerToValue(evt);
+      });
+      canvas.addEventListener("pointerup", function () { dragging = false; });
+      canvas.addEventListener("pointercancel", function () { dragging = false; });
+
+      showS.addEventListener("change", draw);
+      showP.addEventListener("change", draw);
+      show2.addEventListener("change", draw);
+      xEl.addEventListener("input", draw);
+      yEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+
+      var presets = {
+        d65: [0.313, 0.329],
+        green: [0.200, 0.700],
+        g2020: [0.170, 0.797]
+      };
+      Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"), function (btn) {
+        btn.addEventListener("click", function () {
+          var key = btn.getAttribute("data-preset");
+          var xy = presets[key];
+          if (!xy) return;
+          setXY(xy[0].toFixed(3), xy[1].toFixed(3));
+        });
+      });
+
+      draw();
+    })();
+  </script>
+</body>
+</html>

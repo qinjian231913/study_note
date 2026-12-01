@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 11 篇 · 自己比：拖滑块看色域三角与映射</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        色域 · 颜色的盒子
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="10-pipeline.html">第 10 篇</a>
+        <a href="11-playground.html" aria-current="page">第 11 篇</a>
+        <a href="index.html">目录</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 11 篇 · 收官练习场 · 约 50 分钟</p>
+    <h1>自己比：拖滑块看色域三角与映射</h1>
+    <p class="lede">前面十篇把「盒子」「标准」「曲线」「矩阵」「映射」「标签」都钉过了。这一篇不再加新标准，而是把三层三角叠在同一张 CIE xy 图上，让你亲手拖一个颜色：它在不在 sRGB？在不在 Display P3？在不在 Rec.2020？出界时，简单硬裁会钉到哪里？当作整套笔记的收官练习场。</p>
+    <div class="meta">
+      <span class="pill">先读：第 10 篇 · 标签流水线</span>
+      <span class="pill">本篇收官 · 可回目录</span>
+      <span class="pill">三层三角 · 硬裁预览</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一颜色，三层盒子说法不同</a></li>
+        <li><a href="#review">短回顾：四条主线收成一张图</a></li>
+        <li><a href="#overlay">白话：叠加三角 = 比「装不装得下」</a></li>
+        <li><a href="#layers">层带：小盒子内 / P3 环 / 2020 环</a></li>
+        <li><a href="#clip">可选：简单硬裁预览</a></li>
+        <li><a href="#formula">公式：点是否在三角内（白话）</a></li>
+        <li><a href="#try">交互：拖滑块 · 叠三角 · 看裁切</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一颜色，三层盒子说法不同</h2>
+    <p>拿一支很鲜的绿——不是「屏幕上随便一个绿按钮」，而是色度图上偏外、靠近光谱绿端的那一带。问三个人：</p>
+    <ul>
+      <li>网页默认的 <strong>sRGB</strong> 盒子：「装不下。」</li>
+      <li>手机常说的 <strong>Display P3</strong> 盒子：「我装得下。」（或：再狠一点也装不下。）</li>
+      <li>片源标签上的 <strong>Rec.2020</strong> 盒子：「标准三角里还在；你的屏未必真有这么大。」</li>
+    </ul>
+    <p>同一串「看起来很绿」的感觉，在三层盒子里身份不同。生活类比：同一件外套——登机箱说塞不下，中号旅行箱说刚好，仓库特大货架说还空着。颜色也是：出界与否，取决于你拿哪只盒子量。</p>
+    <p>本篇要你<strong>自己比</strong>：把三层三角叠在一张图上，拖一个试探点，读数直接告诉你「在内 / 在外」。可选再开硬裁预览，复习第 8 篇「出界就钉回边界」的几何味道。</p>
+    <figure>
+      <img src="assets/figures/ch11_three_overlay.png" alt="CIE xy 上叠加 sRGB、Display P3、Rec.2020 三层三角，并标两个试探星号">
+      <figcaption>图 11-1　收官对照图：陶土色 sRGB、青色 Display P3、深蓝色 Rec.2020。星号是后面交互常用的两个试探点——环带绿（P3 有、sRGB 无）与更远绿（仅 2020 装得下）。</figcaption>
+    </figure>
+
+    <h2 id="review">短回顾：四条主线收成一张图</h2>
+    <p>若你是一口气读到这里，先用一张图把整套路线收回口袋；若某条还糊，可以点回对应篇再补。</p>
+    <figure>
+      <img src="assets/figures/ch11_roadmap.png" alt="四条主线卡片：认盒子、常见标准、数字怎么走、工程落地">
+      <figcaption>图 11-2　本专题四条主线。① 认盒子（0–2）② 常见标准（3–5）③ 数字怎么走（6–8）④ 工程落地（9–11）。本篇落在④的终点：自己拖着比。</figcaption>
+    </figure>
+    <ol>
+      <li><strong>先认盒子</strong>（第 0–2 篇）：数字是票根，色域是颜料盒；色域 ≠ 色彩空间；马蹄是人眼可见色，三角是设备/标准色域在 CIE xy 上的投影。</li>
+      <li><strong>常见标准</strong>（第 3–5 篇）：sRGB / Rec.709 小盒子；Display P3 中号（别和 DCI-P3 白点混）；Rec.2020 大三角、多数屏装不满。</li>
+      <li><strong>数字怎么走</strong>（第 6–8 篇）：六个数 + 白点 + 曲线；去曲线 → 矩阵 → 再编码；出界则硬裁 / 软压 / 意图。</li>
+      <li><strong>工程落地</strong>（第 9–11 篇）：色域轴 ≠ 亮度轴；标签错了比矩阵错了更常翻车；本篇把三角叠起来亲手比。</li>
+    </ol>
+    <div class="callout note">
+      <p>收官口诀（可贴显示器边）：<strong>票根要对盒子；大标签进小柜子要映射；未标记常被当 sRGB。</strong> HDR / PQ 细节留给专门专题，本套只钉「色度盒子」这一根轴。</p>
+    </div>
+
+    <h2 id="overlay">白话：叠加三角 = 比「装不装得下」</h2>
+    <p>CIE 1931 xy 图上，每个标准用三个原色钉子连成一个三角形。本专题锁定的钉子（与全文脚本共用，不要另算一套）：</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>空间</th>
+            <th>R (x,y)</th>
+            <th>G (x,y)</th>
+            <th>B (x,y)</th>
+            <th>白点</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>sRGB / Rec.709</td>
+            <td>(0.64, 0.33)</td>
+            <td>(0.30, 0.60)</td>
+            <td>(0.15, 0.06)</td>
+            <td>D65</td>
+          </tr>
+          <tr>
+            <td>Display P3</td>
+            <td>(0.680, 0.320)</td>
+            <td>(0.265, 0.690)</td>
+            <td>(0.150, 0.060)</td>
+            <td>D65</td>
+          </tr>
+          <tr>
+            <td>Rec.2020</td>
+            <td>(0.708, 0.292)</td>
+            <td>(0.170, 0.797)</td>
+            <td>(0.131, 0.046)</td>
+            <td>D65</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>D65 固定为 <code>(0.3127, 0.3290)</code>。三层白点相同，比「三角谁大」时不用先纠结白点搬家。</p>
+    <p>「叠加」不是把颜色混成一锅，而是<strong>同一张底图上画三个边界</strong>。你的试探点若落在最内层三角里，三层都装得下；若落在两层边界之间，就是「中号有、小号没有」的环带——正是广色域内容落到普通网页时最容易「变闷」的那一圈（第 4、第 8 篇）。</p>
+    <p class="formula">装得下？　⇔　色度点落在该空间的 R–G–B 三角内（示意）</p>
+    <p>白话：先别管亮度、曲线、矩阵。只问几何：这个 (x, y) 有没有掉进某只盒子的三角形？答「没有」，后面就会触发裁切或映射。</p>
+
+    <h2 id="layers">层带：小盒子内 / P3 环 / 2020 环</h2>
+    <p>把读数想成三层洋葱：</p>
+    <ol>
+      <li><strong>小盒子内</strong>：在 sRGB 里 → 通常也在 P3、2020 里（P3 红略探出 2020 是例外，第 5 篇提过）。</li>
+      <li><strong>P3 环带</strong>：出 sRGB、仍在 Display P3 → 手机拍得很鲜、丢进只认 sRGB 的网页时，最常被压闷的一圈。</li>
+      <li><strong>2020 环带</strong>：出 P3、仍在 Rec.2020 → 片源标签很大、消费屏装不满时，映射主要收拾这一圈。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch11_layer_rings.png" alt="三张子图分别标出小盒子内、P3 环带、2020 环带的试探点">
+      <figcaption>图 11-3　三层读法。左：D65 附近，三层都在内。中：环带绿 (0.28, 0.62)，出 sRGB、进 P3。右：更远绿 (0.20, 0.70)，出 P3、仍进 Rec.2020。</figcaption>
+    </figure>
+    <p>交互里你会看到同样的判定句。记住：这是<strong>色度平面上的示意</strong>——真实像素还要过传递曲线、矩阵、位深；但「出不出界」的第一直觉，就是看点落在哪一层洋葱里。</p>
+
+    <h2 id="clip">可选：简单硬裁预览</h2>
+    <p>第 8 篇讲过：目标盒子装不下时，硬裁会把出界色沿白点方向钉回边界。本篇交互加一个开关：选「硬裁到 sRGB / P3 / 2020」，就会画一条箭头，从试探点指向裁后落点。</p>
+    <figure>
+      <img src="assets/figures/ch11_clip_preview.png" alt="出界点沿白点射线硬裁回 sRGB 边界，圆点为原色度，方块为裁后">
+      <figcaption>图 11-4　简单硬裁预览（目标 = sRGB）。圆点是原始色度，方块是钉回边界后的落点，箭头沿「白点 → 该点」方向。真实 ICC / 播放器映射更复杂；几何味道相同。</figcaption>
+    </figure>
+    <p>建议先关着裁切，只练「在内 / 在外」；熟练后再打开，看环带绿被钉回 sRGB 时有多靠白——那就是「变闷」的几何原因。</p>
+
+    <h2 id="formula">公式：点是否在三角内（白话）</h2>
+    <p>判定「点 P 是否在三角形 ABC 内」，本专题脚本与页面交互用同一套<strong>重心坐标</strong>想法（不必背名字）：</p>
+    <p class="formula">P = w₁·A + w₂·B + w₃·C，　且　w₁ + w₂ + w₃ = 1，　w₁,w₂,w₃ ≥ 0</p>
+    <p>白话：把三角三个角当成三袋颜料。若能用「三袋都非负、加起来刚好一袋」的比例调出点 P，P 就在三角里；某一袋变成负数，就出界了。</p>
+    <p>硬裁（径向）可以写成：</p>
+    <p class="formula">P′ = D65 + t·(P − D65)，　取最大的 t∈[0,1] 使 P′ 仍在目标三角内</p>
+    <p>白话：从白点朝着出界色走，走到盒子边就停下。停下来的点比原来更靠近白 → 看起来更淡。</p>
+
+    <h2 id="try">交互：拖滑块 · 叠三角 · 看裁切</h2>
+    <p>画布是近似马蹄 + 锁定原色三角。可勾选要叠加的层；拖 x / y 滑块，或<strong>直接在图上点按拖动</strong>。读数会报三层内外，以及（若开启）硬裁落点。</p>
+    <div class="playground">
+      <canvas id="pg-demo" class="demo stack" width="820" height="560" aria-label="CIE xy：叠加三层色域，拖动试探点，可选硬裁预览"></canvas>
+      <div class="controls">
+        <label><input id="show-srgb" type="checkbox" checked> 叠加 sRGB</label>
+        <label><input id="show-p3" type="checkbox" checked> 叠加 Display P3</label>
+        <label><input id="show-2020" type="checkbox" checked> 叠加 Rec.2020</label>
+        <label for="clip-target">硬裁预览</label>
+        <select id="clip-target" aria-label="硬裁目标">
+          <option value="none" selected>关闭</option>
+          <option value="sRGB">硬裁 → sRGB</option>
+          <option value="P3">硬裁 → Display P3</option>
+          <option value="Rec.2020">硬裁 → Rec.2020</option>
+        </select>
+      </div>
+      <div class="controls">
+        <label for="mark-x">试探 x</label>
+        <input id="mark-x" type="range" min="0.02" max="0.75" step="0.001" value="0.280">
+        <output id="mark-x-out" for="mark-x">0.280</output>
+        <label for="mark-y">试探 y</label>
+        <input id="mark-y" type="range" min="0.02" max="0.85" step="0.001" value="0.620">
+        <output id="mark-y-out" for="mark-y">0.620</output>
+        <button type="button" data-preset="d65">D65</button>
+        <button type="button" data-preset="ring">环带绿</button>
+        <button type="button" data-preset="far">更远绿</button>
+        <button type="button" data-preset="p3g">P3 绿原色</button>
+        <button type="button" data-preset="g2020">2020 绿原色</button>
+      </div>
+      <p class="readout" id="pg-readout" aria-live="polite">拖动滑块或点击画布，查看三层盒子与可选硬裁。</p>
+    </div>
+    <p>建议玩法：</p>
+    <ul>
+      <li>点「环带绿」：应见 sRGB 在外、P3 / 2020 在内。再开「硬裁 → sRGB」，箭头应指向更靠白的方块。</li>
+      <li>点「更远绿」：P3 也在外，仅 2020 在内——大盒子多出来的那一圈。</li>
+      <li>点「D65」：三层都在内；硬裁应显示「不动」。</li>
+      <li>只勾 sRGB，把点拖到很绿处：模拟「屏只有小盒子」时的出界读数。</li>
+      <li>点「2020 绿原色」：标准钉子本身——对 sRGB / P3 应在外。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 色域
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch11_playground.py</code></pre>
+      <p>Windows PowerShell 若还没有主题内虚拟环境，可先：</p>
+      <pre class="terminal"><code>cd 色域
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+python code/ch11_playground.py</code></pre>
+      <p>会重画 <code>ch11_three_overlay.png</code>、<code>ch11_layer_rings.png</code>、<code>ch11_clip_preview.png</code>、<code>ch11_roadmap.png</code>，以及你的 <code>ch11_my_playground.png</code>。结尾打印三角面积、环带硬裁落点，并输出「自检通过」。自检锁死三套原色、D65、面积次序、环带点内外关系，以及硬裁「出界必动、界内不动」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch11_playground.py"><code>code/ch11_playground.py</code></a>，只改文件顶部「改这里」：要叠加哪些空间、试探点坐标、硬裁目标。课文四张对照图用锁定原色重画，不跟这些开关走。</p>
+    <figure>
+      <img src="assets/figures/ch11_my_playground.png" alt="改这里默认：三层三角、环带试探点与硬裁到 sRGB 的箭头">
+      <figcaption>图 11-5　改这里的默认：三层都开，试探 (0.28, 0.62)，硬裁目标 sRGB。星号=试探点，方块=硬裁落点。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认环带点与 <code>MY_CLIP_TARGET = "sRGB"</code>，确认图注：sRGB 在外、P3 / 2020 在内，且有硬裁箭头。</li>
+        <li>把试探点改成 <code>0.20, 0.70</code>。应变成「出 P3、进 2020」；硬裁到 sRGB 的箭头应更长。</li>
+        <li>改成 D65 <code>0.3127, 0.3290</code>。三层都在内，硬裁应「不动」。</li>
+        <li>只开 <code>MY_SHOW_P3 = True</code>（另两个 False），<code>MY_CLIP_TARGET = "none"</code>，试探仍用 <code>0.20, 0.70</code>。应判在外——模拟「只有 P3 一层时的装不满」。</li>
+        <li>把 <code>MY_CLIP_TARGET</code> 改成 <code>"P3"</code>，试探用环带 <code>0.28, 0.62</code>。应对 P3「不动」（点已在内），对 sRGB 才需要裁——可对照开关体会「目标盒子」换了，结论就换。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 把 sRGB、Display P3、Rec.2020 叠在一张 xy 图上，主要是在比什么？</summary>
+      <p>比「同一色度装不装得进」各层盒子——也就是色域边界（三角）谁大、试探点落在哪一层环带。不是在比亮度 / HDR，也不是在混颜色。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 试探点 (0.28, 0.62) 对三层分别大概怎样？这对应什么日常场景？</summary>
+      <p>出 sRGB、进 Display P3（通常也进 Rec.2020）——P3 环带。常见于：手机广色域照片丢进只按 sRGB 管的网页，鲜绿被压闷或裁掉。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 硬裁预览里，箭头为什么总是指向更靠近 D65 的方向？</summary>
+      <p>本篇（与第 8 篇示意）沿「白点 → 出界色」射线往回裁：停在目标三角边界上。落点比原点更靠近白 → 饱和度下降，看起来更淡、更闷。按 RGB 通道各自夹到 0~1 还可能拧色相，径向往白收相对更稳。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 本专题锁定的三套原色与白点，默写一组即可（任选 sRGB 或 Rec.2020）。</summary>
+      <p>例如 sRGB：R (0.64, 0.33)，G (0.30, 0.60)，B (0.15, 0.06)；或 Rec.2020：R (0.708, 0.292)，G (0.170, 0.797)，B (0.131, 0.046)。白点均为 D65 (0.3127, 0.3290)。Display P3：R (0.680, 0.320)，G (0.265, 0.690)，B (0.150, 0.060)。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 用一句话串起整套笔记的主线。</summary>
+      <p>示例：先认色域盒子与色度三角，再认 sRGB / P3 / 2020，再学白点·曲线·矩阵与出界映射，最后在流水线里盯紧标签——大标签进小柜子要诚实映射，未标记常被当 sRGB。</p>
+    </details>
+
+    <h2>全套读完了</h2>
+    <p>从「同一串 RGB 为什么红得不一样」，走到「自己在图上拖颜色比三层盒子」——你已经能分清：色域与色彩空间、马蹄与三角、三套常见标准、曲线与矩阵、出界怎么处理、标签错了会怎样。接下来遇到「广色域」「P3」「2020」「色域映射」这些词，先问：<strong>票根写的是哪只盒子？柜台货架又是哪只？</strong></p>
+    <p>若还想加深：回头把第 8 篇的软压缩膝点、第 10 篇的错标签对照表再过一遍；HDR / PQ / nit 留给亮度轴专题。</p>
+    <p><a href="index.html">返回色域专题目录</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="10-pipeline.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="index.html">回目录</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var REC = "#3d5a80";
+
+      var SRGB = { name: "sRGB", R: [0.64, 0.33], G: [0.30, 0.60], B: [0.15, 0.06], color: WAVE };
+      var P3 = { name: "Display P3", R: [0.680, 0.320], G: [0.265, 0.690], B: [0.150, 0.060], color: TEAL };
+      var REC2020 = { name: "Rec.2020", R: [0.708, 0.292], G: [0.170, 0.797], B: [0.131, 0.046], color: REC };
+      var D65 = [0.3127, 0.3290];
+
+      var LOCUS = [
+        [0.1741, 0.0050], [0.1689, 0.0140], [0.1461, 0.0246], [0.1241, 0.0578],
+        [0.0913, 0.1327], [0.0454, 0.2949], [0.0082, 0.5384], [0.0139, 0.7502],
+        [0.0743, 0.8338], [0.1547, 0.8059], [0.2296, 0.7543], [0.3016, 0.6923],
+        [0.3731, 0.6245], [0.4441, 0.5547], [0.5125, 0.4866], [0.5752, 0.4242],
+        [0.6270, 0.3725], [0.6658, 0.3340], [0.6915, 0.3083], [0.7079, 0.2920],
+        [0.7190, 0.2809], [0.7260, 0.2740], [0.7347, 0.2653]
+      ];
+
+      var PRESETS = {
+        d65: [0.3127, 0.3290],
+        ring: [0.28, 0.62],
+        far: [0.20, 0.70],
+        p3g: [0.265, 0.690],
+        g2020: [0.170, 0.797]
+      };
+
+      var TARGETS = { sRGB: SRGB, P3: P3, "Rec.2020": REC2020 };
+
+      var canvas = document.getElementById("pg-demo");
+      var showS = document.getElementById("show-srgb");
+      var showP = document.getElementById("show-p3");
+      var show2 = document.getElementById("show-2020");
+      var clipEl = document.getElementById("clip-target");
+      var xEl = document.getElementById("mark-x");
+      var yEl = document.getElementById("mark-y");
+      var xOut = document.getElementById("mark-x-out");
+      var yOut = document.getElementById("mark-y-out");
+      var readout = document.getElementById("pg-readout");
+      var dragging = false;
+
+      var XMIN = -0.02, XMAX = 0.82, YMIN = -0.02, YMAX = 0.92;
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 560;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function mapX(x, W, pad) {
+        return pad + (x - XMIN) / (XMAX - XMIN) * (W - 2 * pad);
+      }
+      function mapY(y, H, pad) {
+        return H - pad - (y - YMIN) / (YMAX - YMIN) * (H - 2 * pad);
+      }
+      function unmap(px, py, W, H, pad) {
+        var x = XMIN + (px - pad) / (W - 2 * pad) * (XMAX - XMIN);
+        var y = YMIN + (H - pad - py) / (H - 2 * pad) * (YMAX - YMIN);
+        return [
+          Math.min(XMAX, Math.max(XMIN, x)),
+          Math.min(YMAX, Math.max(YMIN, y))
+        ];
+      }
+
+      function pointInTriangle(px, py, sp) {
+        var ax = sp.R[0], ay = sp.R[1];
+        var bx = sp.G[0], by = sp.G[1];
+        var cx = sp.B[0], cy = sp.B[1];
+        var denom = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+        if (Math.abs(denom) < 1e-15) return false;
+        var w1 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / denom;
+        var w2 = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / denom;
+        var w3 = 1 - w1 - w2;
+        return w1 >= -1e-9 && w2 >= -1e-9 && w3 >= -1e-9;
+      }
+
+      function clipTo(px, py, sp) {
+        if (pointInTriangle(px, py, sp)) return [px, py, false];
+        var lo = 0, hi = 1, bestX = D65[0], bestY = D65[1];
+        for (var i = 0; i < 40; i++) {
+          var mid = 0.5 * (lo + hi);
+          var x = D65[0] + mid * (px - D65[0]);
+          var y = D65[1] + mid * (py - D65[1]);
+          if (pointInTriangle(x, y, sp)) {
+            bestX = x; bestY = y; lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+        return [bestX, bestY, true];
+      }
+
+      function layerHint(mx, my) {
+        var inS = pointInTriangle(mx, my, SRGB);
+        var inP = pointInTriangle(mx, my, P3);
+        var in2 = pointInTriangle(mx, my, REC2020);
+        if (inS) return "　→ 小盒子内（三层通常都装得下）";
+        if (inP && !inS) return "　→ P3 环带：出 sRGB、仍在 P3";
+        if (in2 && !inP) return "　→ 2020 环带：出 P3、仍在 Rec.2020";
+        if (!in2) return "　→ 连 Rec.2020 标准三角都出界";
+        return "";
+      }
+
+      function drawTriangle(ctx, sp, W, H, pad, fillAlpha) {
+        var pts = [sp.R, sp.G, sp.B];
+        ctx.beginPath();
+        ctx.moveTo(mapX(pts[0][0], W, pad), mapY(pts[0][1], H, pad));
+        for (var i = 1; i < 3; i++) {
+          ctx.lineTo(mapX(pts[i][0], W, pad), mapY(pts[i][1], H, pad));
+        }
+        ctx.closePath();
+        ctx.fillStyle = sp.color;
+        ctx.globalAlpha = fillAlpha;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = sp.color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        for (var j = 0; j < 3; j++) {
+          var p = pts[j];
+          ctx.fillStyle = sp.color;
+          ctx.beginPath();
+          ctx.arc(mapX(p[0], W, pad), mapY(p[1], H, pad), 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawArrow(ctx, x0, y0, x1, y1, W, H, pad, color) {
+        var a = mapX(x0, W, pad), b = mapY(y0, H, pad);
+        var c = mapX(x1, W, pad), d = mapY(y1, H, pad);
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(a, b);
+        ctx.lineTo(c, d);
+        ctx.stroke();
+        var ang = Math.atan2(d - b, c - a);
+        ctx.beginPath();
+        ctx.moveTo(c, d);
+        ctx.lineTo(c - 10 * Math.cos(ang - 0.4), d - 10 * Math.sin(ang - 0.4));
+        ctx.lineTo(c - 10 * Math.cos(ang + 0.4), d - 10 * Math.sin(ang + 0.4));
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function draw() {
+        var mx = Number(xEl.value);
+        var my = Number(yEl.value);
+        xOut.textContent = mx.toFixed(3);
+        yOut.textContent = my.toFixed(3);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+        var pad = 48;
+
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        for (var g = 0; g <= 8; g++) {
+          var gv = g / 10;
+          ctx.beginPath();
+          ctx.moveTo(mapX(gv, W, pad), mapY(YMIN, H, pad));
+          ctx.lineTo(mapX(gv, W, pad), mapY(YMAX, H, pad));
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(mapX(XMIN, W, pad), mapY(gv, H, pad));
+          ctx.lineTo(mapX(XMAX, W, pad), mapY(gv, H, pad));
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(mapX(LOCUS[0][0], W, pad), mapY(LOCUS[0][1], H, pad));
+        for (var i = 1; i < LOCUS.length; i++) {
+          ctx.lineTo(mapX(LOCUS[i][0], W, pad), mapY(LOCUS[i][1], H, pad));
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#f3eee4";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(mapX(LOCUS[0][0], W, pad), mapY(LOCUS[0][1], H, pad));
+        for (var k = 1; k < LOCUS.length; k++) {
+          ctx.lineTo(mapX(LOCUS[k][0], W, pad), mapY(LOCUS[k][1], H, pad));
+        }
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(mapX(LOCUS[LOCUS.length - 1][0], W, pad), mapY(LOCUS[LOCUS.length - 1][1], H, pad));
+        ctx.lineTo(mapX(LOCUS[0][0], W, pad), mapY(LOCUS[0][1], H, pad));
+        ctx.strokeStyle = "#6b4c9a";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        if (showS.checked) drawTriangle(ctx, SRGB, W, H, pad, 0.12);
+        if (showP.checked) drawTriangle(ctx, P3, W, H, pad, 0.09);
+        if (show2.checked) drawTriangle(ctx, REC2020, W, H, pad, 0.07);
+
+        ctx.fillStyle = INK;
+        ctx.beginPath();
+        ctx.arc(mapX(D65[0], W, pad), mapY(D65[1], H, pad), 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = "12px sans-serif";
+        ctx.fillStyle = MUTED;
+        ctx.fillText("D65", mapX(D65[0], W, pad) + 6, mapY(D65[1], H, pad) + 14);
+
+        ctx.font = "13px sans-serif";
+        var legendY = pad + 8;
+        if (showS.checked) {
+          ctx.fillStyle = WAVE;
+          ctx.fillText("sRGB", W - pad - 78, legendY);
+          legendY += 18;
+        }
+        if (showP.checked) {
+          ctx.fillStyle = TEAL;
+          ctx.fillText("Display P3", W - pad - 78, legendY);
+          legendY += 18;
+        }
+        if (show2.checked) {
+          ctx.fillStyle = REC;
+          ctx.fillText("Rec.2020", W - pad - 78, legendY);
+        }
+
+        var clipKey = clipEl.value;
+        var clipMsg = "";
+        if (clipKey !== "none" && TARGETS[clipKey]) {
+          var target = TARGETS[clipKey];
+          var clipped = clipTo(mx, my, target);
+          if (clipped[2]) {
+            drawArrow(ctx, mx, my, clipped[0], clipped[1], W, H, pad, target.color);
+            var qx = mapX(clipped[0], W, pad), qy = mapY(clipped[1], H, pad);
+            ctx.fillStyle = target.color;
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = 1;
+            ctx.fillRect(qx - 5, qy - 5, 10, 10);
+            ctx.strokeRect(qx - 5, qy - 5, 10, 10);
+            clipMsg = "　硬裁→" + target.name + " (" + clipped[0].toFixed(3) + ", " + clipped[1].toFixed(3) + ")";
+          } else {
+            clipMsg = "　硬裁→" + target.name + "：不动";
+          }
+        }
+
+        ctx.fillStyle = WAVE;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(mapX(mx, W, pad), mapY(my, H, pad), 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        var parts = [];
+        if (showS.checked) parts.push("sRGB：" + (pointInTriangle(mx, my, SRGB) ? "在内" : "在外"));
+        if (showP.checked) parts.push("P3：" + (pointInTriangle(mx, my, P3) ? "在内" : "在外"));
+        if (show2.checked) parts.push("2020：" + (pointInTriangle(mx, my, REC2020) ? "在内" : "在外"));
+        if (!parts.length) {
+          readout.textContent = "请至少勾选一个色域三角。";
+          return;
+        }
+        readout.textContent =
+          "试探 (" + mx.toFixed(3) + ", " + my.toFixed(3) + ")　" +
+          parts.join("　") + layerHint(mx, my) + clipMsg;
+      }
+
+      function setXY(x, y) {
+        xEl.value = String(x);
+        yEl.value = String(y);
+        draw();
+      }
+
+      function fromPointer(evt) {
+        var rect = canvas.getBoundingClientRect();
+        var pad = 48;
+        var xy = unmap(evt.clientX - rect.left, evt.clientY - rect.top, rect.width, rect.height, pad);
+        setXY(
+          Math.min(0.75, Math.max(0.02, xy[0])).toFixed(3),
+          Math.min(0.85, Math.max(0.02, xy[1])).toFixed(3)
+        );
+      }
+
+      canvas.addEventListener("pointerdown", function (evt) {
+        dragging = true;
+        canvas.setPointerCapture(evt.pointerId);
+        fromPointer(evt);
+      });
+      canvas.addEventListener("pointermove", function (evt) {
+        if (!dragging) return;
+        fromPointer(evt);
+      });
+      canvas.addEventListener("pointerup", function () { dragging = false; });
+      canvas.addEventListener("pointercancel", function () { dragging = false; });
+
+      showS.addEventListener("change", draw);
+      showP.addEventListener("change", draw);
+      show2.addEventListener("change", draw);
+      clipEl.addEventListener("change", draw);
+      xEl.addEventListener("input", draw);
+      yEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+
+      document.querySelectorAll("[data-preset]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var p = PRESETS[btn.getAttribute("data-preset")];
+          if (p) setXY(p[0].toFixed(3), p[1].toFixed(3));
+        });
+      });
+
+      draw();
+    })();
+  </script>
+</body>
+</html>

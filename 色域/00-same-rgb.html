@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 0 篇 · 同一串 RGB，为什么红得不一样</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        色域 · 颜色的盒子
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="index.html">上一篇</a>
+        <a href="00-same-rgb.html" aria-current="page">第 0 篇</a>
+        <a href="01-gamut-vs-space.html">第 1 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 0 篇 · 先建立感觉 · 约 40 分钟</p>
+    <h1>同一串 RGB，为什么红得不一样</h1>
+    <p class="lede">截图里写着「纯红」<code>(255, 0, 0)</code>，手机上看一种红，电视上又是另一种。数字明明一样，为什么红得不一样？这一篇先不算 CIE 公式。先把一件事钉牢：数字是票根，色域是颜料盒；票根相同，盒子不同，调出来的颜色就可以不同。</p>
+    <div class="meta">
+      <span class="pill">先读：会打开网页就行</span>
+      <span class="pill">下一篇：色域和色彩空间不是同一个词</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#phenomenon">现象：同一红，三块屏</a></li>
+        <li><a href="#ticket">白话：数字是票根，色域是颜料盒</a></li>
+        <li><a href="#three">三张图：同一票根，三个盒子</a></li>
+        <li><a href="#formula">极简配方：同样 (1,0,0)，不同原色</a></li>
+        <li><a href="#try">交互：换盒子，看同票根</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="phenomenon">现象：同一红，三块屏</h2>
+    <p>先回忆几件很常见的小事。你不需要专业设备，只要在生活里撞见过「颜色对不上」就够。</p>
+    <ul>
+      <li>设计师把一张海报导出成 PNG，打开看是鲜艳的红。把文件发到同事的旧笔记本上，红突然发闷，像褪了一层。</li>
+      <li>手机相册里拍的晚霞很通透。用数据线拷到办公室显示器，晚霞还在，但「那种火」少了一截。</li>
+      <li>电视菜单里勾了「电影模式 / 鲜艳模式」，同一部片的红衣服会跟着跳来跳去。你调的不是文件里的数字，是电视怎么解释这些数字。</li>
+    </ul>
+    <p>文件里常常写着同一串数：红通道满、绿通道空、蓝通道空。8 位图里就是 <code>(255, 0, 0)</code>；讲公式时喜欢写成归一化的 <code>(1, 0, 0)</code>。两种写法是同一张票：全开红、关掉绿、关掉蓝。</p>
+    <p>可是「全开红」到底开成哪一种红？屏幕必须回答这个问题。不同标准、不同面板，对「红」的约定可以差一截。于是你看到了：数字没变，红却变了。</p>
+    <div class="callout note">
+      <p>本篇还不画马蹄形色度图，也不讲 XYZ。先只建立感觉：RGB 三个数字本身不是颜色；它们是「怎么用这台设备的红绿蓝原色去配光」的说明书。</p>
+    </div>
+
+    <h2 id="ticket">白话：数字是票根，色域是颜料盒</h2>
+    <p>用画画店来想整件事。</p>
+    <p>你手里有一张票根，上面写着：「请用 100% 的红颜料，0% 的绿颜料，0% 的蓝颜料。」这张票根就是文件里的 RGB。它很清楚：比例是多少。它又很含糊：它没有告诉你，店里那瓶「红颜料」到底有多红。</p>
+    <p><strong>色域</strong>可以先理解成这家店的<strong>颜料盒</strong>。盒子里放着三种原色颜料：一种红、一种绿、一种蓝。店员按票根上的比例去挤颜料、调光。盒子能调出的所有颜色，合起来就是这块屏（或这个标准）的色域。</p>
+    <p>关键在这里：</p>
+    <ul>
+      <li>票根只规定<strong>比例</strong>；</li>
+      <li>颜料盒规定<strong>原料本身</strong>；</li>
+      <li>原料不同，同样比例也会调出不同颜色。</li>
+    </ul>
+    <p>两家店都接到 <code>(1, 0, 0)</code>。A 店的红颜料是「普通红」，B 店的红颜料是「更纯、更靠光谱那一头的红」。两家都诚实执行了票根，调出来的红仍然可以不一样。谁也没有算错数字；是盒子里的货不一样。</p>
+    <p>手机常宣传「广色域」「Display P3」。白话就是：这家店的颜料盒更大，红和绿往往更「够劲」。网页和很多旧显示器默认还是较小的 sRGB 盒子。同一张票根，在广色域屏上可能更鲜；丢到小盒子屏上，要么被压进小盒子，要么看起来发闷——后面篇章会拆「怎么压」。这一篇先认清：问题常常出在盒子，不单出在三个数字。</p>
+    <p>再补一句生活类比。餐厅菜单写「红烧肉一份」。菜单上的字是票根。后厨用的酱汁、锅气、火候是盒子。两家馆子都按菜单做「红烧肉」，端上来可以差很多。你不能只拿菜单上的三个字去骂其中一家「不识字」。</p>
+
+    <h2 id="three">三张图：同一票根，三个盒子</h2>
+    <p>下面用脚本画的示意图。色块是「相对谁更纯」的示意，方便你建立直觉。你现在盯着的这块屏，本身也可能是小盒子，所以三格差别有时会被压扁——这恰恰也在证明：盒子会限制你看见什么。</p>
+    <figure>
+      <img src="assets/figures/ch00_same_ticket.png" alt="同一张 RGB 票根分发给 sRGB、Display P3、Rec.2020 三个颜料盒，下方三块示意红并排">
+      <figcaption>图 0-1　左边同一张票根 <code>(1, 0, 0)</code>，右边分发给三个常见「颜料盒」。下面三块是示意调出来的纯红：越往右，标准里约定的红原色往往越「够」。图注坐标是原色红在色度平面上的标签，本篇先当门牌号码看，下一篇以后再进马蹄形。</figcaption>
+    </figure>
+    <p>把盒子掀开看一眼内部：每个盒子都有红、绿、蓝三瓶原色。票根说「只要红」，店员就只拧红瓶。红瓶里的货不同，拧满之后的光也就不同。</p>
+    <figure>
+      <img src="assets/figures/ch00_three_boxes.png" alt="sRGB、Display P3、Rec.2020 三个颜料盒示意，各自用 (1,0,0) 调出一块红">
+      <figcaption>图 0-2　三个颜料盒并排。瓶身颜色是示意；底下色块是「票根 (1,0,0) 调出的红」。同一句话「只要红」，在三家店里指的不是同一种原料。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>先记住三句。数字是票根，只写比例。色域是颜料盒，决定原料。同样 <code>(255,0,0)</code> / <code>(1,0,0)</code>，换盒子就可以换红。</p>
+    </div>
+
+    <h2 id="formula">极简配方：同样 (1,0,0)，不同原色</h2>
+    <p>把画画店的动作写成一行极简配方。先不要怕公式；旁边有人话。</p>
+    <p class="formula">显示的光 ≈ R · 红原色 + G · 绿原色 + B · 蓝原色</p>
+    <p>白话：屏幕发出的光，可以想成三瓶颜料按比例兑在一起。<code>R</code>、<code>G</code>、<code>B</code> 是票根上的三个系数，通常先想成 0 到 1 之间的数。<code>红原色</code>、<code>绿原色</code>、<code>蓝原色</code> 是这个标准（这个盒子）选好的三种「原料光」。</p>
+    <p>把纯红票根代进去：</p>
+    <p class="formula">(R, G, B) = (1, 0, 0)　→　显示的光 ≈ 1 · 红原色 + 0 + 0 = 红原色</p>
+    <p>白话：绿和蓝都关掉，屏幕几乎只在发「这一盒定义的红原色」。所以问题缩成一句——<strong>这一盒的红原色，到底是哪一束光？</strong> sRGB、Display P3、Rec.2020 对红原色的约定不同，于是同样写 <code>(1,0,0)</code>，对应的仍可以是三种不同的红。</p>
+    <p>8 位图里常见的 <code>(255, 0, 0)</code>，可以先按比例理解成：</p>
+    <p class="formula">R = 255 / 255 = 1，　G = 0 / 255 = 0，　B = 0 / 255 = 0</p>
+    <p>白话：把 0～255 的整数票，除以 255，就变成 0～1 的小数票。本篇只需要这一步「归一化」；传递曲线、线性光那些，后面再拆。你只要知道：<code>(255,0,0)</code> 和 <code>(1,0,0)</code> 是同一张「只要红」的票，写法不同而已。</p>
+    <figure>
+      <img src="assets/figures/ch00_recipe.png" alt="配方示意：同样系数 (1,0,0) 乘上不同标准的红原色，得到三块不同的示意红">
+      <figcaption>图 0-3　左边是配方。右边三块都写着 <code>(1,0,0)</code>，红仍可不同——因为乘法右边的「红原色」三个字，在不同标准里不是同一种光。</figcaption>
+    </figure>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>盒子（标准）</th>
+            <th>票根</th>
+            <th>红原色门牌（xy，先当标签）</th>
+            <th>先记住什么</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>sRGB / Rec.709</td>
+            <td class="num">(1, 0, 0)</td>
+            <td class="num">(0.64, 0.33)</td>
+            <td>网页、多数旧屏的小盒子</td>
+          </tr>
+          <tr>
+            <td>Display P3</td>
+            <td class="num">(1, 0, 0)</td>
+            <td class="num">(0.680, 0.320)</td>
+            <td>很多手机 / 新笔记本的广色域</td>
+          </tr>
+          <tr>
+            <td>Rec.2020</td>
+            <td class="num">(1, 0, 0)</td>
+            <td class="num">(0.708, 0.292)</td>
+            <td>超大三角；多数屏装不满</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>表里的 <code>(x, y)</code> 先当「原料的门牌号码」。它在告诉你：三家店的红瓶，货架标签就不一样。第 2 篇会把这些号码画进色度图；这一篇只要相信——标签不同，原料就不同。</p>
+
+    <h2 id="try">交互：换盒子，看同票根</h2>
+    <p>下面画布左边是票根，右边是「按当前颜料盒示意调出来的颜色」。上面三个按钮切换盒子；下面三个滑块改票根上的 R、G、B（0～1）。</p>
+    <p>先把滑块放到 <code>R=1, G=0, B=0</code>，只换盒子：看右边的红会不会跟着变。再试着把 G 或 B 拧开一点：那是在往红里兑别的颜料，颜色会离开「纯红」。读数区会用白话告诉你，现在票根和盒子分别是什么。</p>
+    <div class="playground">
+      <canvas id="ticket-demo" class="demo stack" width="820" height="420" aria-label="同一 RGB 票根在不同色域盒子下的示意颜色"></canvas>
+      <div class="actions">
+        <button type="button" data-box="sRGB" id="btn-srgb">sRGB 小盒</button>
+        <button type="button" data-box="P3" id="btn-p3">Display P3</button>
+        <button type="button" data-box="Rec2020" id="btn-2020">Rec.2020</button>
+        <button type="button" data-box="reset" id="btn-reset">只要红 (1,0,0)</button>
+      </div>
+      <div class="controls">
+        <label for="r-range">R</label>
+        <input id="r-range" type="range" min="0" max="100" step="1" value="100">
+        <output id="r-out" for="r-range">1.00</output>
+      </div>
+      <div class="controls">
+        <label for="g-range">G</label>
+        <input id="g-range" type="range" min="0" max="100" step="1" value="0">
+        <output id="g-out" for="g-range">0.00</output>
+      </div>
+      <div class="controls">
+        <label for="b-range">B</label>
+        <input id="b-range" type="range" min="0" max="100" step="1" value="0">
+        <output id="b-out" for="b-range">0.00</output>
+      </div>
+      <p class="readout" id="ticket-readout" aria-live="polite"></p>
+    </div>
+    <p>重要提醒：网页跑在你的显示器上。如果这块屏本身接近 sRGB，它可能<strong>画不出</strong>真正的 P3 / Rec.2020 红，只能给你看「相对更纯一点」的示意。真实广色域要在支持并正确做色彩管理的设备上才看得完整。示意的任务是帮你建立「同票根、不同盒」的肌肉记忆，不是代替测量。</p>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 色域
+set MPLCONFIGDIR=%TEMP%\mpl-cache
+python code/ch00_same_rgb.py</code></pre>
+      <p>在「色域」文件夹里运行。会重画课文图 <code>ch00_same_ticket.png</code>、<code>ch00_three_boxes.png</code>、<code>ch00_recipe.png</code>，以及你的 <code>ch00_my_ticket.png</code>。结尾打印「自检通过」。若本机有主题内 <code>.venv</code>，把上面的 <code>python</code> 换成 <code>.venv\Scripts\python</code> 即可。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch00_same_rgb.py"><code>code/ch00_same_rgb.py</code></a>，只改文件顶部「改这里」里面的数。课文三张图不会跟着变。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_R, MY_G, MY_B = 1, 0, 0</code>，把 <code>MY_BOX</code> 依次改成 <code>"sRGB"</code>、<code>"P3"</code>、<code>"Rec2020"</code>，每次运行看 <code>ch00_my_ticket.png</code>。同一张只要红的票，右边示意色应随盒子变化。</li>
+        <li>把票根改成 <code>(0.6, 0.2, 0.1)</code>，盒子用 <code>"P3"</code>。这是在红里兑了一点绿和蓝，色块应离开刺眼的纯红，更像「偏暖的红」。再改回 <code>(1, 0, 0)</code> 对比。</li>
+        <li>故意写 <code>MY_R = 1.4</code> 再运行。脚本会把系数裁到 0～1；想想票根上的数若超出盒子约定的范围，后面篇章会怎么处理「装不下」——本篇先看到「先被夹紧」。</li>
+        <li>改完练习后，把顶部参数恢复成你喜欢的默认值，避免下次打开时一头雾水。</li>
+      </ol>
+      <p>脚本标题里的盒子名，和网页按钮是同一套：sRGB、Display P3、Rec.2020。页面口语说「小盒 / 广色域 / 超大三角」，指的就是这三档。</p>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 文件里写着 (255, 0, 0)，是不是已经唯一决定了「哪一种红」？</summary>
+      <p>没有。这三个数只是票根上的比例：全开红、关掉绿和蓝。真正发出哪种红，还要看设备或标准用的颜料盒（色域）里，「红原色」是哪种原料。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 「数字是票根，色域是颜料盒」分别管什么？</summary>
+      <p>票根（RGB 数字）管比例：红绿蓝各用多少。颜料盒（色域）管原料：这三种原色光本身是什么、能调出多大范围。比例相同、原料不同，颜色就可以不同。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 为什么公式里写 (1,0,0) 时，显示的光约等于「红原色」？</summary>
+      <p>因为显示的光 ≈ R·红原色 + G·绿原色 + B·蓝原色。代入 (1,0,0) 后，绿和蓝两项为 0，只剩下这一盒定义的红原色。所以同写 (1,0,0)，换盒子就换红。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. (255,0,0) 和 (1,0,0) 是什么关系？</summary>
+      <p>都是「只要红」的票。(255,0,0) 是 8 位整数写法；除以 255 得到 (1,0,0) 这种 0～1 的归一化写法。本篇把它们当成同一张票的两种记法。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 为什么在普通 sRGB 显示器上看网页示意时，P3 / Rec.2020 的红可能「没那么夸张」？</summary>
+      <p>因为你的屏本身可能是小盒子，装不下更纯的红。网页只能画出示意差别，不能凭空让面板发出盒子以外的光。这正好说明：最终能看见什么，既看票根，也看盒子。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>这一篇把「同数字、不同红」钉在票根与颜料盒上。可是行业里还会甩出另一个词：色彩空间。它听起来像色域，却不止边界——还带着白点、传递曲线。下一篇把这两个词拆开，免得后面每篇都打架。</p>
+    <p><a href="01-gamut-vs-space.html">第 1 篇 · 色域和色彩空间不是同一个词</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="index.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="01-gamut-vs-space.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var PAPER = "#fffdf8";
+      var PEACH = "#fde8df";
+      var MUTED = "#5c564c";
+      var TEAL_SOFT = "#e5f3f1";
+
+      var BOXES = {
+        sRGB: {
+          label: "sRGB / Rec.709",
+          short: "sRGB 小盒",
+          tip: "网页和多数旧显示器的默认小盒子",
+          door: "(0.64, 0.33)",
+          red: [0.82, 0.18, 0.14],
+          green: [0.12, 0.62, 0.28],
+          blue: [0.12, 0.22, 0.72]
+        },
+        P3: {
+          label: "Display P3",
+          short: "Display P3",
+          tip: "很多手机、新笔记本常说的广色域",
+          door: "(0.680, 0.320)",
+          red: [0.92, 0.10, 0.08],
+          green: [0.08, 0.72, 0.22],
+          blue: [0.10, 0.18, 0.78]
+        },
+        Rec2020: {
+          label: "Rec.2020",
+          short: "Rec.2020",
+          tip: "超大三角；多数消费屏装不满",
+          door: "(0.708, 0.292)",
+          red: [0.98, 0.04, 0.03],
+          green: [0.04, 0.82, 0.16],
+          blue: [0.06, 0.12, 0.88]
+        }
+      };
+
+      var canvas = document.getElementById("ticket-demo");
+      var rRange = document.getElementById("r-range");
+      var gRange = document.getElementById("g-range");
+      var bRange = document.getElementById("b-range");
+      var rOut = document.getElementById("r-out");
+      var gOut = document.getElementById("g-out");
+      var bOut = document.getElementById("b-out");
+      var readout = document.getElementById("ticket-readout");
+      var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-box]"));
+      var currentBox = "sRGB";
+
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var key = btn.getAttribute("data-box");
+          if (key === "reset") {
+            rRange.value = "100";
+            gRange.value = "0";
+            bRange.value = "0";
+          } else {
+            currentBox = key;
+          }
+          draw();
+        });
+      });
+      rRange.addEventListener("input", draw);
+      gRange.addEventListener("input", draw);
+      bRange.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+
+      function clamp01(v) {
+        return Math.max(0, Math.min(1, v));
+      }
+
+      function mix(boxKey, r, g, b) {
+        var box = BOXES[boxKey];
+        var rgb = [
+          r * box.red[0] + g * box.green[0] + b * box.blue[0],
+          r * box.red[1] + g * box.green[1] + b * box.blue[1],
+          r * box.red[2] + g * box.green[2] + b * box.blue[2]
+        ];
+        var peak = Math.max(rgb[0], rgb[1], rgb[2], 1e-6);
+        if (peak > 1) {
+          rgb[0] /= peak;
+          rgb[1] /= peak;
+          rgb[2] /= peak;
+        }
+        return [
+          clamp01(rgb[0]),
+          clamp01(rgb[1]),
+          clamp01(rgb[2])
+        ];
+      }
+
+      function cssRgb(rgb) {
+        return (
+          "rgb(" +
+          Math.round(rgb[0] * 255) +
+          "," +
+          Math.round(rgb[1] * 255) +
+          "," +
+          Math.round(rgb[2] * 255) +
+          ")"
+        );
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 420;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        var radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      function draw() {
+        var r = Number(rRange.value) / 100;
+        var g = Number(gRange.value) / 100;
+        var b = Number(bRange.value) / 100;
+        rOut.textContent = r.toFixed(2);
+        gOut.textContent = g.toFixed(2);
+        bOut.textContent = b.toFixed(2);
+
+        buttons.forEach(function (btn) {
+          var key = btn.getAttribute("data-box");
+          btn.classList.toggle("primary", key === currentBox);
+        });
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var margin = 14;
+        var gap = 16;
+        var labelH = 28;
+        var panelW = Math.floor((S.width - margin * 2 - gap) / 2);
+        var panelH = S.height - margin * 2 - labelH - 8;
+        var box = BOXES[currentBox];
+        var mixed = mix(currentBox, r, g, b);
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("票根（数字）", margin + panelW / 2, margin + 10);
+        ctx.fillText("示意调色 · " + box.short, margin + panelW + gap + panelW / 2, margin + 10);
+
+        // 左：票根卡片
+        var leftX = margin;
+        var topY = margin + labelH;
+        roundRect(ctx, leftX, topY, panelW, panelH, 14);
+        ctx.fillStyle = PEACH;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = WAVE;
+        ctx.stroke();
+
+        ctx.fillStyle = WAVE;
+        ctx.font = "600 18px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.fillText("RGB 票根", leftX + panelW / 2, topY + panelH * 0.28);
+        ctx.font = "600 22px Consolas, Cascadia Mono, monospace";
+        ctx.fillStyle = INK;
+        ctx.fillText(
+          "(" + r.toFixed(2) + ", " + g.toFixed(2) + ", " + b.toFixed(2) + ")",
+          leftX + panelW / 2,
+          topY + panelH * 0.48
+        );
+        ctx.font = "14px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.fillStyle = MUTED;
+        ctx.fillText("只写比例，不写原料", leftX + panelW / 2, topY + panelH * 0.68);
+        if (r === 1 && g === 0 && b === 0) {
+          ctx.fillStyle = WAVE;
+          ctx.fillText("现在是「只要红」", leftX + panelW / 2, topY + panelH * 0.82);
+        }
+
+        // 右：调色结果
+        var rightX = margin + panelW + gap;
+        roundRect(ctx, rightX, topY, panelW, panelH, 14);
+        ctx.fillStyle = cssRgb(mixed);
+        ctx.fill();
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = TEAL;
+        ctx.stroke();
+
+        // 小瓶子示意
+        var bottleY = topY + 18;
+        var bottleH = Math.min(64, panelH * 0.22);
+        var bottleW = Math.max(18, Math.min(28, panelW * 0.08));
+        var bx0 = rightX + panelW / 2 - bottleW * 2.2;
+        var bottleColors = [box.red, box.green, box.blue];
+        var bottleEdges = [WAVE, TEAL, MUTED];
+        for (var i = 0; i < 3; i++) {
+          var bx = bx0 + i * bottleW * 1.7;
+          ctx.fillStyle = cssRgb(bottleColors[i]);
+          ctx.fillRect(bx, bottleY + 10, bottleW, bottleH);
+          ctx.strokeStyle = bottleEdges[i];
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(bx + 0.5, bottleY + 10.5, bottleW - 1, bottleH - 1);
+          ctx.fillStyle = "#d9d0c2";
+          ctx.fillRect(bx + bottleW * 0.2, bottleY, bottleW * 0.6, 10);
+        }
+
+        var luma = 0.2126 * mixed[0] + 0.7152 * mixed[1] + 0.0722 * mixed[2];
+        ctx.fillStyle = luma > 0.55 ? INK : "#fffdf8";
+        ctx.font = "600 16px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.fillText(box.label, rightX + panelW / 2, topY + panelH * 0.58);
+        ctx.font = "13px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.fillText("红原色门牌 " + box.door, rightX + panelW / 2, topY + panelH * 0.72);
+
+        var eight = [
+          Math.round(r * 255),
+          Math.round(g * 255),
+          Math.round(b * 255)
+        ];
+        if (r === 1 && g === 0 && b === 0) {
+          readout.textContent =
+            "票根是只要红：(1.00, 0.00, 0.00)，也就是 8 位里的 (" +
+            eight.join(", ") +
+            ")。当前盒子是 " +
+            box.label +
+            "。" +
+            box.tip +
+            "。配方只剩下「这一盒的红原色」，所以换盒子，右边的红可以跟着变。若你的屏偏小色域，差别可能被压扁——那也是盒子在起作用。";
+        } else {
+          readout.textContent =
+            "票根现在是 (" +
+            r.toFixed(2) +
+            ", " +
+            g.toFixed(2) +
+            ", " +
+            b.toFixed(2) +
+            ")，约等于 8 位 (" +
+            eight.join(", ") +
+            ")。盒子仍是 " +
+            box.label +
+            "。右边按示意瓶装色兑出来：R、G、B 是比例，瓶里的红绿蓝才是原料。把 G 或 B 拧开，就离开纯红。";
+        }
+      }
+
+      draw();
+    })();
+  </script>
+</body>
+</html>

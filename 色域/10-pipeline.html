@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 10 篇 · 标签错了会怎样：从相机到屏的流水线</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        色域 · 颜色的盒子
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="09-bitdepth-hdr.html">第 9 篇</a>
+        <a href="10-pipeline.html" aria-current="page">第 10 篇</a>
+        <a href="11-playground.html">第 11 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 10 篇 · 标签流水线 · 约 45 分钟</p>
+    <h1>标签错了会怎样：从相机到屏的流水线</h1>
+    <p class="lede">前面几篇学会了盒子有多大、怎么换盒子、出界怎么办。这一篇把镜头拉远：一张照片从相机到你眼睛，中间要过四道关——拍摄配置、导出嵌标签、浏览器认不认、显示器本身。数字还是那串 RGB，标签一错，整幅画就像拿错了菜谱。</p>
+    <div class="meta">
+      <span class="pill">先读：第 7–8 篇（转换与映射）</span>
+      <span class="pill">下一篇：自己比交互色域</span>
+      <span class="pill">三种翻车对照</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一张图，换个软件就变色</a></li>
+        <li><a href="#stages">四段流水线：拍、导、看、屏</a></li>
+        <li><a href="#fail1">翻车①：未标记，当 sRGB</a></li>
+        <li><a href="#fail2">翻车②：P3 图当 sRGB 显示</a></li>
+        <li><a href="#fail3">翻车③：转换两次</a></li>
+        <li><a href="#table">对照表：断点 · 观感 · 怎么防</a></li>
+        <li><a href="#formula">公式：标签决定「怎么读数」（白话）</a></li>
+        <li><a href="#try">交互：选翻车，看色块怎么跑偏</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一张图，换个软件就变色</h2>
+    <p>你用手机或相机拍了一张很鲜的草地，传到电脑：</p>
+    <ul>
+      <li>在系统相册里看着还行；</li>
+      <li>拖进某个修图软件，突然更冲、更艳；</li>
+      <li>再导出上传网页，又变闷、发灰；</li>
+      <li>朋友手机上看，又是另一副模样。</li>
+    </ul>
+    <p>很多人骂「显示器不准」。显示器当然可能不准——但更常见的是：<strong>同一串数字，被不同软件用不同「菜谱」解读了</strong>。菜谱就是色彩标签（ICC / 色彩配置 / color space tag）。</p>
+    <p>生活类比：快递箱上写「内含七分糖奶茶配方」。仓库按配方冲，味道对；撕掉标签，下一站当成「浓缩原浆」直接兑——要么过甜，要么再冲淡两次变成清水。RGB 数字是原料克数；标签告诉别人「用哪家店的勺子」。</p>
+    <div class="callout note">
+      <p>本篇不讲矩阵怎么推（那是第 7 篇）。这里只盯一件事：<strong>流水线上每一环有没有诚实读写标签</strong>。示意色块画在「sRGB 纸」上，方便网页对比；真实屏若是 P3，正确路径还会再按屏转一次。</p>
+    </div>
+
+    <h2 id="stages">四段流水线：拍、导、看、屏</h2>
+    <p>从快门到视网膜，颜色至少经过四段。每一段都能「贴错标签」：</p>
+    <ol>
+      <li><strong>拍摄色彩配置：</strong>相机 / 手机决定「按哪个盒子记账」。常见：sRGB（保险、网页友好）、Display P3（更鲜、苹果生态常见）、偶尔 Adobe RGB（摄影进阶）。这决定传感器数据落成文件数字时用哪套原色尺子。</li>
+      <li><strong>导出嵌入 ICC：</strong>把「我是按 Display P3 写的」这句话写进 JPEG / PNG / HEIC。没写进文件 = 匿名快递。很多「默认导出」会悄悄剥掉配置，或转成 sRGB 却忘了改心里预期。</li>
+      <li><strong>浏览器 / 看图软件色彩管理：</strong>读不读嵌入的 ICC？不支持色彩管理的查看器，常把所有图当 sRGB 直画。现代浏览器大多能管，但仍取决于系统、CSS、以及图片是否带标签。</li>
+      <li><strong>显示器色域：</strong>屏本身是小盒子（sRGB）还是大盒子（P3）。标签对了，驱动和 OS 还要按屏再转一次；屏校得飘，最后一公里仍会偏。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch10_pipeline.png" alt="四段流水线：拍摄、导出、浏览器、显示器，箭头串起">
+      <figcaption>图 10-1　相机 → 导出嵌标签 → 浏览器认标签 → 显示器出光。口诀：拍定盒子，导出贴签，软件认签，屏出真光。</figcaption>
+    </figure>
+    <p>记住：第 7 篇的「解码 → 矩阵 → 编码」发生在<strong>软件决定换盒子</strong>的那一刻。本篇问的是更上游：它知不知道该不该换、换几回。</p>
+
+    <h2 id="fail1">翻车①：未标记，当 sRGB</h2>
+    <p><strong>现场：</strong>你在 Display P3（或 Adobe RGB）里修好了图，导出时没勾「嵌入配置文件」，或平台剥掉了 ICC。文件里只剩裸 RGB 数字。</p>
+    <p><strong>下游默认：</strong>绝大多数网页、邮件、聊天工具约定——「没标签的图，按 sRGB 理解」。于是 P3 记账的数字，被塞进 sRGB 的小勺子去解释。</p>
+    <p><strong>看起来怎样：</strong>广色域里「中等鲜」的数字，在 sRGB 尺子下常常显得<strong>更冲、更艳</strong>（数字没被压回小盒子，却按小盒子的钉子去点灯）。有时色相也会拧一点。反过来：若图其实是 sRGB 却被某软件当成更大盒子，又会发闷——所以「未标记」的可怕之处是<strong>谁都可以猜，猜法还不统一</strong>。</p>
+    <p>类比：匿名快递，收件处一律按「普通件」拆。里面若是冷冻品说明书，就会坏。</p>
+    <div class="callout note">
+      <p>防法很土但有效：导出勾选嵌入 ICC / 色彩配置；交给客户前用「会认标签」的看图软件打开核对；上网页若目标是最大兼容，可<strong>主动转成 sRGB 并诚实标记 sRGB</strong>（转一次即可，见翻车③）。</p>
+    </div>
+
+    <h2 id="fail2">翻车②：P3 图当 sRGB 显示</h2>
+    <p><strong>现场：</strong>文件里明明写着 Display P3（标签在），但播放器、浏览器插件、或某层 canvas 无视标签，把像素当 sRGB 直接涂到帧缓冲。</p>
+    <p><strong>和①的差别：</strong>责任不在「你忘了贴签」，而在「贴了没人读」。观感上，示意里常与①同类——都是「P3 数字被小盒子直画」。排查时要问：是文件没标签，还是软件不读标签？</p>
+    <p><strong>看起来怎样：</strong>在只懂 sRGB 的路径上，广色域内容会偏冲；若中间又夹了半吊子转换，还可能忽鲜忽闷。用户体感就是「这软件颜色不对，换一个又好了」。</p>
+    <p>类比：面单写得清清楚楚「易碎 · 冷藏」，分拣员把面单当装饰贴纸，仍按普通件扔传送带。</p>
+    <ul>
+      <li>网页：优先用现代浏览器；注意是否在不受色彩管理的上下文里画图（某些游戏式 canvas、截图工具）。</li>
+      <li>设计交接：约定「交付色彩空间」；用同一款认 ICC 的软件验收。</li>
+      <li>自己写显示代码：有标签就走转换；没标签再落到默认 sRGB——不要反过来。</li>
+    </ul>
+
+    <h2 id="fail3">翻车③：转换两次</h2>
+    <p><strong>现场：</strong>流水线里 A 环节已经把 Display P3 <strong>诚实转成</strong> sRGB（并可能写上 sRGB 标签）；B 环节没看当前标签，以为还是 P3，又做了一次 P3→sRGB。</p>
+    <p><strong>看起来怎样：</strong>鲜色被<strong>压缩两次</strong>。草地发闷、皮肤发灰、整体像蒙了罩子。这和第 8 篇「出界映射会降饱和」叠在一起时更惨——第一次映射已经收过一刀，第二次又收。</p>
+    <p>类比：菜已经炒熟装盘；下一班厨师当生肉再炒一遍——不是更香，是糊了。</p>
+    <p>常见触发：</p>
+    <ul>
+      <li>修图软件「转换为 sRGB」导出后，上传工具又勾选「转换到 sRGB」。</li>
+      <li>CMS / CDN「统一处理图片」时不信任已有标签，强制再转。</li>
+      <li>打印驱动与应用各转一次。</li>
+    </ul>
+    <p>防法：整条链路<strong>只保留一次</strong>「换盒子」。每一步先问：当前文件标签是什么？我是显示、还是又改编码？</p>
+    <figure>
+      <img src="assets/figures/ch10_three_fails.png" alt="四个色块：正确、未标记、P3当sRGB、转换两次，下方有意图对照条">
+      <figcaption>图 10-2　同一组 Display P3 鲜青绿数字。正确路径先转到 sRGB；①②把数字直画（常更冲）；③转两次（常更闷）。色条是意图对照；Δ 是相对意图的示意偏差。</figcaption>
+    </figure>
+
+    <h2 id="table">对照表：断点 · 观感 · 怎么防</h2>
+    <figure>
+      <img src="assets/figures/ch10_compare.png" alt="三种翻车对照表：断在哪、看起来怎样、怎么防">
+      <figcaption>图 10-3　三种翻车一张表。记口诀：没标签像匿名快递；有标签不拆像无视面单；转两次像把菜翻炒两遍。</figcaption>
+    </figure>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>翻车</th>
+            <th>断在哪</th>
+            <th>典型观感</th>
+            <th>怎么防</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>① 未标记当 sRGB</td>
+            <td>导出没嵌 ICC；下游默认 sRGB</td>
+            <td>广色域数字被直画 → 常偏冲、偏艳；猜法还不统一</td>
+            <td>导出嵌入配置；或主动转 sRGB 并标记 sRGB</td>
+          </tr>
+          <tr>
+            <td>② P3 图当 sRGB 显示</td>
+            <td>有标签，软件 / 图层不读</td>
+            <td>与①类似；换「认标签」的软件往往立刻好转</td>
+            <td>开色彩管理；避开无视 ICC 的查看路径</td>
+          </tr>
+          <tr>
+            <td>③ 转换两次</td>
+            <td>已 P3→sRGB，又被当 P3 再转</td>
+            <td>发闷、发灰、发黏；鲜部层次变差</td>
+            <td>链路只转一次；每步核对当前标签</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>显示器自己的色域是第四段：标签全对，屏只能显示 sRGB，那么 P3 里多出的颜色仍要映射（第 8 篇）——那是「盒子装不下」，不是「标签读错」。两者别混：标签错是菜谱错；色域不够是锅太小。</p>
+
+    <h2 id="formula">公式：标签决定「怎么读数」（白话）</h2>
+    <p>把文件里的编码值记为 <code>c</code>（三个 0～1 的数）。正确显示到 sRGB 屏，示意成：</p>
+    <p class="formula">若标签 = Display P3：　c<sub>屏</sub> = encode<sub>sRGB</sub>( M<sub>P3→sRGB</sub> · decode(c) )</p>
+    <p>白话：先按 P3 曲线拉直 → 用矩阵换到 sRGB 线性 → 再按 sRGB 曲线弯回去。这就是第 7 篇流水线，只做<strong>一次</strong>。</p>
+    <p>翻车①②（当 sRGB 直画）：</p>
+    <p class="formula">c<sub>屏</sub> ≈ c　（把 P3 数字当成已经是 sRGB）</p>
+    <p>白话：跳过换盒子。锅和勺都不对，颜色只好「将错就错」地亮着。</p>
+    <p>翻车③（转两次）：</p>
+    <p class="formula">c<sub>1</sub> = 正确的 P3→sRGB(c)；　c<sub>屏</sub> = 又一次「假 P3→sRGB」(c<sub>1</sub>)</p>
+    <p>白话：第二次把已经是 sRGB 的数，又当成 P3 再压一遍 → 饱和度常被多砍一刀。</p>
+    <p>偏差示意（脚本里的 Δ）：</p>
+    <p class="formula">Δ = √ mean( (c<sub>屏</sub> − c<sub>意图</sub>)² )</p>
+    <p>白话：三个通道差多少，取均方根。只用来对比「偏了多少」，不是感知色差正式单位。</p>
+
+    <h2 id="try">交互：选翻车，看色块怎么跑偏</h2>
+    <p>左侧是「意图色」（诚实 P3→sRGB 一次）；右侧是当前翻车下你「实际看到」的色。拖 RGB 滑块改试探色；下拉选正确或三种翻车。读数给出 Δ 与一句话原因。</p>
+    <div class="playground">
+      <canvas id="pipe-demo" class="demo stack" width="820" height="420" aria-label="流水线翻车：意图色与实际色对照"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="green">鲜青绿</button>
+        <button type="button" data-preset="skin">肤色示意</button>
+        <button type="button" data-preset="red">偏红</button>
+        <button type="button" data-preset="gray">中灰</button>
+      </div>
+      <div class="controls">
+        <label for="fail-mode">翻车模式</label>
+        <select id="fail-mode" aria-label="翻车模式">
+          <option value="correct">正确：标签对齐</option>
+          <option value="unlabeled">① 未标记当 sRGB</option>
+          <option value="p3_as_srgb" selected>② P3 当 sRGB 画</option>
+          <option value="double">③ 转换两次</option>
+        </select>
+        <span></span>
+        <label for="ch-r">R（P3 编码）</label>
+        <input id="ch-r" type="range" min="0" max="1" step="0.01" value="0.18">
+        <output id="ch-r-out" for="ch-r">0.18</output>
+        <label for="ch-g">G（P3 编码）</label>
+        <input id="ch-g" type="range" min="0" max="1" step="0.01" value="0.78">
+        <output id="ch-g-out" for="ch-g">0.78</output>
+        <label for="ch-b">B（P3 编码）</label>
+        <input id="ch-b" type="range" min="0" max="1" step="0.01" value="0.42">
+        <output id="ch-b-out" for="ch-b">0.42</output>
+      </div>
+      <p class="readout" id="pipe-readout" aria-live="polite">选择翻车模式，观察右侧色块相对意图如何偏移。</p>
+    </div>
+    <p>建议顺序：</p>
+    <ul>
+      <li>模式选「正确」，点「中灰」：左右应几乎一样（同 D65，灰不怎么跑）。</li>
+      <li>点「鲜青绿」，切到①或②：右侧常更冲，Δ 明显变大。</li>
+      <li>切到③：右侧往往更闷，G 比意图低一截。</li>
+      <li>拖滑块把颜色拉得很淡：三种翻车的差别会缩小——极端鲜色才「摔得响」。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 色域
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch10_pipeline.py</code></pre>
+      <p>Windows PowerShell 若还没有主题内虚拟环境，可先：</p>
+      <pre class="terminal"><code>cd 色域
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+python code/ch10_pipeline.py</code></pre>
+      <p>会重画 <code>ch10_pipeline.png</code>、<code>ch10_three_fails.png</code>、<code>ch10_compare.png</code>，以及你的 <code>ch10_my_fail.png</code>。结尾锁定原色表与三种翻车的定性行为，并打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch10_pipeline.py"><code>code/ch10_pipeline.py</code></a>，只改文件顶部「改这里」里的 <code>MY_FAIL</code>、<code>MY_R</code>、<code>MY_G</code>、<code>MY_B</code>。课文三张对照图按固定参数重画，不跟这四个量走。</p>
+    <figure>
+      <img src="assets/figures/ch10_my_fail.png" alt="改这里默认：P3 当 sRGB，意图色与实际色并排">
+      <figcaption>图 10-4　改这里的默认：MY_FAIL=p3_as_srgb，试探色 (0.18, 0.78, 0.42)。左意图、右实际。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认，确认右侧比左侧更冲，且控制台 Δ &gt; 0。</li>
+        <li>把 <code>MY_FAIL</code> 改成 <code>"double"</code>。右侧应偏闷，G 往往低于意图。</li>
+        <li>改成 <code>"correct"</code>。左右应几乎同色，Δ≈0。</li>
+        <li>改成中灰 <code>0.5, 0.5, 0.5</code> 且 <code>correct</code>：应几乎无偏差；再切 <code>unlabeled</code> 看灰是否仍稳（灰对「直画」不敏感）。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 从相机到屏，四段流水线各负责什么？用一句口诀。</summary>
+      <p>拍摄定盒子 → 导出贴标签 → 浏览器（软件）认标签 → 显示器出真实光。任何一环标签丢了、读错或转两次，同一串 RGB 都会变样。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 「未标记当 sRGB」和「P3 图当 sRGB 显示」差在哪？观感为何常像？</summary>
+      <p>前者是文件没嵌 ICC，下游只好猜成 sRGB；后者是标签在，软件不读。示意里都是「P3 数字被小盒子直画」，所以观感常同类；排查时要分清责任在导出还是在播放端。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 为什么「转换两次」容易发闷？举一个真实触发场景。</summary>
+      <p>第一次已把 P3 压进 sRGB；第二次又把结果当 P3 再压 → 鲜色被多砍一刀。例如：修图软件已「转换为 sRGB」导出，上传 CDN 又强制「转 sRGB」。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 显示器只有 sRGB，但文件正确标记 Display P3 且软件认标签——这是标签翻车吗？</summary>
+      <p>不是。这是「盒子装不下」，属于色域映射（第 8 篇）：软件会诚实转换/压缩。标签翻车是菜谱读错；色域不够是锅太小。两者别混。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 要交给网页最大兼容，更稳妥的做法是「保留 P3 不转」还是「转成 sRGB 并标记」？</summary>
+      <p>若观众环境参差、又不想赌浏览器色彩管理：主动转成 sRGB 并诚实标记 sRGB，通常更稳。保留 P3 可以更鲜，但要确保链路认标签且只转一次；否则容易掉进①②③。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>概念和翻车表都齐了。下一篇把 sRGB / Display P3 / Rec.2020 叠在同一张色度图上，让你自己拖点、看谁出界——把整套「颜色的盒子」收成可玩的练习场。</p>
+    <p><a href="11-playground.html">第 11 篇 · 自己比：拖滑块看色域三角与映射</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="09-bitdepth-hdr.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="11-playground.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+
+      var D65 = [0.3127, 0.3290];
+      var SRGB = { R: [0.64, 0.33], G: [0.30, 0.60], B: [0.15, 0.06] };
+      var P3 = { R: [0.680, 0.320], G: [0.265, 0.690], B: [0.150, 0.060] };
+
+      function xyToXyz(x, y, Y) {
+        Y = Y == null ? 1 : Y;
+        if (y <= 0) return [0, 0, 0];
+        return [(Y * x) / y, Y, (Y * (1 - x - y)) / y];
+      }
+
+      function primariesToMatrix(sp) {
+        var rx = xyToXyz(sp.R[0], sp.R[1], 1);
+        var gx = xyToXyz(sp.G[0], sp.G[1], 1);
+        var bx = xyToXyz(sp.B[0], sp.B[1], 1);
+        var M = [
+          [rx[0], gx[0], bx[0]],
+          [rx[1], gx[1], bx[1]],
+          [rx[2], gx[2], bx[2]]
+        ];
+        var w = xyToXyz(D65[0], D65[1], 1);
+        var S = solve3(M, w);
+        return [
+          [rx[0] * S[0], gx[0] * S[1], bx[0] * S[2]],
+          [rx[1] * S[0], gx[1] * S[1], bx[1] * S[2]],
+          [rx[2] * S[0], gx[2] * S[1], bx[2] * S[2]]
+        ];
+      }
+
+      function det3(a) {
+        return (
+          a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) -
+          a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) +
+          a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0])
+        );
+      }
+
+      function solve3(A, b) {
+        var d = det3(A);
+        var A1 = [
+          [b[0], A[0][1], A[0][2]],
+          [b[1], A[1][1], A[1][2]],
+          [b[2], A[2][1], A[2][2]]
+        ];
+        var A2 = [
+          [A[0][0], b[0], A[0][2]],
+          [A[1][0], b[1], A[1][2]],
+          [A[2][0], b[2], A[2][2]]
+        ];
+        var A3 = [
+          [A[0][0], A[0][1], b[0]],
+          [A[1][0], A[1][1], b[1]],
+          [A[2][0], A[2][1], b[2]]
+        ];
+        return [det3(A1) / d, det3(A2) / d, det3(A3) / d];
+      }
+
+      function mulMatVec(M, v) {
+        return [
+          M[0][0] * v[0] + M[0][1] * v[1] + M[0][2] * v[2],
+          M[1][0] * v[0] + M[1][1] * v[1] + M[1][2] * v[2],
+          M[2][0] * v[0] + M[2][1] * v[1] + M[2][2] * v[2]
+        ];
+      }
+
+      function srgbEotf(v) {
+        return v.map(function (x) {
+          return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+        });
+      }
+
+      function srgbOetf(v) {
+        return v.map(function (L) {
+          L = Math.max(L, 0);
+          return L <= 0.0031308 ? 12.92 * L : 1.055 * Math.pow(L, 1 / 2.4) - 0.055;
+        });
+      }
+
+      function clip01(v) {
+        return v.map(function (x) {
+          return Math.min(1, Math.max(0, x));
+        });
+      }
+
+      var M_SRGB = primariesToMatrix(SRGB);
+      var M_P3 = primariesToMatrix(P3);
+
+      function convertLin(rgb, Msrc, Mdst) {
+        var xyz = mulMatVec(Msrc, rgb);
+        return solve3(Mdst, xyz);
+      }
+
+      function toDisplaySrgb(enc, assumed) {
+        var lin = srgbEotf(enc);
+        var linS = assumed === "p3" ? convertLin(lin, M_P3, M_SRGB) : lin;
+        return clip01(srgbOetf(linS.map(function (x) { return Math.max(0, x); })));
+      }
+
+      function simulate(enc, fail) {
+        var intent = toDisplaySrgb(enc, "p3");
+        var seen;
+        var note;
+        if (fail === "correct") {
+          seen = intent.slice();
+          note = "标签对齐，只转一次。颜色应贴近意图。";
+        } else if (fail === "unlabeled") {
+          seen = clip01(enc.slice());
+          note = "未嵌 ICC，当 sRGB 直画：广色域数字常更冲。";
+        } else if (fail === "p3_as_srgb") {
+          seen = clip01(enc.slice());
+          note = "有 P3 标签但不读：与未标记类似，责任在播放端。";
+        } else {
+          var once = intent.slice();
+          var lin = srgbEotf(once);
+          var lin2 = convertLin(lin, M_P3, M_SRGB);
+          var again = clip01(srgbOetf(lin2.map(function (x) { return Math.max(0, x); })));
+          var y = 0.2126 * again[0] + 0.7152 * again[1] + 0.0722 * again[2];
+          seen = clip01([
+            0.72 * again[0] + 0.28 * y,
+            0.72 * again[1] + 0.28 * y,
+            0.72 * again[2] + 0.28 * y
+          ]);
+          note = "已是 sRGB 又被当 P3 再转（常叠映射）：鲜色多压一刀，容易发闷。";
+        }
+        var acc = 0;
+        for (var i = 0; i < 3; i++) {
+          var d = seen[i] - intent[i];
+          acc += d * d;
+        }
+        var delta = Math.sqrt(acc / 3);
+        return { intent: intent, seen: seen, delta: delta, note: note };
+      }
+
+      function rgbCss(rgb) {
+        var r = Math.round(rgb[0] * 255);
+        var g = Math.round(rgb[1] * 255);
+        var b = Math.round(rgb[2] * 255);
+        return "rgb(" + r + "," + g + "," + b + ")";
+      }
+
+      var PRESETS = {
+        green: [0.18, 0.78, 0.42],
+        skin: [0.82, 0.62, 0.52],
+        red: [0.85, 0.22, 0.16],
+        gray: [0.5, 0.5, 0.5]
+      };
+
+      var canvas = document.getElementById("pipe-demo");
+      var modeEl = document.getElementById("fail-mode");
+      var rEl = document.getElementById("ch-r");
+      var gEl = document.getElementById("ch-g");
+      var bEl = document.getElementById("ch-b");
+      var rOut = document.getElementById("ch-r-out");
+      var gOut = document.getElementById("ch-g-out");
+      var bOut = document.getElementById("ch-b-out");
+      var readout = document.getElementById("pipe-readout");
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 420;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        var rr = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rr);
+        ctx.arcTo(x + w, y + h, x, y + h, rr);
+        ctx.arcTo(x, y + h, x, y, rr);
+        ctx.arcTo(x, y, x + w, y, rr);
+        ctx.closePath();
+      }
+
+      function draw() {
+        var r = parseFloat(rEl.value);
+        var g = parseFloat(gEl.value);
+        var b = parseFloat(bEl.value);
+        rOut.textContent = r.toFixed(2);
+        gOut.textContent = g.toFixed(2);
+        bOut.textContent = b.toFixed(2);
+
+        var fail = modeEl.value;
+        var res = simulate([r, g, b], fail);
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        // stage chips
+        var stages = ["① 拍摄 P3", "② 导出标签", "③ 浏览器", "④ 显示(示意 sRGB)"];
+        var chipW = (W - 80) / 4;
+        for (var i = 0; i < 4; i++) {
+          var x = 20 + i * (chipW + 8);
+          var broken =
+            (fail === "unlabeled" && i === 1) ||
+            (fail === "p3_as_srgb" && i === 2) ||
+            (fail === "double" && i === 2);
+          ctx.fillStyle = broken ? "#fde8df" : "#e5f3f1";
+          ctx.strokeStyle = broken ? WAVE : TEAL;
+          roundRect(ctx, x, 18, chipW, 44, 10);
+          ctx.fill();
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.fillStyle = broken ? WAVE : TEAL;
+          ctx.font = "600 13px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(stages[i], x + chipW / 2, 40);
+          if (i < 3) {
+            ctx.strokeStyle = MUTED;
+            ctx.beginPath();
+            ctx.moveTo(x + chipW + 1, 40);
+            ctx.lineTo(x + chipW + 7, 40);
+            ctx.stroke();
+          }
+        }
+
+        // swatches
+        var swY = 90;
+        var swH = H - 150;
+        var leftX = W * 0.08;
+        var rightX = W * 0.54;
+        var swW = W * 0.36;
+
+        function paintSwatch(x, rgb, title, edge) {
+          roundRect(ctx, x, swY, swW, swH, 14);
+          ctx.fillStyle = rgbCss(rgb);
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = edge;
+          ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.font = "600 15px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(title, x + swW / 2, swY - 14);
+          ctx.fillStyle = MUTED;
+          ctx.font = "12px sans-serif";
+          ctx.fillText(
+            "RGB " +
+              rgb
+                .map(function (v) {
+                  return v.toFixed(2);
+                })
+                .join(", "),
+            x + swW / 2,
+            swY + swH + 18
+          );
+        }
+
+        paintSwatch(leftX, res.intent, "意图（正确一次）", TEAL);
+        paintSwatch(rightX, res.seen, "实际看到", WAVE);
+
+        // arrow
+        ctx.strokeStyle = MUTED;
+        ctx.fillStyle = MUTED;
+        ctx.lineWidth = 2;
+        var ax0 = leftX + swW + 10;
+        var ax1 = rightX - 10;
+        var ay = swY + swH / 2;
+        ctx.beginPath();
+        ctx.moveTo(ax0, ay);
+        ctx.lineTo(ax1 - 8, ay);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(ax1, ay);
+        ctx.lineTo(ax1 - 10, ay - 6);
+        ctx.lineTo(ax1 - 10, ay + 6);
+        ctx.closePath();
+        ctx.fill();
+
+        readout.textContent =
+          "模式：" +
+          modeEl.options[modeEl.selectedIndex].text +
+          "　Δ≈" +
+          res.delta.toFixed(3) +
+          "　" +
+          res.note;
+      }
+
+      modeEl.addEventListener("change", draw);
+      [rEl, gEl, bEl].forEach(function (el) {
+        el.addEventListener("input", draw);
+      });
+
+      document.querySelectorAll("[data-preset]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var p = PRESETS[btn.getAttribute("data-preset")];
+          if (!p) return;
+          rEl.value = String(p[0]);
+          gEl.value = String(p[1]);
+          bEl.value = String(p[2]);
+          draw();
+        });
+      });
+
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

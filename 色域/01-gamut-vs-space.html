@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 1 篇 · 色域和色彩空间不是同一个词</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        色域 · 颜色的盒子
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="00-same-rgb.html">第 0 篇</a>
+        <a href="01-gamut-vs-space.html" aria-current="page">第 1 篇</a>
+        <a href="02-cie-diagram.html">第 2 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 1 篇 · 定词汇 · 约 45 分钟</p>
+    <h1>色域和色彩空间不是同一个词</h1>
+    <p class="lede">上一篇把「同一串 RGB」拆成了数字票根和颜料盒。这一篇把两个最容易混的词钉死：色域只回答「能装哪些颜色」；色彩空间还要写清白点和数字怎么变成光。后面每篇都沿用这套说法，尤其是 Display P3 和 DCI-P3——原色三角可以一样大，却不是同一个空间。</p>
+    <div class="meta">
+      <span class="pill">先读：第 0 篇，同一串 RGB</span>
+      <span class="pill">下一篇：CIE 色度图上的马蹄与三角</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：两个词被当成同一个</a></li>
+        <li><a href="#analogy">白话：颜料盒和菜谱</a></li>
+        <li><a href="#gamut">色域：盒子里装得下的集合</a></li>
+        <li><a href="#space">色彩空间：原色 + 白点 + 传递函数</a></li>
+        <li><a href="#p3">活例子：Display P3 与 DCI-P3</a></li>
+        <li><a href="#formula">公式：三件套写成人话</a></li>
+        <li><a href="#try">交互：同一三角，拧白点</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：两个词被当成同一个</h2>
+    <p>打开手机参数页，写着「广色域」「P3」。打开调色软件，又写「色彩空间：Display P3」。打开电影规范，再蹦出一个「DCI-P3」。三个地方都在说「P3」，听起来像同一件事。</p>
+    <p>于是很容易长出三种误会：</p>
+    <ul>
+      <li>把「色域」和「色彩空间」当成同义词，觉得说哪个都行；</li>
+      <li>看见三角差不多大，就断定两个标准完全一样；</li>
+      <li>把 Display P3 和 DCI-P3 混称，导出片子时贴错标签。</li>
+    </ul>
+    <p>后果往往很安静：灰偏暖、白点漂一点、网页上颜色发闷，却找不到「哪一步算错了」。其实不是算错了，是词先混了。</p>
+    <p>这一篇只做一件事：把两个词拆开，再锁几条后面全书要用的约定。马蹄形怎么画、各标准三角谁大谁小，留给第 2 篇和第 3–5 篇。</p>
+    <div class="callout note">
+      <p>先记住一句对照。色域问：「这只盒子里，能表示哪些颜色？」色彩空间问：「除了盒子边界，白点在哪、数字怎么变成光？」</p>
+    </div>
+
+    <h2 id="analogy">白话：颜料盒和菜谱</h2>
+    <p>用厨房类比最省事。</p>
+    <ol>
+      <li><strong>颜料盒 = 色域。</strong>盒盖一打开，里面能调出的颜色有一圈范围。调不出的，就叫「出盒」——后面第 8 篇会讲怎么裁、怎么压。</li>
+      <li><strong>菜谱 = 色彩空间。</strong>菜谱不光写「用这三种颜料」，还要写：什么叫「白」（白点），以及「配方上的数字怎么折算成实际刷出来的浓淡」（传递函数）。</li>
+    </ol>
+    <p>两本菜谱可以共用同一盒颜料，却在「什么叫白」上意见不同。颜料盒一样大，菜不一样。Display P3 和 DCI-P3 就是这种关系：原色三角（盒子边界）同一套，白点不是同一个。</p>
+    <p>再补一句生活感：你说「这只杯子能装多少水」，说的是容量；你说「这杯咖啡的做法」，还要写水温、浓度、杯子是不是干净。容量是色域；做法是色彩空间。</p>
+    <figure>
+      <img src="assets/figures/ch01_two_words.png" alt="左图色域是三角盒子，右图色彩空间是原色白点传递函数三张卡片">
+      <figcaption>图 1-1　左边只谈「盒子里装得下哪些色」，那是色域。右边多出白点和传递函数两张说明书，合起来才叫色彩空间。</figcaption>
+    </figure>
+
+    <h2 id="gamut">色域：盒子里装得下的集合</h2>
+    <p><strong>色域（gamut）</strong>就是：某个设备、某个标准「能够表示出来」的颜色集合。集合里有的，理论上能调出来；集合外的，这块屏、这个文件格式、这套原色组合就够不着。</p>
+    <p>在色度图上（下一篇才正式画马蹄），显示器常见色域会画成<strong>三原色连成的三角形</strong>。三角的三个角，就是红、绿、蓝三盏「最纯」的灯。三角内部，是三种灯按不同比例混出来的颜色。三角外面，人眼也许还看得见，但这块屏混不出来。</p>
+    <p>所以口语里说「广色域」，大体是在说：这个三角比 sRGB 那个小盒子更大一圈，能装更鲜、更靠边的颜色。这一句只比较「边界多大」，还没有说到白点和曲线。</p>
+    <div class="callout note">
+      <p>色域关心集合，不关心「数字 128 灰到底该多亮」。亮度台阶怎么编码，是传递函数的事，属于色彩空间那一层。</p>
+    </div>
+
+    <h2 id="space">色彩空间：原色 + 白点 + 传递函数</h2>
+    <p><strong>色彩空间（color space）</strong>是一套完整约定。本专题把它拆成三件，少一件都不算把名字说全：</p>
+    <ol>
+      <li><strong>原色（primaries）</strong>：红、绿、蓝各自的色度坐标。三个点一连，色域边界就定了。</li>
+      <li><strong>白点（white point）</strong>：编码里「最白」落在色度图的哪一点。它决定中性灰往哪边偏。本专题默认白点 <strong>D65</strong>：<code>x = 0.3127</code>，<code>y = 0.3290</code>（Display P3、sRGB、Rec.709、Rec.2020 都用它）。</li>
+      <li><strong>传递函数（transfer function）</strong>：把文件里的数字变成实际光强的规则。有人口头叫 gamma、光电转换特性、OETF/EOTF。这一篇只认它的存在；具体曲线形状第 6 篇再拆。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch01_recipe_stack.png" alt="原色、白点、传递函数三层叠成色彩空间">
+      <figcaption>图 1-2　一个色彩空间名字，底下压着三层：原色定盒子，白点定「什么叫白」，传递函数定数字怎么变成光。只谈盒子大小时，说的是色域。</figcaption>
+    </figure>
+    <p>为什么要三件都写清？因为换空间时，流水线大致是：先按旧曲线「脱掉」编码 → 用矩阵走到 XYZ → 再进新空间 → 再按新曲线穿上编码。白点若不同，中间往往还要多一步色适应。第 7 篇会按这个顺序走；这一篇只要先知道：标签上的名字，指的是整套菜谱，不是单指三角面积。</p>
+
+    <h2 id="p3">活例子：Display P3 与 DCI-P3</h2>
+    <p>这是整套笔记里最容易踩的坑，先钉死。</p>
+    <p><strong>Display P3</strong> 和 <strong>DCI-P3</strong> 共用同一套原色（本专题锁定）：</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>原色</th>
+            <th>x</th>
+            <th>y</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>R</td>
+            <td>0.680</td>
+            <td>0.320</td>
+          </tr>
+          <tr>
+            <td>G</td>
+            <td>0.265</td>
+            <td>0.690</td>
+          </tr>
+          <tr>
+            <td>B</td>
+            <td>0.150</td>
+            <td>0.060</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>三角几乎可以画成重合。所以若只比「色域边界」，两者差不多大。但白点不同：</p>
+    <ul>
+      <li><strong>Display P3</strong>：白点是 <strong>D65</strong>（0.3127, 0.3290），传递函数靠近 sRGB 那条。手机、笔记本、网页广色域常见它。</li>
+      <li><strong>DCI-P3</strong>：白点是影院用的约 <strong>(0.3140, 0.3510)</strong>，传递函数常用约 2.6 的 gamma。电影院、部分电影母版流程说的是它。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch01_p3_whitepoints.png" alt="左右两图同一P3三角，左标D65白点，右标DCI白点">
+      <figcaption>图 1-3　同一套 P3 原色三角。左：Display P3 的 D65 白点。右：DCI-P3 的影院白点。三角一样，白点不同，因此不是同一个色彩空间。本专题严禁把两者混称。</figcaption>
+    </figure>
+    <p>以后正文若只写「P3」而不加前缀，默认指消费电子常见的 <strong>Display P3</strong>（D65）。提到影院那一套，必须写出 <strong>DCI-P3</strong> 并点明白点。</p>
+    <div class="callout note">
+      <p>锁定约定（全书沿用）：谈 D65 时，就是 <code>x=0.3127, y=0.3290</code>。Display P3 ≠ DCI-P3。下一篇画马蹄时，白点也会落在这两处附近，方便你对照。</p>
+    </div>
+
+    <h2 id="formula">公式：三件套写成人话</h2>
+    <p>把上面收成可以核对的写法。不必背积分，只要认得符号在问什么。</p>
+    <p class="formula">色域 G ≈ { 由三原色混出来的、落在三角内的颜色 }</p>
+    <p>白话：色域先回答「集合里有谁」。在 xy 平面上，常常就是三原色三角形内部（真正设备色域还受亮度、滤光片等影响，这一篇先用三角当直观模型）。</p>
+    <p class="formula">色彩空间 S = (R, G, B 原色,　白点 W,　传递函数 γ)</p>
+    <p>白话：一个完整空间名字，至少挂着这三样。原色定边界；W 定「编码全 1 的白」落在哪；γ 定「中间那些灰台阶」怎么弯。</p>
+    <p>本专题默认白点写成：</p>
+    <p class="formula">W<sub>D65</sub> = (0.3127, 0.3290)</p>
+    <p>白话：这是 Display P3 / sRGB / Rec.709 / Rec.2020 共用的日光白。影院 DCI-P3 另写：</p>
+    <p class="formula">W<sub>DCI</sub> ≈ (0.3140, 0.3510)</p>
+    <p>白话：y 更大一点，白更偏绿黄一些。原色可以一字不差相同，W 不同 → S 不同。</p>
+    <p>用集合语言再钉一句，方便后面换空间时不糊涂：</p>
+    <p class="formula">同色域边界 ⇏ 同色彩空间</p>
+    <p>白话：三角一样大，只说明盒子边界像；白点或曲线不同，仍然是两本菜谱。Display P3 与 DCI-P3 就是活证据。</p>
+
+    <h2 id="try">交互：同一三角，拧白点</h2>
+    <p>下面画布里的红绿蓝三个角钉死在 Display P3 / DCI-P3 共用原色上。拖滑块，只移动白点：左端是 D65（Display P3），右端是影院 DCI 白。读数会告诉你现在更接近哪套名字，以及「色域边界有没有变」——答案是：没有变。</p>
+    <div class="playground">
+      <canvas id="white-demo" class="demo stack" width="820" height="460" aria-label="同一P3三角上，白点在D65与DCI之间滑动"></canvas>
+      <div class="actions">
+        <button type="button" data-t="0" id="btn-d65">Display P3 · D65</button>
+        <button type="button" data-t="1" id="btn-dci">DCI-P3 · 影院白</button>
+        <button type="button" data-t="0.5" id="btn-mid">停在中间（对照）</button>
+      </div>
+      <div class="controls">
+        <label for="white-t">白点位置</label>
+        <input id="white-t" type="range" min="0" max="1000" step="1" value="0">
+        <output id="white-out" for="white-t">D65</output>
+      </div>
+      <p class="readout" id="white-readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 色域
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch01_gamut_vs_space.py</code></pre>
+      <p>在「色域」文件夹里运行。会重画课文图 <code>ch01_two_words.png</code>、<code>ch01_recipe_stack.png</code>、<code>ch01_p3_whitepoints.png</code>，以及你的 <code>ch01_my_compare.png</code>。结尾打印「自检通过」。自检会核对 D65 = (0.3127, 0.3290)、P3 原色表，以及两套白点绝不相同。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch01_gamut_vs_space.py"><code>code/ch01_gamut_vs_space.py</code></a>，只改文件顶部「改这里」里的 <code>MY_WHITE</code>。课文三张对照图不会跟着变。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_WHITE = "D65"</code>，运行一次。看 <code>ch01_my_compare.png</code>：左右白点都在 D65，图注会说你选的就是 Display P3 常用白。</li>
+        <li>改成 <code>MY_WHITE = "DCI"</code> 再运行。右图白点上移到影院位置，左图仍留 D65 对照。三角形状不变——这就是「同色域边界、不同色彩空间」。</li>
+        <li>再改回 <code>"D65"</code>。习惯上本专题默认白点写 D65 时，就是 0.3127 / 0.3290，不要另算一套。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 色域和色彩空间差在哪一句？</summary>
+      <p>色域只谈「能表示哪些颜色」这个集合（盒子有多大）。色彩空间还要规定白点和传递函数，是一整套把数字变成光的约定。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. Display P3 和 DCI-P3 原色差不多，为什么不能混称？</summary>
+      <p>它们的原色三角可以相同，但白点不同：Display P3 用 D65（0.3127, 0.3290），DCI-P3 用影院白约（0.3140, 0.3510），传递函数也不一样。同色域边界不等于同一个色彩空间。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 本专题默认的 D65 坐标是多少？</summary>
+      <p>x = 0.3127，y = 0.3290。Display P3、sRGB、Rec.709、Rec.2020 谈默认白点时都用这一对，不要另算。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 「广色域」主要在夸哪一层？还没夸到哪一层？</summary>
+      <p>主要在夸色域边界更大（三角更大、能装更鲜的色）。它还没有自动说明白点和传递函数是哪一套；那些要写进具体的色彩空间名字里。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>这一篇把词钉住了：色域是集合，色彩空间是三件套；Display P3 与 DCI-P3 勿混。下一篇把人眼能见的颜色画成马蹄形，再把三原色连成三角，让「盒子」真正落在 CIE 1931 xy 图上。</p>
+    <p><a href="02-cie-diagram.html">第 2 篇 · 马蹄形与三角形：CIE 色度图入门</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="00-same-rgb.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="02-cie-diagram.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fffdf8";
+      var TEAL_SOFT = "#e5f3f1";
+      var SOFT = "#fde8df";
+      var BLUE = "#3a5f8c";
+
+      var P3 = {
+        R: { x: 0.680, y: 0.320 },
+        G: { x: 0.265, y: 0.690 },
+        B: { x: 0.150, y: 0.060 }
+      };
+      var D65 = { x: 0.3127, y: 0.3290 };
+      var DCI = { x: 0.3140, y: 0.3510 };
+
+      var canvas = document.getElementById("white-demo");
+      var range = document.getElementById("white-t");
+      var out = document.getElementById("white-out");
+      var readout = document.getElementById("white-readout");
+      var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-t]"));
+
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          range.value = String(Math.round(parseFloat(btn.getAttribute("data-t")) * 1000));
+          draw();
+        });
+      });
+      range.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 460;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function mapPoint(x, y, plot) {
+        return {
+          px: plot.left + ((x - plot.xmin) / (plot.xmax - plot.xmin)) * plot.w,
+          py: plot.top + plot.h - ((y - plot.ymin) / (plot.ymax - plot.ymin)) * plot.h
+        };
+      }
+
+      function draw() {
+        var t = parseInt(range.value, 10) / 1000;
+        var wx = lerp(D65.x, DCI.x, t);
+        var wy = lerp(D65.y, DCI.y, t);
+        var s = surface(canvas);
+        var ctx = s.ctx;
+        var W = s.width;
+        var H = s.height;
+
+        var plot = {
+          left: 64,
+          top: 36,
+          w: W - 120,
+          h: H - 100,
+          xmin: 0.08,
+          xmax: 0.76,
+          ymin: 0.02,
+          ymax: 0.76
+        };
+
+        // 网格
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        for (var gx = 0.1; gx <= 0.7; gx += 0.1) {
+          var a = mapPoint(gx, plot.ymin, plot);
+          var b = mapPoint(gx, plot.ymax, plot);
+          ctx.beginPath();
+          ctx.moveTo(a.px, a.py);
+          ctx.lineTo(b.px, b.py);
+          ctx.stroke();
+        }
+        for (var gy = 0.1; gy <= 0.7; gy += 0.1) {
+          var c = mapPoint(plot.xmin, gy, plot);
+          var d = mapPoint(plot.xmax, gy, plot);
+          ctx.beginPath();
+          ctx.moveTo(c.px, c.py);
+          ctx.lineTo(d.px, d.py);
+          ctx.stroke();
+        }
+
+        // 坐标轴
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.2;
+        var o = mapPoint(plot.xmin, plot.ymin, plot);
+        var ox = mapPoint(plot.xmax, plot.ymin, plot);
+        var oy = mapPoint(plot.xmin, plot.ymax, plot);
+        ctx.beginPath();
+        ctx.moveTo(o.px, o.py);
+        ctx.lineTo(ox.px, ox.py);
+        ctx.moveTo(o.px, o.py);
+        ctx.lineTo(oy.px, oy.py);
+        ctx.stroke();
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("x", ox.px - 12, ox.py + 18);
+        ctx.fillText("y", oy.px - 18, oy.py + 4);
+
+        // P3 三角（色域边界，始终不动）
+        var pr = mapPoint(P3.R.x, P3.R.y, plot);
+        var pg = mapPoint(P3.G.x, P3.G.y, plot);
+        var pb = mapPoint(P3.B.x, P3.B.y, plot);
+        ctx.beginPath();
+        ctx.moveTo(pr.px, pr.py);
+        ctx.lineTo(pg.px, pg.py);
+        ctx.lineTo(pb.px, pb.py);
+        ctx.closePath();
+        ctx.fillStyle = TEAL_SOFT;
+        ctx.fill();
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        function dot(p, color, label, dy) {
+          ctx.beginPath();
+          ctx.arc(p.px, p.py, 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.fill();
+          ctx.fillStyle = color;
+          ctx.font = "bold 13px sans-serif";
+          ctx.fillText(label, p.px + 8, p.py + (dy || 4));
+        }
+        dot(pr, WAVE, "R", 4);
+        dot(pg, TEAL, "G", -8);
+        dot(pb, BLUE, "B", 4);
+
+        // 参考：D65 与 DCI 空心点
+        function hollow(pt, color) {
+          var p = mapPoint(pt.x, pt.y, plot);
+          ctx.beginPath();
+          ctx.arc(p.px, p.py, 6, 0, Math.PI * 2);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+        hollow(D65, MUTED);
+        hollow(DCI, MUTED);
+
+        // 当前白点
+        var pw = mapPoint(wx, wy, plot);
+        ctx.beginPath();
+        ctx.moveTo(pw.px, pw.py - 9);
+        ctx.lineTo(pw.px + 7, pw.py + 5);
+        ctx.lineTo(pw.px - 7, pw.py + 5);
+        ctx.closePath();
+        ctx.fillStyle = WAVE;
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+
+        ctx.fillStyle = INK;
+        ctx.font = "13px sans-serif";
+        ctx.fillText("当前白点", pw.px + 12, pw.py - 6);
+
+        // 图例条
+        ctx.fillStyle = SOFT;
+        ctx.fillRect(16, H - 52, W - 32, 36);
+        ctx.fillStyle = INK;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("青三角 = 色域边界（原色未变）　★滑动 = 只改白点　空心点 = D65 / DCI 两端", 28, H - 28);
+
+        var name;
+        if (t < 0.08) name = "Display P3（D65）";
+        else if (t > 0.92) name = "DCI-P3（影院白）";
+        else name = "介于两者之间（对照用，不是标准名）";
+
+        out.textContent = t < 0.08 ? "D65" : t > 0.92 ? "DCI" : "中间";
+        readout.textContent =
+          "白点 ≈ (" +
+          wx.toFixed(4) +
+          ", " +
+          wy.toFixed(4) +
+          ")　→　" +
+          name +
+          "。色域三角三个角始终是 P3 原色，没有跟着滑块变。";
+      }
+
+      draw();
+    })();
+  </script>
+</body>
+</html>

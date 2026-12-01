@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 6 篇 · 白点与传递曲线：六个数字定一个空间</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        色域 · 颜色的盒子
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="05-rec2020.html">第 5 篇</a>
+        <a href="06-white-transfer.html" aria-current="page">第 6 篇</a>
+        <a href="07-convert.html">第 7 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 6 篇 · 配方收齐 · 约 55 分钟</p>
+    <h1>白点与传递曲线：六个数字定一个空间</h1>
+    <p class="lede">前面几篇把三角画大了又画小了。这一篇收口：完整「色彩空间」不只是三角。口语里的「六个数字」指三原色各一对 xy；再加上白点与传递曲线，数字 0～1 才知道该变成哪一盏白、哪一档亮。标错曲线，画面会发灰、发黑或高光糊——盒子没变，菜谱火候错了。</p>
+    <div class="meta">
+      <span class="pill">先读：第 5 篇 · Rec.2020</span>
+      <span class="pill">下一篇：色彩空间转换</span>
+      <span class="pill">D65 (0.3127, 0.3290)</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：原色对了，画面仍发灰</a></li>
+        <li><a href="#six">白话：六个数字 + 白点 + 曲线</a></li>
+        <li><a href="#white">白点 D65：锁定「最白」往哪靠</a></li>
+        <li><a href="#linear">线性光：算账用的正直尺子</a></li>
+        <li><a href="#gamma">γ≈2.2 与 sRGB 分段</a></li>
+        <li><a href="#wrong">标错曲线：发灰、发黑、高光糊</a></li>
+        <li><a href="#try">交互：拧编码值，换解码曲线</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：原色对了，画面仍发灰</h2>
+    <p>你导出一张图，ICC / 标签写着 sRGB。朋友用某个滤镜工具打开，界面里随手勾了「按线性」或「gamma 1.0」。三角还是那个小三角，红绿蓝钉子没挪——可是整张图<strong>发灰、暗部抬亮、高光糊成一片</strong>。</p>
+    <p>另一边：把本来按 sRGB 编码的灰阶，硬当成「更弯」的曲线去解，中段会<strong>发闷发黑</strong>，好像蒙了一层布。</p>
+    <p>这两种翻车，色度盒子往往都没错。错的是<strong>传递曲线标签</strong>：文件里的数字没变，你却用错了「数字怎么变成光」的换算表。</p>
+    <div class="callout note">
+      <p>第 3 篇提过：sRGB 与 Rec.709 共用原色，曲线略异，暗部就可能发闷。本篇把这件事拆开讲清楚：线性光、口语 γ≈2.2、sRGB 分段各是什么；白点为什么要钉死。</p>
+    </div>
+
+    <h2 id="six">白话：六个数字 + 白点 + 曲线</h2>
+    <p>回想第 1 篇：色域管「装得下哪些色」；色彩空间还要写清白点和数字怎么弯成光。</p>
+    <p>行业口语里常说「六个数字定一个空间」——稍精确一点，其实是：</p>
+    <ul>
+      <li><strong>六个数字</strong>：红、绿、蓝三个原色，每个原色一对 CIE xy → 共 6 个数。连起来就是色域三角（盒子边界）。</li>
+      <li><strong>白点</strong>：再给一对 xy，说明「R=G=B 拉满」时色度往哪靠。本专题默认 <strong>D65</strong>。</li>
+      <li><strong>传递曲线</strong>：编码值（文件 / 信号里的 0～1）与相对线性光之间怎么换算。没有它，0.5 到底有多亮说不清。</li>
+    </ul>
+    <p>类比：六个数字是颜料管型号；白点是「调出来的白该像哪盏灯」；曲线是量杯刻度——是匀速刻度，还是暗部刻得更密。</p>
+    <figure>
+      <img src="assets/figures/ch06_six_numbers.png" alt="示意图：三原色六个 xy、白点 D65、传递曲线组成色彩空间">
+      <figcaption>图 6-1　色彩空间 ≈ 原色（六个 xy）+ 白点 + 传递曲线。只有三角，只知道边界；加上后两样，数字才有物理含义。</figcaption>
+    </figure>
+    <p class="formula">色彩空间 ≈ {R<sub>xy</sub>, G<sub>xy</sub>, B<sub>xy</sub>} + W<sub>xy</sub> + 传递函数</p>
+    <p>白话：三颗钉子定盒子；白点定「满白」；曲线定亮暗台阶。三块缺一，标签就不完整。</p>
+    <p>本篇用 sRGB 那组原色当示例（你已在第 3 篇背熟）：</p>
+    <p class="formula">R=(0.64, 0.33)，　G=(0.30, 0.60)，　B=(0.15, 0.06)，　W<sub>D65</sub>=(0.3127, 0.3290)</p>
+    <p>白话：六个原色数字 + D65。Display P3、Rec.2020 只是换钉子位置；白点在本专题仍常是同一盏 D65，曲线则各自约定。</p>
+
+    <h2 id="white">白点 D65：锁定「最白」往哪靠</h2>
+    <p>白点不是「画面里最亮的那个像素」那么简单。它规定：当红=绿=蓝（中性灰一路拉到顶）时，色度应该落在色度图的哪一点。</p>
+    <p>本专题<strong>一律锁定</strong>：</p>
+    <p class="formula">D65：　x = 0.3127，　y = 0.3290</p>
+    <p>白话：大约对应「阴天正午的日光」那一类白。sRGB、Rec.709、Display P3、Rec.2020 在本笔记里都用这盏白，方便比三角大小时先不搅白点搬家。</p>
+    <figure>
+      <img src="assets/figures/ch06_d65.png" alt="CIE xy 马蹄与 sRGB 三角内标出 D65 白点坐标">
+      <figcaption>图 6-2　D65 落在默认小三角内部偏中央。R=G=B 拉满，理论色度应朝这里靠。正文、脚本、自检共用 (0.3127, 0.3290)，不要另算四舍五入。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>第 4 篇提过：电影工业里的 <strong>DCI-P3</strong> 白点不同，不要和 <strong>Display P3</strong>（D65）混称。白点一换，同样「P3 原色」整本菜谱就不一样——下一篇转换时还会碰到「同白点」与「要色适应」的分界。</p>
+    </div>
+
+    <h2 id="linear">线性光：算账用的正直尺子</h2>
+    <p><strong>线性光</strong>（相对线性光）的意思很朴素：数值翻倍，光能量也大约翻倍。两盏同样的灯叠在一起，读数约是一盏的两倍。</p>
+    <p class="formula">线性：　L = v</p>
+    <p>白话：文件里写 0.5，就当相对亮度是一半。做 3×3 矩阵、混色、曝光乘算，都希望在这种尺子上算——所以转换管线常说「先去曲线，进线性，再加曲线」（第 7 篇）。</p>
+    <p>那为什么网图几乎从不「按线性」直接存 8 位？因为人眼对暗部更敏感：若亮度均匀分 256 级，暗部台阶太粗，看起来一坨脏斑。于是编码时故意把暗部「掰开」——这就是传递曲线存在的理由。</p>
+
+    <h2 id="gamma">γ≈2.2 与 sRGB 分段</h2>
+    <p>口语常说「差不多 gamma 2.2」。意思是：显示侧把编码值抬到约 2.2 次方，才得到相对线性光。</p>
+    <p class="formula">γ ≈ 2.2（示意）：　L = v<sup>2.2</sup></p>
+    <p>白话：v=0.5 时，L≈0.22，不是 0.5。中灰编码值对应的真实相对亮度，比「一半」暗得多——这是刻意的，好让暗部有更多码字。</p>
+    <p><strong>sRGB</strong> 并不是纯 2.2 次幂。显示侧（常叫 EOTF）是<strong>分段</strong>的：</p>
+    <p class="formula">sRGB（显示）：v ≤ 0.04045 时　L = v / 12.92；　　否则　L = ((v + 0.055) / 1.055)<sup>2.4</sup></p>
+    <p>白话：特别暗的一段先走直线（除以 12.92）；亮起来再走带一点点偏移的 2.4 次幂。整体形状<strong>接近</strong> γ2.2，但暗部和中段都有细差别——所以「≈2.2」可以口算，写进标签时仍要认准 sRGB。</p>
+    <figure>
+      <img src="assets/figures/ch06_curves.png" alt="左图全范围线性、gamma2.2、sRGB 三条曲线；右图暗部放大">
+      <figcaption>图 6-3　左：全范围。线性是对角线；γ2.2 与 sRGB 弯在下面。右：暗部放大，能看见 sRGB 在 ≈0.04045 处分段。三条线不是同一把尺子。</figcaption>
+    </figure>
+    <p>记三句就够用：</p>
+    <ol>
+      <li><strong>线性</strong>：算矩阵、混光时用；很少直接当 8 位成片编码。</li>
+      <li><strong>γ≈2.2</strong>：口语近似、示意曲线；许多工具的「gamma」滑块指这个形状。</li>
+      <li><strong>sRGB 分段</strong>：网页与多数静态图的标准菜谱；和纯 2.2 接近但不完全相等。</li>
+    </ol>
+
+    <h2 id="wrong">标错曲线：发灰、发黑、高光糊</h2>
+    <p>假设文件<strong>正确按 sRGB 编码</strong>。你打开时却贴错标签：</p>
+    <ul>
+      <li><strong>当成线性解</strong>：同一串编码值被理解得<strong>太亮</strong>。中间灰抬起来 → 整体<strong>发灰</strong>；亮部被挤在一起 → <strong>高光糊</strong>、发白一块。</li>
+      <li><strong>当成纯 γ2.2 解</strong>：和 sRGB 很近，但仍有偏差。画面常<strong>略闷、略灰</strong>，或暗部台阶略飘——不一定戏剧性，但调色时会觉得「怎么对不齐」。</li>
+      <li><strong>弯得更狠 / 方向反了</strong>（示意）：中段压得过低 → <strong>发黑发闷</strong>；或反过来把该暗的抬亮。本篇图用「线性 / γ2.2 / 正确 sRGB」三种对照，覆盖最常见的两类翻车。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch06_wrong_curve.png" alt="同一段 sRGB 编码灰阶用三种曲线解码的灰条与还原曲线对照">
+      <figcaption>图 6-4　上三行：同一文件、三种理解下的灰条观感。下图：横轴是「本来该有的线性光」，纵轴是「你解出来的」。正确解贴近 y=x；误用线性解整条拱上去——发灰 + 高光挤糊的几何原因。</figcaption>
+    </figure>
+    <p class="formula">观感问题 ≠ 一定出了色域；　先查曲线标签，再查三角边界</p>
+    <p>白话：发灰发黑先问「解码曲线对不对」。色域出界更常表现为「某一侧颜色被夹、假轮廓、鲜色变脏」，和「整张灰阶台阶歪了」不是同一类病。</p>
+
+    <h2 id="try">交互：拧编码值，换解码曲线</h2>
+    <p>左边画三条曲线（线性 / γ≈2.2 / sRGB）。右边用同一编码值画出三种解码得到的灰块，并读出相对线性光。</p>
+    <p>建议：先把 v 放在 0.50，看三条 L 差多少；再拧到 0.05 看暗部；最后把「当前解码」在三种之间切换，想象「文件是 sRGB，我却用另一种解」时灰块怎么跳。</p>
+    <div class="playground">
+      <canvas id="xfer-demo" class="demo stack" width="900" height="440" aria-label="左侧三条传递曲线，右侧灰块对照"></canvas>
+      <div class="controls">
+        <label for="code-v">编码值 v</label>
+        <input id="code-v" type="range" min="0" max="1000" step="1" value="500">
+        <output id="code-v-out" for="code-v">0.500</output>
+        <label for="decode-as">当前解码当作</label>
+        <select id="decode-as">
+          <option value="srgb">sRGB 分段（正确示例）</option>
+          <option value="gamma22" selected>γ ≈ 2.2</option>
+          <option value="linear">线性</option>
+        </select>
+        <button type="button" data-preset="dark">暗部 0.05</button>
+        <button type="button" data-preset="mid">中灰 0.50</button>
+        <button type="button" data-preset="hi">高光 0.85</button>
+      </div>
+      <p class="readout" id="xfer-readout" aria-live="polite">拖动编码值并切换解码曲线，查看线性光读数与灰块差异。</p>
+    </div>
+    <p>可以试这几组：</p>
+    <ul>
+      <li>v=0.50：线性 L=0.50；γ2.2 与 sRGB 都在 ≈0.21～0.22。若文件是 sRGB 却按线性解，中灰会被理解成「一半亮」——发灰的来源。</li>
+      <li>v=0.05：靠近 sRGB 线性段。三条差更「显眼」于读数比例。</li>
+      <li>v=0.85：高光区。误用线性解时，亮部相对关系被挤扁，容易糊。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 色域
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch06_white_transfer.py</code></pre>
+      <p>Windows PowerShell 若还没有主题内虚拟环境，可先：</p>
+      <pre class="terminal"><code>cd 色域
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+python code/ch06_white_transfer.py</code></pre>
+      <p>会重画 <code>ch06_six_numbers.png</code>、<code>ch06_curves.png</code>、<code>ch06_wrong_curve.png</code>、<code>ch06_d65.png</code>，以及你的 <code>ch06_my_transfer.png</code>。结尾打印关键曲线读数与「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch06_white_transfer.py"><code>code/ch06_white_transfer.py</code></a>，只改文件顶部「改这里」里的编码值与解码标签。课文四张对照图用锁定参数重画，不跟这些开关走。</p>
+    <figure>
+      <img src="assets/figures/ch06_my_transfer.png" alt="改这里默认：编码值 0.50，解码按 gamma 2.2">
+      <figcaption>图 6-5　改这里的默认：v=0.50，解码当作 γ≈2.2。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_CODE_VALUE</code> 改成 <code>0.05</code>，<code>MY_DECODE_AS = "srgb"</code>。看暗部三条读数差。</li>
+        <li>保持 v=0.05，改成 <code>"linear"</code>。灰条应明显亮一截——这就是「发灰」方向。</li>
+        <li>把 v 改成 <code>0.50</code>，分别用 <code>"srgb"</code> 与 <code>"gamma22"</code>。读数很近但仍不同：印证「≈2.2 ≠ 精确 sRGB」。</li>
+        <li>把 v 改成 <code>0.85</code>，<code>"linear"</code>。对照高光区与正确 sRGB 解的差距，联想「高光糊」。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 「六个数字定一个空间」里的六个数字指什么？完整色彩空间还缺哪两样？</summary>
+      <p>六个数字 = 红、绿、蓝三个原色各自的一对 CIE xy。完整空间还要白点（本专题默认 D65）和传递曲线。只有三角只定色域边界，不定亮暗台阶与「满白」色度。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 默写本专题锁定的 D65 坐标。为什么要锁死？</summary>
+      <p>(0.3127, 0.3290)。正文、脚本、自检共用同一组，避免另算四舍五入。sRGB / Display P3 / Rec.709 / Rec.2020 在本笔记里比三角时都先用这盏白；DCI-P3 白点不同，勿混称。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 线性光、γ≈2.2、sRGB 分段各适合什么场景？</summary>
+      <p>线性光：混色与矩阵换算的「正直尺子」。γ≈2.2：口语近似、许多工具的 gamma 示意。sRGB 分段：网页与多数静态图标准；暗部有直线段，整体接近但不等于纯 2.2。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 文件按 sRGB 编码，却按线性解码，画面典型会怎样？</summary>
+      <p>同一编码值被理解得过亮：中灰抬起导致发灰，亮部相对关系被挤扁导致高光糊。盒子（原色）往往没变，是曲线标签错了。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 发灰发闷一定是色域出界吗？排查顺序怎么想？</summary>
+      <p>不一定。整张灰阶台阶歪、整体发灰发黑，优先查传递曲线是否标错。色域出界更常表现为局部鲜色被夹、假轮廓等。先曲线，再边界。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>配方收齐之后，就要在空间之间搬家：去曲线 → 线性 RGB → 3×3 到 XYZ（或直接矩阵）→ 目标线性 RGB → 再编码。同是 D65 时常常不用色适应；白点不同才要多一步。下一篇把这条流水线走一遍。</p>
+    <p><a href="07-convert.html">第 7 篇 · 怎么换空间：先线性，再矩阵，再编码</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="05-rec2020.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="07-convert.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var LINEAR_C = "#8a8276";
+
+      var canvas = document.getElementById("xfer-demo");
+      var codeEl = document.getElementById("code-v");
+      var codeOut = document.getElementById("code-v-out");
+      var decodeEl = document.getElementById("decode-as");
+      var readout = document.getElementById("xfer-readout");
+
+      function linearEotf(v) {
+        return Math.min(1, Math.max(0, v));
+      }
+      function gamma22Eotf(v) {
+        v = Math.min(1, Math.max(0, v));
+        return Math.pow(v, 2.2);
+      }
+      function srgbEotf(v) {
+        if (v <= 0.04045) return v / 12.92;
+        return Math.pow((v + 0.055) / 1.055, 2.4);
+      }
+      function srgbOetf(L) {
+        if (L <= 0.0031308) return 12.92 * L;
+        return 1.055 * Math.pow(L, 1 / 2.4) - 0.055;
+      }
+      function decode(v, kind) {
+        if (kind === "linear") return linearEotf(v);
+        if (kind === "gamma22") return gamma22Eotf(v);
+        return srgbEotf(v);
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 720;
+        var height = node.clientHeight || 440;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function drawCurves(ctx, left, top, w, h, code) {
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(left, top, w, h);
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(left, top, w, h);
+
+        var padL = 40, padR = 14, padT = 28, padB = 36;
+        var ix = left + padL;
+        var iy = top + padT;
+        var iw = w - padL - padR;
+        var ih = h - padT - padB;
+
+        function cx(v) { return ix + v * iw; }
+        function cy(L) { return iy + ih - L * ih; }
+
+        ctx.strokeStyle = "#eee6d8";
+        for (var g = 0; g <= 4; g++) {
+          var t = g / 4;
+          ctx.beginPath();
+          ctx.moveTo(cx(t), iy);
+          ctx.lineTo(cx(t), iy + ih);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(ix, cy(t));
+          ctx.lineTo(ix + iw, cy(t));
+          ctx.stroke();
+        }
+
+        function strokeCurve(fn, color, lw, dash) {
+          ctx.beginPath();
+          for (var i = 0; i <= 120; i++) {
+            var v = i / 120;
+            var x = cx(v);
+            var y = cy(fn(v));
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = color;
+          ctx.lineWidth = lw;
+          ctx.setLineDash(dash || []);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        strokeCurve(linearEotf, LINEAR_C, 1.6, [3, 3]);
+        strokeCurve(gamma22Eotf, TEAL, 2.1, [6, 4]);
+        strokeCurve(srgbEotf, WAVE, 2.4, []);
+
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(cx(code), iy);
+        ctx.lineTo(cx(code), iy + ih);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        var pts = [
+          [linearEotf(code), LINEAR_C],
+          [gamma22Eotf(code), TEAL],
+          [srgbEotf(code), WAVE]
+        ];
+        for (var p = 0; p < pts.length; p++) {
+          ctx.fillStyle = pts[p][1];
+          ctx.beginPath();
+          ctx.arc(cx(code), cy(pts[p][0]), 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("三条「数字→光」", left + 12, top + 18);
+        ctx.font = "11px sans-serif";
+        ctx.fillStyle = LINEAR_C;
+        ctx.fillText("线性", left + 12, top + h - 12);
+        ctx.fillStyle = TEAL;
+        ctx.fillText("γ≈2.2", left + 52, top + h - 12);
+        ctx.fillStyle = WAVE;
+        ctx.fillText("sRGB", left + 108, top + h - 12);
+        ctx.fillStyle = MUTED;
+        ctx.fillText("v →", left + w - 30, top + h - 12);
+        ctx.fillText("L ↑", left + 8, top + 40);
+      }
+
+      function grayCss(L) {
+        // 把相对线性光编成近似 sRGB 再显示，避免浏览器按 sRGB 再解一次造成双重弯曲
+        var v = srgbOetf(Math.min(1, Math.max(0, L)));
+        var c = Math.round(v * 255);
+        return "rgb(" + c + "," + c + "," + c + ")";
+      }
+
+      function drawSwatches(ctx, left, top, w, h, code, kind) {
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(left, top, w, h);
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(left, top, w, h);
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("同一 v，三种理解", left + 14, top + 22);
+
+        var rows = [
+          { name: "线性解", L: linearEotf(code), color: LINEAR_C, key: "linear" },
+          { name: "γ≈2.2 解", L: gamma22Eotf(code), color: TEAL, key: "gamma22" },
+          { name: "sRGB 解", L: srgbEotf(code), color: WAVE, key: "srgb" }
+        ];
+        var boxW = w - 28;
+        var boxH = 52;
+        var y0 = top + 40;
+        for (var i = 0; i < rows.length; i++) {
+          var y = y0 + i * (boxH + 28);
+          var r = rows[i];
+          ctx.fillStyle = grayCss(r.L);
+          ctx.fillRect(left + 14, y, boxW, boxH);
+          ctx.strokeStyle = r.key === kind ? r.color : "#e3d9c8";
+          ctx.lineWidth = r.key === kind ? 2.4 : 1;
+          ctx.strokeRect(left + 14, y, boxW, boxH);
+          ctx.fillStyle = r.color;
+          ctx.font = "600 12px sans-serif";
+          ctx.fillText(r.name + "  L=" + r.L.toFixed(4), left + 18, y + boxH + 16);
+          if (r.key === kind) {
+            ctx.fillStyle = r.color;
+            ctx.font = "11px sans-serif";
+            ctx.fillText("← 当前选择", left + boxW - 70, y + boxH + 16);
+          }
+        }
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("灰块按相对线性光编码显示；边框加粗 = 你选的解码。", left + 14, top + h - 14);
+      }
+
+      function draw() {
+        var code = Number(codeEl.value) / 1000;
+        var kind = decodeEl.value;
+        codeOut.textContent = code.toFixed(3);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+        var gap = 14;
+        var leftW = Math.floor((W - gap) * 0.55);
+        var rightW = W - gap - leftW;
+
+        drawCurves(ctx, 8, 8, leftW - 8, H - 16, code);
+        drawSwatches(ctx, leftW + gap, 8, rightW - 8, H - 16, code, kind);
+
+        var Ll = linearEotf(code);
+        var Lg = gamma22Eotf(code);
+        var Ls = srgbEotf(code);
+        var Lm = decode(code, kind);
+        var parts = [
+          "v=" + code.toFixed(3),
+          "线性→" + Ll.toFixed(4),
+          "γ2.2→" + Lg.toFixed(4),
+          "sRGB→" + Ls.toFixed(4),
+          "当前「" + kind + "」→" + Lm.toFixed(4)
+        ];
+        readout.textContent = parts.join("。") + "。若文件本是 sRGB，选线性会明显偏亮（发灰方向）；选 γ2.2 则接近但仍有偏差。";
+
+        if (kind === "linear" && Math.abs(Lm - Ls) > 0.08) {
+          readout.style.background = "#fde8df";
+        } else if (kind === "gamma22" && Math.abs(Lm - Ls) > 0.002) {
+          readout.style.background = "#fbf1dc";
+        } else if (kind === "srgb") {
+          readout.style.background = "#e5f3f1";
+        } else {
+          readout.style.background = "#f3eee4";
+        }
+      }
+
+      document.querySelectorAll("[data-preset]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var p = btn.getAttribute("data-preset");
+          if (p === "dark") codeEl.value = "50";
+          if (p === "mid") codeEl.value = "500";
+          if (p === "hi") codeEl.value = "850";
+          draw();
+        });
+      });
+
+      codeEl.addEventListener("input", draw);
+      decodeEl.addEventListener("change", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

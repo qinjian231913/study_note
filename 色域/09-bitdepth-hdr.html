@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 9 篇 · 色域、位深与 HDR：三件别搅在一起</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        色域 · 颜色的盒子
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="08-gamut-map.html">第 8 篇</a>
+        <a href="09-bitdepth-hdr.html" aria-current="page">第 9 篇</a>
+        <a href="10-pipeline.html">第 10 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 9 篇 · 三件拆开钉 · 约 45 分钟</p>
+    <h1>色域、位深与 HDR：三件别搅在一起</h1>
+    <p class="lede">色域变宽，同样 8 bit 的整数台阶会显得更粗，天空和渐变容易「一层层」（banding）——所以广色域片源常配 10 bit。HDR 管的是另一根轴：亮度能拉多开。宽色域管色度平面上的盒子。Rec.2100 把大色域和 PQ/HLG 捆在一起。本篇只拆清楚，不展开 PQ 公式。</p>
+    <div class="meta">
+      <span class="pill">先读：第 8 篇 · 色域映射</span>
+      <span class="pill">下一篇：标签与流水线</span>
+      <span class="pill">8/10 bit · 两根轴 · Rec.2100</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：广色域片，天空怎么一层一层？</a></li>
+        <li><a href="#bitdepth">白话：位深是什么，和色域怎么打架</a></li>
+        <li><a href="#banding">宽盒子 + 粗台阶 = banding</a></li>
+        <li><a href="#axes">两根轴：色域平面 ≠ HDR 亮度</a></li>
+        <li><a href="#rec2100">Rec.2100：大色域 + PQ/HLG（点到为止）</a></li>
+        <li><a href="#formula">公式：台阶数与示意步长</a></li>
+        <li><a href="#try">交互：拖位深与色域宽度</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：广色域片，天空怎么一层一层？</h2>
+    <p>你打开一部标注「广色域 / HDR」的片子，或者自己用 Display P3 / Rec.2020 调色导出。傍晚天空本该是丝滑过渡，屏幕上却像海报——一块块、一层层。英文里常叫 <strong>banding</strong>（色带），也有人说「海报化」。</p>
+    <p>第一反应常是：「是不是 HDR 坏了？」不一定。更常见的组合拳是：</p>
+    <ul>
+      <li><strong>色域变宽了</strong>：同样要从「很淡的灰蓝」走到「很浓的蓝」，路上的「路程」更长。</li>
+      <li><strong>位数还是 8 bit</strong>：每个通道仍然只有 256 个整数台阶。</li>
+      <li>路程变长、台阶数不变 → <strong>每一级跨度变大</strong> → 眼睛更容易看出断层。</li>
+    </ul>
+    <p>生活类比：以前爬一座矮坡，256 级台阶够密；现在坡更长（盒子更大），还是 256 级 → 每一级落差更大，腿会一顿一顿。解法常常不是「把坡砍短」（放弃广色域），而是<strong>加台阶</strong>（上到 10 bit）。</p>
+    <div class="callout note">
+      <p>本篇把三件货拆开：<strong>色域</strong>（盒子宽不宽）、<strong>位深</strong>（整数台阶细不细）、<strong>HDR</strong>（亮度尺子长不长）。宣传页爱捆着卖；读书时请拆开钉。</p>
+    </div>
+
+    <h2 id="bitdepth">白话：位深是什么，和色域怎么打架</h2>
+    <p><strong>位深（bit depth）</strong>：每个颜色通道用多少个二进制位来存「强度整数」。常见说法：</p>
+    <ul>
+      <li><strong>8 bit / 通道</strong>：每通道 <code>2⁸ = 256</code> 级（0～255）。网页图、很多 JPEG、旧显示器管线默认这档。</li>
+      <li><strong>10 bit / 通道</strong>：每通道 <code>2¹⁰ = 1024</code> 级。UHD / 许多 HDR 片源、专业监视链路更常见。</li>
+      <li>口语「10 bit 视频」多半指<strong>每通道</strong> 10 bit，不是整像素总共 10 bit。</li>
+    </ul>
+    <p>它和色域的关系，用一句话钉死：</p>
+    <p class="formula">色域决定「要走多远」；位深决定「路上有几级台阶」</p>
+    <p>白话：色域是地图上的三角有多大；位深是你把这段路程切成多少格来记账。地图变大、格子还那么少 → 每格跨的颜色更多 → 更容易看出「跳级」。</p>
+    <p>所以工程上常一起出现：<strong>广色域片源配 10 bit</strong>。不是法律规定，是「盒子大了要更细的尺子」——否则 banding 先找上门。</p>
+
+    <h2 id="banding">宽盒子 + 粗台阶 = banding</h2>
+    <p>把同一段平滑渐变，分别用 8 bit 和 10 bit 量化，肉眼差在「有没有一层层」：</p>
+    <figure>
+      <img src="assets/figures/ch09_banding.png" alt="左：8 bit 与 10 bit 量化灰阶条对比；右：窄色域8bit、宽色域8bit、宽色域10bit 四张白话卡片">
+      <figcaption>图 9-1　左：同一渐变，8 bit 只有 256 级，10 bit 约 1024 级（细约 4 倍）。右：窄盒子用 8 bit 往往够用；宽盒子仍用 8 bit 最容易 banding；宽盒子配 10 bit 是常见解法。</figcaption>
+    </figure>
+    <p>读图时抓住三句：</p>
+    <ol>
+      <li><strong>位数只谈「台阶有几级」</strong>，不自动等于「更鲜」——鲜不鲜是色域的事。</li>
+      <li><strong>宽色域 + 8 bit</strong> 是最容易翻车的组合：路程长、台阶粗。</li>
+      <li>真实链路还有伽马 / PQ、抖动（dither）等补救；本篇只钉「盒子大了，整数台阶更显眼」这个味道。</li>
+    </ol>
+    <div class="callout note">
+      <p>导出网页预览时若强行压成 8 bit sRGB，即便调色时用了宽色域，也可能把台阶「焊」回粗档。看 banding 时，要分清「源文件位深」和「你正在看的那条显示链路」。</p>
+    </div>
+
+    <h2 id="axes">两根轴：色域平面 ≠ HDR 亮度</h2>
+    <p>前面八篇主攻的「色域」，走在 <strong>CIE xy 色度平面</strong>上：三角大不大、红绿蓝钉子钉在哪。那是<strong>色度方向</strong>——鲜不鲜、广不广。</p>
+    <p><strong>HDR（高动态范围）</strong>主攻另一根轴：<strong>亮度</strong>——同一场景里，最暗到最亮能拉开多远（常用 nit / cd/m² 量级来聊）。暗部更沉、亮部更刺眼（高光不过早糊成一片），是 HDR 的主战场。</p>
+    <figure>
+      <img src="assets/figures/ch09_two_axes.png" alt="左：CIE xy 上 sRGB/P3/Rec.2020 色域三角；右：SDR 与 HDR 亮度柱示意">
+      <figcaption>图 9-2　左：色域轴——平面上的盒子宽不宽。右：HDR 轴——竖着的明暗尺子长不长。口诀：色域看横着的盒子；HDR 看竖着的尺子。</figcaption>
+    </figure>
+    <p>四句防搅：</p>
+    <ul>
+      <li><strong>广色域 ≠ HDR。</strong>可以有「很广但不 HDR」的内容；也可以有「HDR 但色域只到 P3」的设备。</li>
+      <li><strong>HDR 标签里却常带着广色域。</strong>片源爱同时用大三角 + 大亮度范围——所以宣传页捆着写。</li>
+      <li><strong>「支持 HDR」≠ 面板色域真有 Rec.2020 那么大。</strong>亮度链路和色度盒子是两件事（第 5 篇已点过）。</li>
+      <li><strong>位深常给两边打工：</strong>亮度范围拉大、色域拉宽，都更吃细台阶——所以 HDR + 广色域片源常见 10 bit。</li>
+    </ul>
+    <p>类比：装修时「墙面刷多大面积的色卡」（色域）和「灯能调多暗多亮」（HDR）是两张单。位深像调光旋钮的刻度密不密——色卡越大、灯跨度越大，刻度太稀就容易一格一格跳。</p>
+
+    <h2 id="rec2100">Rec.2100：大色域 + PQ/HLG（点到为止）</h2>
+    <p>媒体信息、标准名里常跳出 <strong>Rec.2100 / BT.2100</strong>。可以先记成一套「捆包」：</p>
+    <p class="formula">Rec.2100 ≈ Rec.2020 色域 +（PQ 或 HLG）</p>
+    <p>白话：一边沿用超大号色度三角（常是 Rec.2020 那套原色）；一边规定 HDR 用哪条<strong>传递曲线</strong>把亮度编进数字——常见两选一：</p>
+    <ul>
+      <li><strong>PQ（Perceptual Quantizer）</strong>：按绝对亮度感来编码的一条曲线（HDR10 等常跟它走）。</li>
+      <li><strong>HLG（Hybrid Log-Gamma）</strong>：广播场景更爱用的相对曲线，兼顾兼容。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch09_rec2100.png" alt="Rec.2100 拆成色域半边（Rec.2020 原色）与亮度半边（PQ 或 HLG）再合成">
+      <figcaption>图 9-3　Rec.2100 = 色域半边（Rec.2020 原色 + D65）+ 亮度半边（PQ 或 HLG）。本篇只认脸、不推公式；曲线细节留给 HDR 专题。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p><strong>到此打住。</strong>PQ / HLG 的公式、1000 nit / 4000 nit、元数据、tone mapping，本专题不展开。你只要能回答：「Rec.2100 同时碰了色域轴和亮度轴」——本篇任务就完成了。</p>
+    </div>
+
+    <h2 id="formula">公式：台阶数与示意步长</h2>
+    <p>每通道 <em>n</em> bit 时，整数台阶个数：</p>
+    <p class="formula">台阶数 = 2<sup>n</sup>　　（8 bit → 256，　10 bit → 1024）</p>
+    <p>白话：每位二进制翻一倍选择。从 8 到 10，多了 2 位 → 台阶数变成 4 倍细。</p>
+    <p>把「色域有多宽」抽象成一个示意宽度 <em>W</em>（本篇教具：1.0≈sRGB 量级，约 1.3≈P3，约 1.7≈Rec.2020），则示意步长：</p>
+    <p class="formula">Δ ≈ W / (2<sup>n</sup> − 1)</p>
+    <p>白话：路程 ÷ 格数。W 变大或 n 变小，Δ 都变大 → banding 更容易被看见。真实感知还受伽马 / PQ、抖动、观看条件影响；公式只帮你记住方向。</p>
+    <p>量化一眼公式（把 0～1 的平滑值焊到整数格）：</p>
+    <p class="formula">q = round(x · (2<sup>n</sup> − 1)) / (2<sup>n</sup> − 1)</p>
+    <p>白话：先乘到整数格、四舍五入、再除回来。本来连绵的斜坡，变成一段段平底台阶。</p>
+
+    <h2 id="try">交互：拖位深与色域宽度</h2>
+    <p>画布上半是量化后的渐变条，下半用柱子对比「示意步长」。拖位深（8 / 10 / 12）和色域宽度，看台阶怎么变粗变细。读数会给出台阶数、示意步长，以及和「宽色域×8 bit」基准的比较。</p>
+    <div class="playground">
+      <canvas id="bit-demo" class="demo stack" width="820" height="420" aria-label="位深与色域宽度：量化渐变与步长对比"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="web">网页默认（窄×8）</button>
+        <button type="button" data-preset="wide8">翻车组合（宽×8）</button>
+        <button type="button" data-preset="uhd">常见 UHD（宽×10）</button>
+        <button type="button" data-preset="fine">更细（宽×12）</button>
+      </div>
+      <div class="controls">
+        <label for="bits">位深 n</label>
+        <input id="bits" type="range" min="8" max="12" step="2" value="8">
+        <output id="bits-out" for="bits">8</output>
+        <label for="width">色域宽度 W</label>
+        <input id="width" type="range" min="0.80" max="2.00" step="0.05" value="1.70">
+        <output id="width-out" for="width">1.70</output>
+      </div>
+      <p class="readout" id="bit-readout" aria-live="polite">拖动滑块，观察量化条与示意步长。</p>
+    </div>
+    <p>建议顺序：</p>
+    <ul>
+      <li>点「翻车组合」：宽盒子 + 8 bit，量化条应最容易看出一层层；步长柱最高。</li>
+      <li>点「常见 UHD」：同一宽度升到 10 bit，条更顺、柱明显变矮。</li>
+      <li>点「网页默认」：窄盒子 + 8 bit，步长往往比「宽×8」小——解释「为什么普通 JPEG 有时还好」。</li>
+      <li>把宽度拖到最大、位深停在 8：再慢慢把位深拖到 12，感受「加台阶」比「砍盒子」更对症。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 色域
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch09_bitdepth_hdr.py</code></pre>
+      <p>Windows PowerShell 若还没有主题内虚拟环境，可先：</p>
+      <pre class="terminal"><code>cd 色域
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+python code/ch09_bitdepth_hdr.py</code></pre>
+      <p>会重画 <code>ch09_banding.png</code>、<code>ch09_two_axes.png</code>、<code>ch09_rec2100.png</code>，以及你的 <code>ch09_my_bitdepth.png</code>。结尾打印 8/10 bit 台阶数与示意步长，并输出「自检通过」。自检会锁死原色表、台阶数关系，以及「宽×8 的 banding 示意分高于窄×10」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch09_bitdepth_hdr.py"><code>code/ch09_bitdepth_hdr.py</code></a>，只改文件顶部「改这里」里的 <code>MY_BITS</code>、<code>MY_GAMUT_WIDTH</code>。课文三张对照图按固定参数重画，不跟这两个数走。</p>
+    <figure>
+      <img src="assets/figures/ch09_my_bitdepth.png" alt="改这里默认：8 bit 与宽度 1.7 的量化条，以及四组 banding 示意分对照柱">
+      <figcaption>图 9-4　改这里的默认：MY_BITS=8，MY_GAMUT_WIDTH=1.7（宽色域量级）。右图对照宽×8 / 宽×10 / 窄×8 / 你的设置。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认 8 与 1.7，确认「你的改这里」柱子接近「本篇默认宽×8」，且高于「宽×10」。</li>
+        <li>把 <code>MY_BITS</code> 改成 <code>10</code>，宽度仍 1.7。示意分应明显下降，接近「本篇默认宽×10」。</li>
+        <li>改成 <code>MY_BITS = 8</code>、<code>MY_GAMUT_WIDTH = 1.0</code>。应接近「窄色域×8」，比宽×8 更不容易 banding。</li>
+        <li>试 <code>MY_BITS = 12</code>、<code>MY_GAMUT_WIDTH = 1.7</code>。台阶数变 4096，条应更细——体会「继续加位」的方向。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 8 bit 和 10 bit 每通道各有多少级？从 8 到 10，台阶细了大约几倍？</summary>
+      <p>8 bit → 256 级；10 bit → 1024 级。多了 2 位，台阶数变成 4 倍，所以同样路程下每一级更细。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 为什么说「色域变宽，同样 8 bit 更容易 banding」？</summary>
+      <p>色域变宽等于要覆盖的色度「路程」更长；位数不变则台阶数不变 → 每一级跨度更大 → 渐变更容易看出一层层。广色域片源因此常配 10 bit。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 广色域和 HDR 是同一件事吗？各管哪根轴？</summary>
+      <p>不是。广色域管色度平面上盒子宽不宽；HDR 主攻亮度轴（明暗能拉多开）。宣传常捆着卖，读书时要拆开。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. Rec.2100 可以怎么记？本篇为什么不展开 PQ？</summary>
+      <p>Rec.2100 ≈ Rec.2020 色域 +（PQ 或 HLG）。一边是大三角，一边是 HDR 传递曲线。PQ/HLG 公式、nit、tone mapping 留给 HDR 专题；本篇只区分两根轴并认脸。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 「支持 HDR」是否保证面板色域达到 Rec.2020？位深在中间扮演什么角色？</summary>
+      <p>不保证。HDR 支持主要谈亮度链路；色域覆盖是另一件事，消费屏常只有 P3 量级。位深给两边打工：亮度跨度大、色域宽，都更吃细台阶，所以常见 10 bit 片源。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>三件货拆开以后，工程上最怕的是<strong>标签贴错</strong>：把宽色域当 sRGB 显示、把 HDR 当 SDR 硬剪，颜色和明暗都会飘。下一篇把「标签 → 解释数字 → 转换 / 映射 → 显示」收成一条流水线。</p>
+    <p><a href="10-pipeline.html">第 10 篇 · 标签与流水线</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="08-gamut-map.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="10-pipeline.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GOLD = "#b8860b";
+
+      var canvas = document.getElementById("bit-demo");
+      var bitsEl = document.getElementById("bits");
+      var widthEl = document.getElementById("width");
+      var bitsOut = document.getElementById("bits-out");
+      var widthOut = document.getElementById("width-out");
+      var readout = document.getElementById("bit-readout");
+
+      var PRESETS = {
+        web: { bits: 8, width: 1.0 },
+        wide8: { bits: 8, width: 1.7 },
+        uhd: { bits: 10, width: 1.7 },
+        fine: { bits: 12, width: 1.7 }
+      };
+
+      function levels(bits) {
+        return 1 << bits;
+      }
+
+      function stepSize(width, bits) {
+        return width / Math.max(levels(bits) - 1, 1);
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 420;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function drawQuantBar(ctx, x0, y0, w, h, bits, accent) {
+        var n = levels(bits);
+        var cols = Math.max(64, Math.min(512, Math.floor(w)));
+        for (var i = 0; i < cols; i++) {
+          var t = i / (cols - 1);
+          var q = Math.round(t * (n - 1)) / (n - 1);
+          var g = Math.round(q * 255);
+          ctx.fillStyle = "rgb(" + g + "," + g + "," + g + ")";
+          var x = x0 + (i / cols) * w;
+          ctx.fillRect(x, y0, w / cols + 0.5, h);
+        }
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x0, y0, w, h);
+      }
+
+      function draw() {
+        var bits = Number(bitsEl.value);
+        var width = Number(widthEl.value);
+        bitsOut.textContent = String(bits);
+        widthOut.textContent = width.toFixed(2);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+        var pad = 28;
+        var barW = W - 2 * pad;
+        var n = levels(bits);
+        var step = stepSize(width, bits);
+        var refWide8 = stepSize(1.7, 8);
+        var refNarrow8 = stepSize(1.0, 8);
+        var refWide10 = stepSize(1.7, 10);
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px system-ui, sans-serif";
+        ctx.fillText("量化渐变条（nearest，故意露出台阶）", pad, 28);
+
+        drawQuantBar(ctx, pad, 44, barW, 56, bits, WAVE);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "13px system-ui, sans-serif";
+        ctx.fillText("0", pad, 118);
+        ctx.textAlign = "right";
+        ctx.fillText("1", pad + barW, 118);
+        ctx.textAlign = "left";
+        ctx.fillText(n + " 级 · 示意步长 Δ ≈ " + step.toFixed(5), pad, 138);
+
+        // 对照柱
+        var rows = [
+          { label: "窄×8", v: refNarrow8, c: MUTED },
+          { label: "宽×8", v: refWide8, c: WAVE },
+          { label: "宽×10", v: refWide10, c: TEAL },
+          { label: "你的设置", v: step, c: GOLD }
+        ];
+        var maxV = Math.max(refWide8, step, refNarrow8, refWide10) * 1.15;
+        var baseY = 170;
+        var rowH = 48;
+        var labelW = 78;
+        var chartW = barW - labelW - 70;
+
+        ctx.font = "600 15px system-ui, sans-serif";
+        ctx.fillStyle = INK;
+        ctx.fillText("示意步长对照（越高越容易 banding）", pad, baseY);
+
+        for (var i = 0; i < rows.length; i++) {
+          var r = rows[i];
+          var y = baseY + 18 + i * rowH;
+          ctx.fillStyle = INK;
+          ctx.font = "13px system-ui, sans-serif";
+          ctx.fillText(r.label, pad, y + 18);
+          var bw = (r.v / maxV) * chartW;
+          ctx.fillStyle = r.c;
+          ctx.fillRect(pad + labelW, y, bw, 26);
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(pad + labelW, y, bw, 26);
+          ctx.fillStyle = INK;
+          ctx.fillText(r.v.toFixed(5), pad + labelW + bw + 8, y + 18);
+        }
+
+        var widthName =
+          width < 1.15 ? "偏窄（≈sRGB）" :
+          width < 1.5 ? "中等（≈P3）" : "偏宽（≈2020）";
+        var vs = step / refWide8;
+        var tip;
+        if (bits >= 10 && width >= 1.4) {
+          tip = "宽盒子但台阶够细——这是 UHD / HDR 片源常见搭配。";
+        } else if (bits <= 8 && width >= 1.5) {
+          tip = "翻车区：宽色域仍用 8 bit，渐变最容易一层层。";
+        } else if (bits <= 8 && width <= 1.15) {
+          tip = "窄盒子 + 8 bit：日常网页往往还能扛。";
+        } else {
+          tip = "试试把位深和宽度拆开拖，看谁更影响步长。";
+        }
+
+        readout.textContent =
+          "n=" + bits + " → " + n + " 级；W=" + width.toFixed(2) +
+          "（" + widthName + "）；Δ≈" + step.toFixed(5) +
+          "（相对「宽×8」约 " + (vs * 100).toFixed(0) + "%）。" + tip;
+      }
+
+      bitsEl.addEventListener("input", draw);
+      widthEl.addEventListener("input", draw);
+
+      document.querySelectorAll("[data-preset]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var p = PRESETS[btn.getAttribute("data-preset")];
+          if (!p) return;
+          bitsEl.value = String(p.bits);
+          widthEl.value = String(p.width);
+          draw();
+        });
+      });
+
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

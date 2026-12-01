@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 8 篇 · 超出色域：裁切、压缩、映射</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        色域 · 颜色的盒子
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="07-convert.html">第 7 篇</a>
+        <a href="08-gamut-map.html" aria-current="page">第 8 篇</a>
+        <a href="09-bitdepth-hdr.html">第 9 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 8 篇 · 出界怎么办 · 约 55 分钟</p>
+    <h1>超出色域：裁切、压缩、映射</h1>
+    <p class="lede">上一篇把颜色从一只盒子搬到另一只盒子。这一篇问：搬过去时，有些颜色根本塞不进目标盒子——怎么办？硬裁切会把出界色钉在边界上；软压缩会提前一起往里收；ICC 还提供相对/绝对色度、感知、饱和度四种「意图」。核心取舍：宁可降一点饱和，也不要随便拧色相。</p>
+    <div class="meta">
+      <span class="pill">先读：第 7 篇 · 转换流水线</span>
+      <span class="pill">下一篇：位深与 HDR</span>
+      <span class="pill">硬裁 · 软压 · 四种意图</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：鲜色进了小屏，为什么发闷或偏色？</a></li>
+        <li><a href="#hard">硬裁切：出界就钉在墙上</a></li>
+        <li><a href="#soft">软压缩 / 色域映射：提前一起挤</a></li>
+        <li><a href="#intents">四种意图：相对、绝对、感知、饱和度</a></li>
+        <li><a href="#hue">何时宁可降饱和，也不要偏色相</a></li>
+        <li><a href="#formula">公式：径向裁与软膝（白话）</a></li>
+        <li><a href="#try">交互：硬裁 vs 软压，拖出界点</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：鲜色进了小屏，为什么发闷或偏色？</h2>
+    <p>你拍了一张 Display P3 很鲜的草地，发到只认 sRGB 的网页；或者 Rec.2020 片源在 P3 手机上播。转换矩阵算对了，颜色仍可能「不对」——不是算错，是<strong>目标盒子装不下</strong>。</p>
+    <p>装不下时，系统必须做一件事：把出界色改成界内色。改法不同，观感就不同：</p>
+    <ul>
+      <li><strong>发闷、发灰：</strong>饱和度被往白点方向收回——颜色还「是那个方向」，但更淡。</li>
+      <li><strong>糊成一片：</strong>许多不同的出界色被钉在同一段边界上——层次丢了。</li>
+      <li><strong>偏色：</strong>某个通道被单独砍到上限，红绿蓝比例拧了——橙子变黄、皮肤发青。</li>
+    </ul>
+    <p>生活类比：大行李箱的衣服要塞进登机箱。你可以「多出来的边角直接剪掉」（硬裁），也可以「整叠衣服一起压扁一点再塞」（软压 / 感知映射）。剪法粗暴，压法更匀——但都会少一点体积。</p>
+    <div class="callout note">
+      <p>本篇的「裁 / 压」都是<strong>示意</strong>：用 CIE xy 上沿白点的径向移动来讲道理。真实 ICC、显卡、播放器里的色域映射更复杂（还要管亮度、感知均匀空间等），但「钉边界」和「提前压缩」的味道是一样的。</p>
+    </div>
+
+    <h2 id="hard">硬裁切：出界就钉在墙上</h2>
+    <p><strong>硬裁切（hard clip / clip）</strong>：目标盒子里装得下的颜色原样留下；装不下的，沿某条规则推到边界上，再也不往外探。</p>
+    <p>本专题最常用的几何示意：从白点 D65 朝着出界色画一条射线，走到 sRGB 三角边界就停下。停下来的点比原来更靠近白——所以看起来更淡、更闷。这和第 4 篇「广色域网页变闷」是同一条几何线。</p>
+    <p>硬裁的两个副作用：</p>
+    <ol>
+      <li><strong>边界堵塞：</strong>好多原本深浅不同的出界色，全挤在同一段边界上 → 高饱和区域像「糊墙」。</li>
+      <li><strong>若按 RGB 通道各自夹到 0~1：</strong>还可能拧色相（下一节细讲）。径向往白点收，至少方向大致还在。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch08_hard_vs_soft.png" alt="左图硬裁切把出界点钉在 sRGB 边界；右图软压缩提前往里收并标膝点">
+      <figcaption>图 8-1　左：硬裁——出界点全部钉在 sRGB 边界上。右：软压缩——靠近边界的点也提前往里收一点，层次更顺；星号是「膝点」。两边叠着 sRGB（陶土）与 Display P3（青）三角。</figcaption>
+    </figure>
+
+    <h2 id="soft">软压缩 / 色域映射：提前一起挤</h2>
+    <p><strong>软压缩（soft clip）</strong>和更广义的<strong>色域映射（gamut mapping）</strong>：不只处理已经出界的颜色，还让<strong>靠近边界、甚至还在界内</strong>的颜色也一起往里挪一点。这样出界色不必全堵在墙上，渐变更顺。</p>
+    <p>可以想成音频里的软限制器：音量快顶格时先轻轻压一点，而不是突然削波。颜色也一样——「快顶到盒子边」时先收一点饱和度。</p>
+    <p>本篇脚本用一个简单的<strong>膝点（knee）</strong>：相对白点→边界的径向饱和度低于膝点时不动；超过后按曲线压向边界内侧。膝点越大，界内色越少被动；膝点越小，越早开始整体压缩。</p>
+    <div class="callout note">
+      <p>口误澄清：口语说「映射」有时泛指任何出界处理（含硬裁）；工程里 <em>gamut mapping</em> 更常指「有设计的压缩 / 重映射」，相对「裸 clip」更温和。本篇标题里的「裁切、压缩、映射」就是从粗到细的三档。</p>
+    </div>
+
+    <h2 id="intents">四种意图：相对、绝对、感知、饱和度</h2>
+    <p>打开色彩管理软件或 ICC 配置，常看到四个英文词。它们是<strong>渲染意图（rendering intent）</strong>——告诉转换引擎：「出界时按哪种哲学办事」。下面全用白话：</p>
+    <figure>
+      <img src="assets/figures/ch08_intents.png" alt="四张卡片：相对色度、绝对色度、感知、饱和度意图的白话要点">
+      <figcaption>图 8-2　四种常见 ICC 意图。记口诀：相对=对齐白再裁；绝对=保留纸色再裁；感知=大家一起挤；饱和=保鲜可能拧相。</figcaption>
+    </figure>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>意图</th>
+            <th>英文</th>
+            <th>白话</th>
+            <th>常见场合</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>相对色度</td>
+            <td>Relative colorimetric</td>
+            <td>源白对齐到目标白；能装的尽量原样；装不下的裁到边界</td>
+            <td>照片打印、很多默认转换</td>
+          </tr>
+          <tr>
+            <td>绝对色度</td>
+            <td>Absolute colorimetric</td>
+            <td>不把源白强行拉成目标白——纸偏黄就让它黄着；出界仍裁</td>
+            <td>打样、比「这张纸有多黄」</td>
+          </tr>
+          <tr>
+            <td>感知</td>
+            <td>Perceptual</td>
+            <td>整幅一起压缩进小盒子，保住颜色之间的相对关系</td>
+            <td>跨色域预览、希望「看起来还顺」</td>
+          </tr>
+          <tr>
+            <td>饱和度</td>
+            <td>Saturation</td>
+            <td>优先「看起来鲜」；色相可能被拧一点也认了</td>
+            <td>商务图表、图标；人像慎用</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>相对 vs 绝对，差在<strong>白怎么处理</strong>：相对会把「源里的白」映射成「目标里的白」（屏幕白 / 纸白对齐）；绝对则尽量保留源白的色度——所以能看出「这张纸其实偏暖」。感知 vs 饱和度，差在<strong>出界时保关系还是保鲜艳</strong>。</p>
+
+    <h2 id="hue">何时宁可降饱和，也不要偏色相</h2>
+    <p>把出界色弄回盒子，至少有两条路：</p>
+    <ol>
+      <li><strong>沿白点往回收（降饱和）：</strong>还是「那个橙」，只是淡一点。人眼对色相很敏感，这条路通常更安全。</li>
+      <li><strong>按 RGB 通道各自夹到 0~1：</strong>某个通道先顶满，另外的还在变 → 红绿蓝比例拧了 → <strong>色相跑了</strong>。亮橙可能被拧成更纯的黄；皮肤可能发青或发紫。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch08_before_after.png" alt="左：xy 上沿白点降饱和；右：色块对比通道硬夹拧色相与等比缩小保色相">
+      <figcaption>图 8-3　左：出界色沿 D65 方向裁回边界——方向大致不变，只是更淡。右：同一过饱和橙黄，按通道夹到 1 会把 R/G 拧平（更纯黄）；整体比例缩小则更接近原来的色相。</figcaption>
+    </figure>
+    <p>经验法则（零基础版）：</p>
+    <ul>
+      <li><strong>照片、皮肤、天空、品牌色：</strong>优先保色相，接受略闷。相对色度 / 感知意图通常更合适。</li>
+      <li><strong>柱状图、图标、想「怎么鲜怎么来」：</strong>可以考虑饱和度意图——但要接受色相可能漂。</li>
+      <li><strong>自己写转换代码时：</strong>警惕 <code>np.clip(rgb, 0, 1)</code> 这种按通道硬夹；至少先搞清会不会把肤色拧坏。</li>
+    </ul>
+    <p>类比：过浓的果汁。整杯加水稀释 → 味道比例还在（保色相）。只把某几味原料砍到上限 → 配方比拧了（偏色相）。</p>
+
+    <h2 id="formula">公式：径向裁与软膝（白话）</h2>
+    <p>记白点为 W，出界色为 P，目标色域三角为 G。硬裁：</p>
+    <p class="formula">若 P ∉ G，取射线上的 P′ = W + t·(P − W)，t ∈ [0,1]，使 P′ 在 ∂G 上（边界）</p>
+    <p>白话：从白走向太鲜的那点，脚刚踩到盒子边就停。P′ 更靠近 W → 更淡。</p>
+    <p>相对径向饱和度（示意）：</p>
+    <p class="formula">t = ‖P − W‖ / ‖B − W‖，　B 为同方向与 ∂G 的交点</p>
+    <p>白话：t = 0 在白点；t = 1 在边界上；t &gt; 1 已经探出盒子。</p>
+    <p>软膝压缩（本篇脚本用的示意曲线）：</p>
+    <p class="formula">t ≤ k → t′ = t；　t &gt; k → t′ = 1 − (1−k) / (1 + (t−k)/(1−k))</p>
+    <p>白话：没到膝点 k 就不动；过了膝点开始压，越出界压得越往 1 靠，但渐近贴边、不把所有出界色焊死在同一条墙上。</p>
+    <p>通道硬夹（反例，不是推荐）：</p>
+    <p class="formula">R′ = clamp(R, 0, 1)，G′、B′ 同理</p>
+    <p>白话：每个水龙头各自拧到最大档。谁先顶满，比例就变——色相容易漂。</p>
+
+    <h2 id="try">交互：硬裁 vs 软压，拖出界点</h2>
+    <p>画布叠着 sRGB 与 Display P3。拖动试探点或点预设。开关可切换「硬裁 / 软压」；软压时还能拖膝点。读数会给出落点坐标，以及是否比硬裁更靠白。</p>
+    <div class="playground">
+      <canvas id="map-demo" class="demo stack" width="820" height="560" aria-label="硬裁与软压对比：拖动试探点"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="d65">D65 白点</button>
+        <button type="button" data-preset="ring">环带鲜绿</button>
+        <button type="button" data-preset="p3g">P3 绿原色</button>
+        <button type="button" data-preset="deep">更远处（近 2020）</button>
+      </div>
+      <div class="controls">
+        <label for="mode-hard">模式</label>
+        <select id="mode-hard" aria-label="映射模式">
+          <option value="hard">硬裁切</option>
+          <option value="soft" selected>软压缩</option>
+          <option value="both">两者对照</option>
+        </select>
+        <span></span>
+        <label for="mark-x">试探 x</label>
+        <input id="mark-x" type="range" min="0.05" max="0.75" step="0.001" value="0.280">
+        <output id="mark-x-out" for="mark-x">0.280</output>
+        <label for="mark-y">试探 y</label>
+        <input id="mark-y" type="range" min="0.05" max="0.85" step="0.001" value="0.620">
+        <output id="mark-y-out" for="mark-y">0.620</output>
+        <label for="knee">膝点 k</label>
+        <input id="knee" type="range" min="0.40" max="0.95" step="0.01" value="0.72">
+        <output id="knee-out" for="knee">0.72</output>
+      </div>
+      <p class="readout" id="map-readout" aria-live="polite">拖动滑块或点击画布，比较硬裁与软压落点。</p>
+    </div>
+    <p>建议顺序：</p>
+    <ul>
+      <li>模式选「两者对照」，点「环带鲜绿」：应看到硬裁钉在边界（方块），软压落在更内侧（菱形）。</li>
+      <li>把膝点拖小：软压动得更早，界内靠近边界的色也会被收。</li>
+      <li>点「D65」：两种模式都应「无需移动」。</li>
+      <li>点「更远处」：出界更狠，软压仍尽量不焊死在墙上。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 色域
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch08_gamut_map.py</code></pre>
+      <p>Windows PowerShell 若还没有主题内虚拟环境，可先：</p>
+      <pre class="terminal"><code>cd 色域
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+python code/ch08_gamut_map.py</code></pre>
+      <p>会重画 <code>ch08_hard_vs_soft.png</code>、<code>ch08_intents.png</code>、<code>ch08_before_after.png</code>，以及你的 <code>ch08_my_map.png</code>。结尾打印硬裁/软压落点，并输出「自检通过」。自检会锁死原色表、默认环带试探点、以及「软压比硬裁更靠白」「通道夹会拧 R/G」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch08_gamut_map.py"><code>code/ch08_gamut_map.py</code></a>，只改文件顶部「改这里」里的 <code>MY_MARK_X</code>、<code>MY_MARK_Y</code>、<code>MY_SOFT_KNEE</code>。课文三张对照图按固定参数重画，不跟这三个数走。</p>
+    <figure>
+      <img src="assets/figures/ch08_my_map.png" alt="改这里默认：环带试探点，硬裁与软压箭头对照，膝点星标">
+      <figcaption>图 8-4　改这里的默认：试探点 (0.28, 0.62)，膝点 0.72。方块=硬裁，菱形=软压，金色星=膝点。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认 (0.28, 0.62) 与膝点 0.72，确认图注写 sRGB 在外、P3 在内，且软压比硬裁更靠白。</li>
+        <li>把 <code>MY_SOFT_KNEE</code> 改成 <code>0.50</code>。软压应动得更明显（落点更靠白）。</li>
+        <li>改成 D65 <code>0.3127</code>、<code>0.3290</code>。硬裁与软压都应「未动」。</li>
+        <li>改成 P3 绿 <code>0.265</code>、<code>0.690</code>。仍出 sRGB；对比两种落点。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 硬裁切和软压缩差在哪？用一句话 + 一个生活类比。</summary>
+      <p>硬裁：界内原样，出界钉在边界（多出来的边角直接剪掉）。软压缩：靠近边界就开始一起往里收（整叠衣服压扁再塞箱）。软压层次更顺，硬裁容易在边界「糊墙」。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 相对色度与绝对色度，白点怎么处理？各适合什么？</summary>
+      <p>相对：把源白对齐到目标白，再处理出界（照片打印常用）。绝对：尽量保留源白的色度，纸偏黄就让它黄着（打样、比纸色）。两者出界时通常仍是裁切哲学。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 感知意图和饱和度意图，保的是什么？人像该倾向哪边？</summary>
+      <p>感知：整幅压缩，保住颜色之间的相对关系（大家一起挤）。饱和度：优先鲜艳，色相可能被拧。人像 / 皮肤优先感知或相对色度，慎用饱和度意图。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 为什么说「宁可降饱和，也不要偏色相」？通道硬夹有什么风险？</summary>
+      <p>人眼对色相很敏感：淡一点的橙仍像橙；拧成黄/青就「不对了」。按 RGB 通道各自 clamp 到 0~1 时，谁先顶满谁比例变，容易拧色相。沿白点降饱和更安全。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 膝点（knee）调大或调小，软压缩观感怎么变？</summary>
+      <p>膝点大：界内色更少被动，接近「快出界才压」。膝点小：更早开始整体压缩，界内高饱和也会变淡，但出界过渡更软。本篇交互和「改这里」都可以试。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>色域是色度平面上的「盒子宽不宽」。盒子变宽以后，同样 8 bit 台阶会显得更粗， banding 更明显——常要配更高位深。HDR 则是另一根轴：亮度。下一篇把「色域轴」和「亮度轴」拆开钉死。</p>
+    <p><a href="09-bitdepth-hdr.html">第 9 篇 · 色域、位深与 HDR</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="07-convert.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="09-bitdepth-hdr.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GOLD = "#b8860b";
+
+      var SRGB = { name: "sRGB", R: [0.64, 0.33], G: [0.30, 0.60], B: [0.15, 0.06], color: WAVE };
+      var P3 = { name: "Display P3", R: [0.680, 0.320], G: [0.265, 0.690], B: [0.150, 0.060], color: TEAL };
+      var D65 = [0.3127, 0.3290];
+
+      var LOCUS = [
+        [0.1741, 0.0050], [0.1461, 0.0246], [0.1241, 0.0578], [0.0913, 0.1327],
+        [0.0454, 0.2949], [0.0082, 0.5384], [0.0139, 0.7502], [0.0743, 0.8338],
+        [0.1547, 0.8059], [0.2296, 0.7543], [0.3016, 0.6923], [0.3731, 0.6245],
+        [0.4441, 0.5547], [0.5125, 0.4866], [0.5752, 0.4242], [0.6270, 0.3725],
+        [0.6658, 0.3340], [0.6915, 0.3083], [0.7079, 0.2920], [0.7260, 0.2740],
+        [0.7347, 0.2653]
+      ];
+
+      var PRESETS = {
+        d65: [0.3127, 0.3290],
+        ring: [0.28, 0.62],
+        p3g: [0.265, 0.690],
+        deep: [0.20, 0.72]
+      };
+
+      var canvas = document.getElementById("map-demo");
+      var modeEl = document.getElementById("mode-hard");
+      var xEl = document.getElementById("mark-x");
+      var yEl = document.getElementById("mark-y");
+      var kneeEl = document.getElementById("knee");
+      var xOut = document.getElementById("mark-x-out");
+      var yOut = document.getElementById("mark-y-out");
+      var kneeOut = document.getElementById("knee-out");
+      var readout = document.getElementById("map-readout");
+      var dragging = false;
+
+      var XMIN = -0.02, XMAX = 0.82, YMIN = -0.02, YMAX = 0.92;
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 560;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function mapX(x, W, pad) {
+        return pad + (x - XMIN) / (XMAX - XMIN) * (W - 2 * pad);
+      }
+      function mapY(y, H, pad) {
+        return H - pad - (y - YMIN) / (YMAX - YMIN) * (H - 2 * pad);
+      }
+      function unmap(px, py, W, H, pad) {
+        var x = XMIN + (px - pad) / (W - 2 * pad) * (XMAX - XMIN);
+        var y = YMIN + (H - pad - py) / (H - 2 * pad) * (YMAX - YMIN);
+        return [
+          Math.min(XMAX, Math.max(XMIN, x)),
+          Math.min(YMAX, Math.max(YMIN, y))
+        ];
+      }
+
+      function pointInTriangle(px, py, sp) {
+        var ax = sp.R[0], ay = sp.R[1];
+        var bx = sp.G[0], by = sp.G[1];
+        var cx = sp.B[0], cy = sp.B[1];
+        var denom = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+        if (Math.abs(denom) < 1e-15) return false;
+        var w1 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / denom;
+        var w2 = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / denom;
+        var w3 = 1 - w1 - w2;
+        return w1 >= -1e-9 && w2 >= -1e-9 && w3 >= -1e-9;
+      }
+
+      function clipToSrgb(px, py) {
+        if (pointInTriangle(px, py, SRGB)) return [px, py, false];
+        var lo = 0, hi = 1, bestX = D65[0], bestY = D65[1];
+        for (var i = 0; i < 40; i++) {
+          var mid = 0.5 * (lo + hi);
+          var x = D65[0] + mid * (px - D65[0]);
+          var y = D65[1] + mid * (py - D65[1]);
+          if (pointInTriangle(x, y, SRGB)) {
+            bestX = x; bestY = y; lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+        return [bestX, bestY, true];
+      }
+
+      function radialBoundary(px, py) {
+        if (pointInTriangle(px, py, SRGB)) {
+          var dx = px - D65[0], dy = py - D65[1];
+          if (Math.abs(dx) < 1e-15 && Math.abs(dy) < 1e-15) return [px, py];
+          var lo = 1, hi = 8, bestX = px, bestY = py;
+          for (var e = 0; e < 20; e++) {
+            if (!pointInTriangle(D65[0] + hi * dx, D65[1] + hi * dy, SRGB)) break;
+            hi *= 2;
+          }
+          for (var i = 0; i < 40; i++) {
+            var mid = 0.5 * (lo + hi);
+            var x = D65[0] + mid * dx;
+            var y = D65[1] + mid * dy;
+            if (pointInTriangle(x, y, SRGB)) {
+              bestX = x; bestY = y; lo = mid;
+            } else {
+              hi = mid;
+            }
+          }
+          return [bestX, bestY];
+        }
+        var c = clipToSrgb(px, py);
+        return [c[0], c[1]];
+      }
+
+      function softMap(px, py, knee) {
+        var b = radialBoundary(px, py);
+        var db = Math.hypot(b[0] - D65[0], b[1] - D65[1]);
+        if (db < 1e-12) return [px, py, false];
+        var t = Math.hypot(px - D65[0], py - D65[1]) / db;
+        if (t <= knee) return [px, py, false];
+        var span = Math.max(1 - knee, 1e-9);
+        var tNew = 1 - span / (1 + (t - knee) / span);
+        tNew = Math.min(Math.max(tNew, 0), 0.999);
+        return [
+          D65[0] + tNew * (b[0] - D65[0]),
+          D65[1] + tNew * (b[1] - D65[1]),
+          true
+        ];
+      }
+
+      function drawTriangle(ctx, sp, W, H, pad, fillAlpha) {
+        var pts = [sp.R, sp.G, sp.B];
+        ctx.beginPath();
+        ctx.moveTo(mapX(pts[0][0], W, pad), mapY(pts[0][1], H, pad));
+        for (var i = 1; i < 3; i++) {
+          ctx.lineTo(mapX(pts[i][0], W, pad), mapY(pts[i][1], H, pad));
+        }
+        ctx.closePath();
+        ctx.fillStyle = sp.color;
+        ctx.globalAlpha = fillAlpha;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = sp.color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        for (var j = 0; j < 3; j++) {
+          var p = pts[j];
+          ctx.fillStyle = sp.color;
+          ctx.beginPath();
+          ctx.arc(mapX(p[0], W, pad), mapY(p[1], H, pad), 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawArrow(ctx, x0, y0, x1, y1, W, H, pad, color) {
+        var a = mapX(x0, W, pad), b = mapY(y0, H, pad);
+        var c = mapX(x1, W, pad), d = mapY(y1, H, pad);
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(a, b);
+        ctx.lineTo(c, d);
+        ctx.stroke();
+        var ang = Math.atan2(d - b, c - a);
+        ctx.beginPath();
+        ctx.moveTo(c, d);
+        ctx.lineTo(c - 10 * Math.cos(ang - 0.4), d - 10 * Math.sin(ang - 0.4));
+        ctx.lineTo(c - 10 * Math.cos(ang + 0.4), d - 10 * Math.sin(ang + 0.4));
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawMarker(ctx, x, y, W, H, pad, kind, color) {
+        var px = mapX(x, W, pad), py = mapY(y, H, pad);
+        ctx.fillStyle = color;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1;
+        if (kind === "square") {
+          ctx.fillRect(px - 5, py - 5, 10, 10);
+          ctx.strokeRect(px - 5, py - 5, 10, 10);
+        } else if (kind === "diamond") {
+          ctx.beginPath();
+          ctx.moveTo(px, py - 6);
+          ctx.lineTo(px + 6, py);
+          ctx.lineTo(px, py + 6);
+          ctx.lineTo(px - 6, py);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(px, py, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      function draw() {
+        var mx = Number(xEl.value);
+        var my = Number(yEl.value);
+        var knee = Number(kneeEl.value);
+        var mode = modeEl.value;
+        xOut.textContent = mx.toFixed(3);
+        yOut.textContent = my.toFixed(3);
+        kneeOut.textContent = knee.toFixed(2);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+        var pad = 48;
+
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        for (var g = 0; g <= 8; g++) {
+          var gv = g / 10;
+          ctx.beginPath();
+          ctx.moveTo(mapX(gv, W, pad), mapY(YMIN, H, pad));
+          ctx.lineTo(mapX(gv, W, pad), mapY(YMAX, H, pad));
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(mapX(XMIN, W, pad), mapY(gv, H, pad));
+          ctx.lineTo(mapX(XMAX, W, pad), mapY(gv, H, pad));
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(mapX(LOCUS[0][0], W, pad), mapY(LOCUS[0][1], H, pad));
+        for (var i = 1; i < LOCUS.length; i++) {
+          ctx.lineTo(mapX(LOCUS[i][0], W, pad), mapY(LOCUS[i][1], H, pad));
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#f3eee4";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(mapX(LOCUS[0][0], W, pad), mapY(LOCUS[0][1], H, pad));
+        for (var k = 1; k < LOCUS.length; k++) {
+          ctx.lineTo(mapX(LOCUS[k][0], W, pad), mapY(LOCUS[k][1], H, pad));
+        }
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(mapX(LOCUS[LOCUS.length - 1][0], W, pad), mapY(LOCUS[LOCUS.length - 1][1], H, pad));
+        ctx.lineTo(mapX(LOCUS[0][0], W, pad), mapY(LOCUS[0][1], H, pad));
+        ctx.strokeStyle = "#6b4c9a";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        drawTriangle(ctx, SRGB, W, H, pad, 0.14);
+        drawTriangle(ctx, P3, W, H, pad, 0.07);
+
+        ctx.fillStyle = INK;
+        ctx.beginPath();
+        ctx.arc(mapX(D65[0], W, pad), mapY(D65[1], H, pad), 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = "12px sans-serif";
+        ctx.fillStyle = MUTED;
+        ctx.fillText("D65", mapX(D65[0], W, pad) + 6, mapY(D65[1], H, pad) + 14);
+
+        ctx.font = "13px sans-serif";
+        ctx.fillStyle = WAVE;
+        ctx.fillText("sRGB", W - pad - 70, pad + 8);
+        ctx.fillStyle = TEAL;
+        ctx.fillText("Display P3", W - pad - 70, pad + 28);
+
+        var hard = clipToSrgb(mx, my);
+        var soft = softMap(mx, my, knee);
+
+        // 膝点星标（沿试探方向）
+        var b = radialBoundary(mx, my);
+        var kx = D65[0] + knee * (b[0] - D65[0]);
+        var ky = D65[1] + knee * (b[1] - D65[1]);
+        if (mode !== "hard") {
+          ctx.fillStyle = GOLD;
+          var kpx = mapX(kx, W, pad), kpy = mapY(ky, H, pad);
+          ctx.beginPath();
+          for (var s = 0; s < 5; s++) {
+            var ang = -Math.PI / 2 + s * 4 * Math.PI / 5;
+            var r = s % 2 === 0 ? 7 : 3;
+            var sx = kpx + r * Math.cos(ang);
+            var sy = kpy + r * Math.sin(ang);
+            if (s === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        if (mode === "hard" || mode === "both") {
+          if (hard[2]) {
+            drawArrow(ctx, mx, my, hard[0], hard[1], W, H, pad, WAVE);
+            drawMarker(ctx, hard[0], hard[1], W, H, pad, "square", WAVE);
+          }
+        }
+        if (mode === "soft" || mode === "both") {
+          if (soft[2]) {
+            drawArrow(ctx, mx, my, soft[0], soft[1], W, H, pad, TEAL);
+            drawMarker(ctx, soft[0], soft[1], W, H, pad, "diamond", TEAL);
+          }
+        }
+
+        drawMarker(ctx, mx, my, W, H, pad, "circle", WAVE);
+
+        var inS = pointInTriangle(mx, my, SRGB);
+        var inP = pointInTriangle(mx, my, P3);
+        var msg =
+          "试探 (" + mx.toFixed(3) + ", " + my.toFixed(3) + ")　" +
+          "sRGB：" + (inS ? "在内" : "在外") + "　" +
+          "P3：" + (inP ? "在内" : "在外") + "　膝点 k=" + knee.toFixed(2);
+        if (mode === "hard" || mode === "both") {
+          if (hard[2]) {
+            msg += "　硬裁→(" + hard[0].toFixed(3) + ", " + hard[1].toFixed(3) + ")";
+          } else {
+            msg += "　硬裁：不动";
+          }
+        }
+        if (mode === "soft" || mode === "both") {
+          if (soft[2]) {
+            msg += "　软压→(" + soft[0].toFixed(3) + ", " + soft[1].toFixed(3) + ")";
+          } else {
+            msg += "　软压：不动";
+          }
+        }
+        if (mode === "both" && hard[2] && soft[2]) {
+          var dh = Math.hypot(hard[0] - D65[0], hard[1] - D65[1]);
+          var ds = Math.hypot(soft[0] - D65[0], soft[1] - D65[1]);
+          msg += ds < dh - 1e-6 ? "　← 软压更靠白，层次更留得住" : "";
+        }
+        readout.textContent = msg;
+      }
+
+      function setXY(x, y) {
+        xEl.value = String(x);
+        yEl.value = String(y);
+        draw();
+      }
+
+      function fromPointer(evt) {
+        var rect = canvas.getBoundingClientRect();
+        var S = { width: canvas.clientWidth || 640, height: canvas.clientHeight || 560 };
+        var pad = 48;
+        var xy = unmap(evt.clientX - rect.left, evt.clientY - rect.top, S.width, S.height, pad);
+        setXY(xy[0].toFixed(3), xy[1].toFixed(3));
+      }
+
+      xEl.addEventListener("input", draw);
+      yEl.addEventListener("input", draw);
+      kneeEl.addEventListener("input", draw);
+      modeEl.addEventListener("change", draw);
+
+      canvas.addEventListener("pointerdown", function (evt) {
+        dragging = true;
+        canvas.setPointerCapture(evt.pointerId);
+        fromPointer(evt);
+      });
+      canvas.addEventListener("pointermove", function (evt) {
+        if (!dragging) return;
+        fromPointer(evt);
+      });
+      canvas.addEventListener("pointerup", function () {
+        dragging = false;
+      });
+
+      document.querySelectorAll("[data-preset]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var p = PRESETS[btn.getAttribute("data-preset")];
+          if (p) setXY(p[0], p[1]);
+        });
+      });
+
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>色域 · 颜色能装进多大的盒子</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        色域 · 颜色的盒子
+      </a>
+      <nav>
+        <a href="../index.html">总目录</a>
+        <a href="index.html" aria-current="page">目录</a>
+      </nav>
+    </header>
+
+    <p class="kicker">全 12 篇 · 可以按顺序读</p>
+    <h1>色域：颜色能装进多大的盒子</h1>
+    <p class="lede">手机、显示器、电视都说「广色域」「P3」「Rec.2020」。同一张图在不同设备上，有的鲜艳、有的发灰、有的直接裁掉。这一套从零讲清：色域到底是什么、和色彩空间差在哪、常见标准怎么比、超出盒子的颜色去哪了。</p>
+
+    <div class="callout note">
+      <p>当前状态：第 0–11 篇都已写完，可以从第 0 篇读起。</p>
+    </div>
+
+    <h2>这套笔记要算清的事</h2>
+    <p>颜色不是「RGB 三个数字」那么简单。同样写 <code>(255, 0, 0)</code>，在 sRGB 显示器和 Display P3 显示器上，红的「纯度」可以差一截——因为两个盒子选的红绿蓝原色不一样。</p>
+    <ul>
+      <li><strong>色域（gamut）</strong>：某个设备或某个标准「能表示」的颜色范围，像颜料盒能调出的颜色集合。</li>
+      <li><strong>色彩空间（color space）</strong>：除了盒子边界，还规定白点、传递曲线（怎么把数字变成光）。同一套原色可以配不同曲线。</li>
+      <li><strong>色度图上的三角形</strong>：人眼能见的颜色画成马蹄形；显示器的三原色连成三角，三角里就是这块屏的色域。</li>
+      <li><strong>超出色域</strong>：相机拍到了、文件里写了，但屏幕调不出来——会被裁切或映射，看起来发灰、发闷，或色相偏移。</li>
+    </ul>
+    <div class="callout try">
+      <p>和后面可能写的 HDR 专题怎么分工：本专题主攻「颜色够不够鲜、够不够广」（色度方向）；亮度拉多高、PQ/HLG、nit 等「明暗能拉多开」留给 HDR。第 9 篇会点到两者怎么叠在一起，但不展开做 HDR 全书。</p>
+    </div>
+
+    <h2>四条主线</h2>
+    <ol>
+      <li><strong>先认盒子</strong>（第 0–2 篇）：色域是什么、人眼马蹄形、三原色三角形。</li>
+      <li><strong>常见标准</strong>（第 3–5 篇）：sRGB / Rec.709、Display P3、Rec.2020，一张图比大小。</li>
+      <li><strong>数字怎么走</strong>（第 6–8 篇）：白点与传递曲线、矩阵换算、超出色域怎么处理。</li>
+      <li><strong>工程落地</strong>（第 9–11 篇）：和 HDR/位深的关系、贴错标签会怎样、自己拖滑块对比。</li>
+    </ol>
+
+    <h2>章节卡片</h2>
+    <div class="cards">
+      <a class="card" href="00-same-rgb.html">
+        <span class="pill">第 0 篇 · 约 40 分钟 · 已写</span>
+        <h2>同一串 RGB，为什么红得不一样</h2>
+        <p>先看现象：同一张「纯红」在不同屏上深浅不同。分清数字、光、色域三件事，建立「盒子」类比。</p>
+      </a>
+      <a class="card" href="01-gamut-vs-space.html">
+        <span class="pill">第 1 篇 · 约 45 分钟 · 已写</span>
+        <h2>色域和色彩空间不是同一个词</h2>
+        <p>色域管「装得下哪些颜色」；色彩空间还规定白点、传递曲线。以后看到 ICC、标签、元数据，知道各管哪一段。</p>
+      </a>
+      <a class="card" href="02-cie-diagram.html">
+        <span class="pill">第 2 篇 · 约 50 分钟 · 已写</span>
+        <h2>马蹄形与三角形：CIE 色度图入门</h2>
+        <p>人眼能见的颜色画成马蹄；显示器三原色连成三角。面积不是感知均匀的，但比大小仍然好用。</p>
+      </a>
+      <a class="card" href="03-srgb-709.html">
+        <span class="pill">第 3 篇 · 约 50 分钟 · 已写</span>
+        <h2>sRGB 与 Rec.709：默认的小盒子</h2>
+        <p>网页、多数显示器、高清视频的日常标准。原色几乎同一套；传递曲线略有差别，别把「709」和「sRGB」当成完全互换而不查。</p>
+      </a>
+      <a class="card" href="04-display-p3.html">
+        <span class="pill">第 4 篇 · 约 50 分钟 · 已写</span>
+        <h2>Display P3：手机和笔记本常说的广色域</h2>
+        <p>DCI-P3 与 Display P3 差在白点。红绿明显比 sRGB 更宽。为什么「广色域照片」在普通网页上会变闷。</p>
+      </a>
+      <a class="card" href="05-rec2020.html">
+        <span class="pill">第 5 篇 · 约 50 分钟 · 已写</span>
+        <h2>Rec.2020：超大三角，多数屏装不满</h2>
+        <p>UHD/HDR 视频常用的大色域。原色贴近光谱轨迹。片源写 2020，显示器只够 P3，中间会发生什么。</p>
+      </a>
+      <a class="card" href="06-white-transfer.html">
+        <span class="pill">第 6 篇 · 约 50 分钟 · 已写</span>
+        <h2>白点与传递曲线：六个数字定一个空间</h2>
+        <p>三原色（六个 xy）+ 白点 + 曲线。Gamma、sRGB 分段曲线、和「线性光」差在哪。标错曲线会发灰或过曝。</p>
+      </a>
+      <a class="card" href="07-convert.html">
+        <span class="pill">第 7 篇 · 约 55 分钟 · 已写</span>
+        <h2>怎么换空间：先线性，再矩阵，再编码</h2>
+        <p>去曲线 → 3×3 矩阵到 XYZ → 再进目标空间 → 加曲线。D65 之间常不用色适应；白点不同才要多一步。</p>
+      </a>
+      <a class="card" href="08-gamut-map.html">
+        <span class="pill">第 8 篇 · 约 55 分钟 · 已写</span>
+        <h2>超出色域：裁切、压缩、映射</h2>
+        <p>硬裁切会丢饱和度或偏色；感知映射尽量保住「看起来还鲜」。相对/绝对色度意图各适合什么。</p>
+      </a>
+      <a class="card" href="09-bitdepth-hdr.html">
+        <span class="pill">第 9 篇 · 约 45 分钟 · 已写</span>
+        <h2>色域、位深与 HDR：三件别搅在一起</h2>
+        <p>广色域要更细的台阶（10 bit）；HDR 主攻亮度范围。Rec.2100 = 大色域 + PQ/HLG。点到为止，留给 HDR 专题展开。</p>
+      </a>
+      <a class="card" href="10-pipeline.html">
+        <span class="pill">第 10 篇 · 约 45 分钟 · 已写</span>
+        <h2>标签错了会怎样：从相机到屏的流水线</h2>
+        <p>拍摄、导出、浏览器、显示器校准。未标记、错标记、双转换，三种翻车对照表。</p>
+      </a>
+      <a class="card" href="11-playground.html">
+        <span class="pill">第 11 篇 · 约 50 分钟 · 已写</span>
+        <h2>自己比：拖滑块看色域三角与映射</h2>
+        <p>页面上叠加 sRGB / P3 / 2020，点选一个颜色看是否出界；脚本画出同一套图，改顶部参数出「我的」版本。</p>
+      </a>
+    </div>
+
+    <h2>建议阅读顺序</h2>
+    <ol>
+      <li>第 0–2 篇把「盒子」和色度图立住，再进各标准。</li>
+      <li>只想先认名词：第 3–5 篇对着三角比 sRGB / P3 / 2020。</li>
+      <li>做调色、写渲染、查「为什么变灰」：第 6–8、第 10 篇。</li>
+    </ol>
+
+    <h2>整套路线与章节简介</h2>
+    <ol class="route">
+      <li id="ch00">
+        <span class="no">第 0 篇</span>
+        <span>
+          <strong><a href="00-same-rgb.html">同一串 RGB，为什么红得不一样</a></strong>
+          <span class="goal">现象引入：截图、手机、电视上的「同一红」。建立「数字是票根、色域是颜料盒」的类比。本篇还不进 CIE 公式。</span>
+        </span>
+      </li>
+      <li id="ch01">
+        <span class="no">第 1 篇</span>
+        <span>
+          <strong><a href="01-gamut-vs-space.html">色域和色彩空间不是同一个词</a></strong>
+          <span class="goal">Gamut = 能表示的颜色集合；Color space = 原色 + 白点 + 传递函数。举例：同是 P3 原色，Display P3 与 DCI-P3 白点不同。为后面每篇定词汇。</span>
+        </span>
+      </li>
+      <li id="ch02">
+        <span class="no">第 2 篇</span>
+        <span>
+          <strong><a href="02-cie-diagram.html">马蹄形与三角形：CIE 色度图入门</a></strong>
+          <span class="goal">XYZ → xy 色度。马蹄边界是光谱色，紫线连两端。三原色三角形 = 该空间色域在色度平面上的投影。强调：面积百分比不等于「鲜艳程度」的感知比例。</span>
+        </span>
+      </li>
+      <li id="ch03">
+        <span class="no">第 3 篇</span>
+        <span>
+          <strong><a href="03-srgb-709.html">sRGB 与 Rec.709</a></strong>
+          <span class="goal">原色 xy、D65、覆盖大约多少可见色。Rec.709 与 sRGB 原色相同、曲线略异。网页默认、多数消费级屏的「小盒子」。</span>
+        </span>
+      </li>
+      <li id="ch04">
+        <span class="no">第 4 篇</span>
+        <span>
+          <strong><a href="04-display-p3.html">Display P3</a></strong>
+          <span class="goal">相对 sRGB 红绿更宽。DCI 白点与 Display P3（D65）的差别。苹果生态、现代笔记本常见。广色域内容落到 sRGB 网页时为什么变闷。</span>
+        </span>
+      </li>
+      <li id="ch05">
+        <span class="no">第 5 篇</span>
+        <span>
+          <strong><a href="05-rec2020.html">Rec.2020</a></strong>
+          <span class="goal">更大的三角，绿原色几乎在光谱上。多数消费屏达不到，片源仍常按 2020 编码再映射到设备。和 UHDTV、HDR 片源标签的关系点一下。</span>
+        </span>
+      </li>
+      <li id="ch06">
+        <span class="no">第 6 篇</span>
+        <span>
+          <strong><a href="06-white-transfer.html">白点与传递曲线</a></strong>
+          <span class="goal">「六个数字定空间」：R/G/B 的 x,y + 白点 + 曲线。线性光、gamma≈2.2、sRGB 分段。标错曲线的典型画面：发灰、发黑、高光糊。</span>
+        </span>
+      </li>
+      <li id="ch07">
+        <span class="no">第 7 篇</span>
+        <span>
+          <strong><a href="07-convert.html">色彩空间转换流水线</a></strong>
+          <span class="goal">解码 → 线性 RGB → XYZ（或直接 3×3）→ 目标线性 RGB → 编码。同 D65 之间的矩阵；白点不同时的色适应（只讲存在与何时需要）。配一张可交互的「逐步走」示意。</span>
+        </span>
+      </li>
+      <li id="ch08">
+        <span class="no">第 8 篇</span>
+        <span>
+          <strong><a href="08-gamut-map.html">超出色域怎么办</a></strong>
+          <span class="goal">clip（硬裁）vs soft clip / gamut mapping。相对色度、绝对色度、感知、饱和度意图的白话版。什么时候宁可降饱和，也不要偏色相。</span>
+        </span>
+      </li>
+      <li id="ch09">
+        <span class="no">第 9 篇</span>
+        <span>
+          <strong><a href="09-bitdepth-hdr.html">色域、位深与 HDR</a></strong>
+          <span class="goal">色域变宽，同样 8 bit 台阶更粗，容易 banding → 常配 10 bit。HDR 是亮度轴；宽色域是色度平面。Rec.2100 把两者捆在一起。不展开 PQ 公式。</span>
+        </span>
+      </li>
+      <li id="ch10">
+        <span class="no">第 10 篇</span>
+        <span>
+          <strong><a href="10-pipeline.html">从相机到屏幕的标签流水线</a></strong>
+          <span class="goal">拍摄色彩配置、导出嵌入 ICC、浏览器色彩管理、显示器本身的色域。未标记当 sRGB、P3 图当 sRGB 显示、转换两次，三种对照。</span>
+        </span>
+      </li>
+      <li id="ch11">
+        <span class="no">第 11 篇</span>
+        <span>
+          <strong><a href="11-playground.html">自己比：交互色域图</a></strong>
+          <span class="goal">叠加 sRGB / Display P3 / Rec.2020 三角；点选或拖颜色看是否在某三角内；可选简单裁切预览。Python 脚本用同一套原色表出图，顶部「改这里」换要对比的空间。</span>
+        </span>
+      </li>
+    </ol>
+
+    <footer class="site-foot">
+      <p>第 0–11 篇都可以读。从第 0 篇开始，或直接打开第 3–5 篇比三个盒子，第 11 篇动手叠三角。</p>
+    </footer>
+  </div>
+</body>
+</html>

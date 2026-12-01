@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 7 篇 · 怎么换空间：先线性，再矩阵，再编码</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        色域 · 颜色的盒子
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="06-white-transfer.html">第 6 篇</a>
+        <a href="07-convert.html" aria-current="page">第 7 篇</a>
+        <a href="08-gamut-map.html">第 8 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 7 篇 · 换盒子流水线 · 约 55 分钟</p>
+    <h1>怎么换空间：先线性，再矩阵，再编码</h1>
+    <p class="lede">前面几篇认清了不同大小的颜料盒，第 6 篇又把「白点」和「曲线」钉进菜谱。这一篇回答实操问题：一张按 sRGB 写的图，怎么诚实变成 Display P3（或 Rec.2020）里的数字？口诀只有一句——先把弯的拉直，再用矩阵换钉子，最后按目标曲线弯回去。</p>
+    <div class="meta">
+      <span class="pill">先读：第 6 篇 · 白点与曲线</span>
+      <span class="pill">下一篇：超出色域怎么办</span>
+      <span class="pill">同 D65 · 锁定原色</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：为什么不能「把数字原样贴过去」</a></li>
+        <li><a href="#recipe">白话：换柜台，先换尺子</a></li>
+        <li><a href="#steps">五步流水线</a></li>
+        <li><a href="#linear">为什么必须先线性</a></li>
+        <li><a href="#xyz">XYZ：公共中转站（或合成 3×3）</a></li>
+        <li><a href="#d65">同是 D65：矩阵就够</a></li>
+        <li><a href="#cat">白点不同才要色适应（只认门牌）</a></li>
+        <li><a href="#example">跟着算：sRGB → Display P3</a></li>
+        <li><a href="#try">交互：逐步走一遍流水线</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：为什么不能「把数字原样贴过去」</h2>
+    <p>假设文件里有一串编码值 <code>(0.80, 0.20, 0.10)</code>，标签写 sRGB。你把同一串数原封不动写进一张 Display P3 图——很多人直觉觉得「红还是那么红」。</p>
+    <p>不对。回想第 0 篇：数字是票根，盒子才是颜料。sRGB 的红钉子钉在 <code>(0.64, 0.33)</code>；Display P3 的红钉子更靠外，在 <code>(0.680, 0.320)</code>。同一张票，在更大的颜料柜台上会被理解成<strong>另一份配方</strong>。</p>
+    <p>类比：两家奶茶店都卖「七分糖」。A 店的糖勺小，B 店的糖勺大。你把 A 店菜单上的「7」抄到 B 店点单机——客人喝到的甜度会变。正确做法是：先问「7 对应多少克糖」（线性/物理量），再按 B 店的勺换成新数字。</p>
+    <div class="callout note">
+      <p>本篇换的是「记账用的原色盒子」。颜色若本来就在两个盒子的交集里，换完<strong>看起来应尽量一样</strong>；数字本身通常会变。若颜色超出目标盒子，下一篇才谈裁切与映射。</p>
+    </div>
+
+    <h2 id="recipe">白话：换柜台，先换尺子</h2>
+    <p>色彩空间转换，可以想成「换一家店重新开单」：</p>
+    <ul>
+      <li><strong>解码（去曲线）</strong>：把文件里弯过的 0～1，还原成相对线性光。像把「菜单上的甜度档」换成「实际糖克数」。</li>
+      <li><strong>换原色（矩阵）</strong>：在线性光里，用 3×3 矩阵（常经 XYZ）换成另一套 RGB 钉子下的配方。</li>
+      <li><strong>编码（加曲线）</strong>：再按目标空间的传递曲线，把线性光弯回文件数字。</li>
+    </ul>
+    <p>三原色表本专题继续锁定（CIE 1931 xy），正文、脚本、自检同一套：</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>空间</th>
+            <th>R (x,y)</th>
+            <th>G (x,y)</th>
+            <th>B (x,y)</th>
+            <th>白点</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>sRGB / Rec.709</td>
+            <td>(0.64, 0.33)</td>
+            <td>(0.30, 0.60)</td>
+            <td>(0.15, 0.06)</td>
+            <td>D65</td>
+          </tr>
+          <tr>
+            <td>Display P3</td>
+            <td>(0.680, 0.320)</td>
+            <td>(0.265, 0.690)</td>
+            <td>(0.150, 0.060)</td>
+            <td>D65</td>
+          </tr>
+          <tr>
+            <td>Rec.2020</td>
+            <td>(0.708, 0.292)</td>
+            <td>(0.170, 0.797)</td>
+            <td>(0.131, 0.046)</td>
+            <td>D65</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>D65 仍是 <code>(0.3127, 0.3290)</code>。上表三个空间<strong>白点相同</strong>——这是后文「常常不用色适应」的关键前提。</p>
+
+    <h2 id="steps">五步流水线</h2>
+    <p>把换柜台拆成五张可检查的工单：</p>
+    <ol>
+      <li><strong>解码</strong>：源编码 RGB → 源线性 RGB</li>
+      <li><strong>源矩阵</strong>：源线性 RGB → XYZ</li>
+      <li><strong>中转</strong>：停在 XYZ（同白点时这里很安静）</li>
+      <li><strong>目标矩阵</strong>：XYZ → 目标线性 RGB</li>
+      <li><strong>编码</strong>：目标线性 RGB → 目标编码 RGB</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch07_pipeline.png" alt="五步流水线：解码、源矩阵、XYZ、目标矩阵、编码">
+      <figcaption>图 7-1　换空间总览。陶土色两端管「弯/直」；青色中间管「换钉子」。口诀：先线性，再矩阵，再编码。</figcaption>
+    </figure>
+    <p class="formula">编码<sub>源</sub> → 线性<sub>源</sub> → XYZ → 线性<sub>目标</sub> → 编码<sub>目标</sub></p>
+    <p>白话：两端处理曲线；中间处理「同一束光用哪套 RGB 来记账」。别跳步，也别在弯着的数字上直接乘矩阵。</p>
+
+    <h2 id="linear">为什么必须先线性</h2>
+    <p>第 6 篇强调过：文件里的 0.5，通常<strong>不是</strong>一半亮度。sRGB 有分段曲线；许多工作流还用近似 γ2.2。矩阵描述的是「线性光怎么混成另一种线性光」——像重量配方，不是菜单档位。</p>
+    <p>若跳过解码，直接对编码值做 3×3：</p>
+    <ul>
+      <li>暗部、亮部的「弯」会被当成真比例去混；</li>
+      <li>换完再编码，等于弯了两次却没对齐物理量；</li>
+      <li>画面常见发灰、发脏、高光比例不对——看起来像「色彩管理坏了」，根因往往是<strong>在非线性域做了线性运算</strong>。</li>
+    </ul>
+    <p>类比：两家店的「七分糖」糖勺大小不同。你不能把档位数字直接乘一个系数；要先换成克，再按新勺量回去。</p>
+    <div class="callout note">
+      <p>本篇示例里，sRGB 与 Display P3 的传递曲线都按常见实务用<strong>同一条 sRGB 分段</strong>来演示「换盒子」。真正工程里仍以文件/ICC/规范为准；要点是：<strong>矩阵前后都必须是线性光</strong>。</p>
+    </div>
+
+    <h2 id="xyz">XYZ：公共中转站（或合成 3×3）</h2>
+    <p>为什么中间常写 XYZ？因为 CIE XYZ 是一套与具体「红绿蓝钉子」脱钩的公共坐标：先问「这是什么光」，再问「用目标颜料盒怎么挤」。</p>
+    <p>由锁定的原色 xy + 白点，可以构造每个空间的 RGB→XYZ 矩阵 <code>M</code>（列向量约定）：</p>
+    <p class="formula">XYZ = M<sub>源</sub> · 线性RGB<sub>源</sub></p>
+    <p class="formula">线性RGB<sub>目标</sub> = M<sub>目标</sub><sup>−1</sup> · XYZ</p>
+    <p>白话：第一行像「把源店的克数换成公共账本」；第二行像「再按目标店的颜料比例开单」。</p>
+    <p>若源、目标<strong>白点相同</strong>，两步可以合成一步：</p>
+    <p class="formula">线性RGB<sub>目标</sub> = (M<sub>目标</sub><sup>−1</sup> · M<sub>源</sub>) · 线性RGB<sub>源</sub></p>
+    <p>括号里那个 3×3，就是许多人说的「色彩空间转换矩阵」。它<strong>不替代</strong>两端的解码/编码，只负责中间「换钉子」。</p>
+    <figure>
+      <img src="assets/figures/ch07_matrix.png" alt="线性 sRGB 经合成 3×3 得到线性 Display P3">
+      <figcaption>图 7-2　同 D65 时，线性 sRGB → 线性 Display P3 可合成一个 3×3。脚本用锁定原色推算；数值会打印在自检与「我的图」说明里。</figcaption>
+    </figure>
+
+    <h2 id="d65">同是 D65：矩阵就够</h2>
+    <p>sRGB、Display P3、Rec.2020 在本专题都钉在 D65。互转时：</p>
+    <ul>
+      <li>解码 → 乘（或经 XYZ 等价的）3×3 → 编码；</li>
+      <li><strong>不需要</strong>再插一层「色适应」；</li>
+      <li>中性灰 <code>(a,a,a)</code> 换完仍应是灰——白点没搬家，灰色不该染上奇怪色偏。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch07_same_d65.png" alt="左：同 D65 只走矩阵；右：白点不同时多出色适应一步">
+      <figcaption>图 7-3　左：同白点，矩阵换盒子。右：白点不同，中间多一步色适应（本篇只认「有这道工序」，不展开 Bradford 公式）。</figcaption>
+    </figure>
+    <p>记住判据：<strong>白点一样 → 换原色；白点不一样 → 还要告诉系统「照明变了」</strong>。</p>
+
+    <h2 id="cat">白点不同才要色适应（只认门牌）</h2>
+    <p>色适应（chromatic adaptation）是：同一张「看起来该是白」的纸，在不同色温灯光下，XYZ 数字会变；人眼会部分补偿。色彩管理里用矩阵（如 Bradford）在两种白点的 XYZ 之间搬家。</p>
+    <p>本专题里最容易踩的例子：</p>
+    <ul>
+      <li><strong>Display P3</strong>：白点 D65；</li>
+      <li><strong>DCI-P3</strong>（影院相关）：白点不是 D65（常称约 D63），不要和 Display P3 混称（第 4 篇已提醒）。</li>
+    </ul>
+    <p>当你真的在「DCI-P3 ↔ Display P3」这类路径上走，流水线中间会多一块：</p>
+    <p class="formula">XYZ<sub>源白</sub> →（色适应）→ XYZ<sub>目标白</sub></p>
+    <p>白话：先承认两盏灯不一样，再谈用哪套 RGB 钉子挤颜料。公式、系数本篇不背；你只要会问：<strong>两边白点是否同一点？</strong>同一点就跳过；不同点才需要这层。</p>
+    <div class="callout note">
+      <p>后面交互与脚本样例全部走「同 D65」路径，好把五步看清。碰到广告上的 DCI-P3、扫描件的老白点，先查白点再决定要不要色适应。</p>
+    </div>
+
+    <h2 id="example">跟着算：sRGB → Display P3</h2>
+    <p>固定一串源编码：sRGB <code>(0.80, 0.20, 0.10)</code>。脚本按锁定原色推矩阵，逐步打印（你本地运行会看到同一套逻辑）：</p>
+    <figure>
+      <img src="assets/figures/ch07_worked.png" alt="样例五步数值：从 sRGB 编码到 Display P3 编码">
+      <figcaption>图 7-4　样例逐步数值。注意：线性值与编码值都在变；XYZ 是「同一束光」的中转读数。目标编码往往不再是 (0.80, 0.20, 0.10)。</figcaption>
+    </figure>
+    <p>读数时抓住三句：</p>
+    <ul>
+      <li><strong>①→②</strong>：曲线拉开，R 通道线性值通常低于编码值（弯的特性）。</li>
+      <li><strong>②→④</strong>：换钉子。P3 红更「纯」，同一红色在 P3 线性里 R 分量格局会变；也可能出现某一通道略越出 0～1——那是「颜色还在源盒子里，但目标线性坐标暂时出界」的信号，交给第 8 篇。</li>
+      <li><strong>④→⑤</strong>：再弯回去，得到写入 P3 文件的编码值。</li>
+    </ul>
+    <p>中灰自检：把源改成 <code>(0.5, 0.5, 0.5)</code>，同 D65 换到 P3，线性三通道应几乎仍相等——说明白点没被误搬。</p>
+
+    <h2 id="try">交互：逐步走一遍流水线</h2>
+    <p>拖滑块改源编码 RGB，选目标盒子，再拨「走到第几步」。画布点亮当前工单，下方读出三个通道。</p>
+    <div class="playground">
+      <canvas id="convert-demo" width="720" height="440" aria-label="色彩空间转换逐步示意"></canvas>
+      <div class="controls">
+        <label>源 R <input type="range" id="src-r" min="0" max="1000" value="800"><span id="src-r-out">0.800</span></label>
+        <label>源 G <input type="range" id="src-g" min="0" max="1000" value="200"><span id="src-g-out">0.200</span></label>
+        <label>源 B <input type="range" id="src-b" min="0" max="1000" value="100"><span id="src-b-out">0.100</span></label>
+        <label>目标
+          <select id="dst-space">
+            <option value="p3" selected>Display P3（D65）</option>
+            <option value="2020">Rec.2020（D65）</option>
+          </select>
+        </label>
+        <label>走到第几步 <input type="range" id="step" min="0" max="4" value="0" step="1"><span id="step-out">0 · 源编码</span></label>
+        <button type="button" id="btn-next">下一步</button>
+        <button type="button" id="btn-reset">重置样例</button>
+      </div>
+      <p class="readout" id="convert-readout">准备就绪。</p>
+    </div>
+    <p>建议玩法：先按默认红橙走完 0→4；再把 RGB 打成 <code>0.5, 0.5, 0.5</code>，看第 2～4 步是否保持「三通道差不多」；最后把目标切到 Rec.2020，体会「盒子更大，同一颜色记账数字往往更收」。</p>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <p>在 <code>色域/</code> 目录执行（Windows PowerShell 示例）：</p>
+      <pre><code>$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; python code/ch07_convert.py</code></pre>
+      <p>成功时终端应出现「自检通过」，并写出 <code>ch07_pipeline.png</code>、<code>ch07_same_d65.png</code>、<code>ch07_worked.png</code>、<code>ch07_matrix.png</code>、<code>ch07_my_convert.png</code>。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <figure>
+      <img src="assets/figures/ch07_my_convert.png" alt="改这里默认：sRGB 0.80,0.20,0.10 转到 Display P3，停在第 4 步">
+      <figcaption>图 7-5　改这里的默认输出。只改脚本顶部 <code>MY_*</code>，再运行，只会动这张「我的」图。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_DST = "p3"</code>，把 <code>MY_SRC_*</code> 改成 <code>0.5, 0.5, 0.5</code>。逐步看：线性源与线性目标应几乎相同。</li>
+        <li>改回鲜艳色 <code>0.80, 0.20, 0.10</code>，把 <code>MY_STEP</code> 依次设为 0、2、4，对照高亮行是否与网页交互一致。</li>
+        <li>设 <code>MY_DST = "2020"</code>，同一源色再跑：编码目标相对 P3 路径又会变一版——盒子换了，账本重记。</li>
+        <li>试一个很饱和的绿编码，例如 <code>(0.05, 0.95, 0.10)</code>。看线性目标是否出现 &gt;1 或 &lt;0 的通道：那是「转换算完了，但目标盒子可能装不下」的前兆，下一篇专门处理。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 换色彩空间的口诀三步是什么？为什么不能直接在编码值上乘矩阵？</summary>
+      <p>先解码成线性光，再（经 XYZ 或合成 3×3）换原色，再按目标曲线编码。矩阵描述的是线性光的混合；编码值被曲线弯过，直接乘等于用错尺子，容易发灰、发脏。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. sRGB → Display P3 通常要不要做色适应？判据是什么？</summary>
+      <p>本专题两者白点都是 D65，一般<strong>不要</strong>色适应，矩阵换原色即可。判据：源与目标白点是否相同。不同（例如 DCI-P3 ↔ Display P3）才需要在 XYZ 之间插入色适应。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 「经 XYZ 两步」和「一个 3×3 直达」是什么关系？</summary>
+      <p>白点相同时，M_目标⁻¹ · M_源 就是直达矩阵，与先乘 M_源 再到 M_目标⁻¹ 数学等价。两端的解码/编码仍然要单独做。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 把同一串 sRGB 数字原样标成 Display P3，错在哪？</summary>
+      <p>错在把票根换柜台却不换算。P3 原色钉子不同，同一数字对应另一束光。应走完整流水线，让「看起来的色」对齐，而不是让「文件里的三个数」对齐。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 默写本专题三套原色与 D65；并说明中灰换空间时线性值应怎样。</summary>
+      <p>sRGB R(0.64,0.33) G(0.30,0.60) B(0.15,0.06)；P3 R(0.680,0.320) G(0.265,0.690) B(0.150,0.060)；2020 R(0.708,0.292) G(0.170,0.797) B(0.131,0.046)；D65 (0.3127,0.3290)。同 D65 下中灰线性三通道应保持相等（仍是灰）。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>矩阵算完，目标线性 RGB 仍可能出现负数或大于 1——颜色落在源盒子里，却超出目标盒子。下一篇专门谈：硬裁切、软压缩、感知映射，以及何时宁可降饱和也不要偏色相。</p>
+    <p><a href="08-gamut-map.html">第 8 篇 · 超出色域：裁切、压缩、映射</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="06-white-transfer.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="08-gamut-map.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fffdf8";
+
+      var D65 = [0.3127, 0.3290];
+      var PRIM = {
+        srgb: { R: [0.64, 0.33], G: [0.30, 0.60], B: [0.15, 0.06] },
+        p3: { R: [0.680, 0.320], G: [0.265, 0.690], B: [0.150, 0.060] },
+        "2020": { R: [0.708, 0.292], G: [0.170, 0.797], B: [0.131, 0.046] }
+      };
+      var NAMES = { p3: "Display P3", "2020": "Rec.2020" };
+      var STEP_LABELS = [
+        "0 · 源编码",
+        "1 · 线性源",
+        "2 · XYZ",
+        "3 · 线性目标",
+        "4 · 编码目标"
+      ];
+
+      function xyToXyz(x, y) {
+        return [x / y, 1, (1 - x - y) / y];
+      }
+
+      function mulMatVec(m, v) {
+        return [
+          m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2],
+          m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2],
+          m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2]
+        ];
+      }
+
+      function solve3(m, v) {
+        // 高斯消元解 m · x = v
+        var a = [
+          [m[0][0], m[0][1], m[0][2], v[0]],
+          [m[1][0], m[1][1], m[1][2], v[1]],
+          [m[2][0], m[2][1], m[2][2], v[2]]
+        ];
+        for (var col = 0; col < 3; col++) {
+          var pivot = col;
+          for (var r = col + 1; r < 3; r++) {
+            if (Math.abs(a[r][col]) > Math.abs(a[pivot][col])) pivot = r;
+          }
+          var tmp = a[col]; a[col] = a[pivot]; a[pivot] = tmp;
+          var div = a[col][col];
+          for (var c = col; c < 4; c++) a[col][c] /= div;
+          for (var r2 = 0; r2 < 3; r2++) {
+            if (r2 === col) continue;
+            var f = a[r2][col];
+            for (var c2 = col; c2 < 4; c2++) a[r2][c2] -= f * a[col][c2];
+          }
+        }
+        return [a[0][3], a[1][3], a[2][3]];
+      }
+
+      function rgbToXyzMatrix(prim) {
+        var r = xyToXyz(prim.R[0], prim.R[1]);
+        var g = xyToXyz(prim.G[0], prim.G[1]);
+        var b = xyToXyz(prim.B[0], prim.B[1]);
+        var m = [
+          [r[0], g[0], b[0]],
+          [r[1], g[1], b[1]],
+          [r[2], g[2], b[2]]
+        ];
+        var w = xyToXyz(D65[0], D65[1]);
+        var s = solve3(m, w);
+        return [
+          [m[0][0] * s[0], m[0][1] * s[1], m[0][2] * s[2]],
+          [m[1][0] * s[0], m[1][1] * s[1], m[1][2] * s[2]],
+          [m[2][0] * s[0], m[2][1] * s[1], m[2][2] * s[2]]
+        ];
+      }
+
+      var M_SRGB = rgbToXyzMatrix(PRIM.srgb);
+      var M_DST = {
+        p3: rgbToXyzMatrix(PRIM.p3),
+        "2020": rgbToXyzMatrix(PRIM["2020"])
+      };
+
+      function srgbEotf(v) {
+        if (v <= 0.04045) return v / 12.92;
+        return Math.pow((v + 0.055) / 1.055, 2.4);
+      }
+      function srgbOetf(L) {
+        if (L <= 0.0031308) return 12.92 * L;
+        return 1.055 * Math.pow(Math.max(L, 0), 1 / 2.4) - 0.055;
+      }
+      function map3(fn, v) {
+        return [fn(v[0]), fn(v[1]), fn(v[2])];
+      }
+
+      function pipeline(srcEnc, dstKey) {
+        var linSrc = map3(srgbEotf, srcEnc);
+        var xyz = mulMatVec(M_SRGB, linSrc);
+        var linDst = solve3(M_DST[dstKey], xyz);
+        var encDst = map3(srgbOetf, linDst);
+        return {
+          srcEnc: srcEnc,
+          linSrc: linSrc,
+          xyz: xyz,
+          linDst: linDst,
+          encDst: encDst
+        };
+      }
+
+      function fmt(v, d) {
+        d = d == null ? 4 : d;
+        return "(" + v.map(function (x) { return Number(x).toFixed(d); }).join(", ") + ")";
+      }
+
+      var canvas = document.getElementById("convert-demo");
+      var rEl = document.getElementById("src-r");
+      var gEl = document.getElementById("src-g");
+      var bEl = document.getElementById("src-b");
+      var rOut = document.getElementById("src-r-out");
+      var gOut = document.getElementById("src-g-out");
+      var bOut = document.getElementById("src-b-out");
+      var dstEl = document.getElementById("dst-space");
+      var stepEl = document.getElementById("step");
+      var stepOut = document.getElementById("step-out");
+      var readout = document.getElementById("convert-readout");
+      var btnNext = document.getElementById("btn-next");
+      var btnReset = document.getElementById("btn-reset");
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 720;
+        var height = node.clientHeight || 440;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function draw() {
+        var src = [
+          Number(rEl.value) / 1000,
+          Number(gEl.value) / 1000,
+          Number(bEl.value) / 1000
+        ];
+        var dstKey = dstEl.value;
+        var step = Number(stepEl.value);
+        rOut.textContent = src[0].toFixed(3);
+        gOut.textContent = src[1].toFixed(3);
+        bOut.textContent = src[2].toFixed(3);
+        stepOut.textContent = STEP_LABELS[step];
+
+        var pipe = pipeline(src, dstKey);
+        var values = [
+          pipe.srcEnc,
+          pipe.linSrc,
+          pipe.xyz,
+          pipe.linDst,
+          pipe.encDst
+        ];
+        var titles = [
+          "① 源编码 RGB（sRGB 曲线）",
+          "② 线性 RGB（解码后）",
+          "③ XYZ（D65 中转）",
+          "④ 线性 " + NAMES[dstKey],
+          "⑤ 编码 " + NAMES[dstKey]
+        ];
+        var hints = [
+          "文件/信号里的弯值。还没拉直，不能直接乘矩阵。",
+          "相对线性光。可以交给 3×3 了。",
+          "公共账本上的「是什么光」。同 D65，此处不做色适应。",
+          "目标钉子下的线性配方。若某通道 &lt;0 或 &gt;1，可能出界。",
+          "按目标曲线弯回文件数字。同色换盒子，数字常变。"
+        ];
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.fillText("逐步走：sRGB → " + NAMES[dstKey] + "（同 D65，无色适应）", 16, 28);
+
+        var top = 48;
+        var rowH = (H - top - 16) / 5;
+        for (var i = 0; i < 5; i++) {
+          var y = top + i * rowH;
+          var active = i === step;
+          var edge = active ? WAVE : (i === 1 || i === 3 ? TEAL : MUTED);
+          ctx.fillStyle = active ? "#fde8df" : "#fffdf8";
+          roundRect(ctx, 14, y + 4, W - 28, rowH - 10, 10);
+          ctx.fill();
+          ctx.strokeStyle = edge;
+          ctx.lineWidth = active ? 2.4 : 1.3;
+          ctx.stroke();
+
+          ctx.fillStyle = edge;
+          ctx.font = "600 13px sans-serif";
+          ctx.fillText(titles[i], 28, y + 28);
+          ctx.fillStyle = INK;
+          ctx.font = "13px monospace, Consolas, monospace";
+          var text = fmt(values[i], i === 2 ? 4 : 4);
+          ctx.fillText(text, W - 28 - ctx.measureText(text).width, y + 28);
+          ctx.fillStyle = MUTED;
+          ctx.font = "12px sans-serif";
+          ctx.fillText(hints[i].replace("&lt;", "<").replace("&gt;", ">"), 28, y + 50);
+        }
+
+        var cur = values[step];
+        var oob = step === 3 && (cur[0] < -1e-6 || cur[1] < -1e-6 || cur[2] < -1e-6 || cur[0] > 1 + 1e-6 || cur[1] > 1 + 1e-6 || cur[2] > 1 + 1e-6);
+        var parts = [
+          "步骤 " + step + "/" + 4,
+          titles[step].replace(/^.[^ ]+ /, ""),
+          "读数 " + fmt(cur),
+          "白点 D65，无色适应"
+        ];
+        if (oob) parts.push("线性目标疑似出界 → 见第 8 篇");
+        readout.textContent = parts.join("。") + "。";
+        readout.style.background = oob ? "#fde8df" : (step === 0 || step === 4 ? "#fbf1dc" : "#e5f3f1");
+      }
+
+      function sync() { draw(); }
+
+      rEl.addEventListener("input", sync);
+      gEl.addEventListener("input", sync);
+      bEl.addEventListener("input", sync);
+      dstEl.addEventListener("change", sync);
+      stepEl.addEventListener("input", sync);
+      btnNext.addEventListener("click", function () {
+        var n = (Number(stepEl.value) + 1) % 5;
+        stepEl.value = String(n);
+        draw();
+      });
+      btnReset.addEventListener("click", function () {
+        rEl.value = "800";
+        gEl.value = "200";
+        bEl.value = "100";
+        dstEl.value = "p3";
+        stepEl.value = "0";
+        draw();
+      });
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

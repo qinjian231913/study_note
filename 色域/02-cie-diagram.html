@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 2 篇 · 马蹄形与三角形：CIE 色度图入门</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        色域 · 颜色的盒子
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="01-gamut-vs-space.html">第 1 篇</a>
+        <a href="02-cie-diagram.html" aria-current="page">第 2 篇</a>
+        <a href="03-srgb-709.html">第 3 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 2 篇 · 马蹄与三角 · 约 50 分钟</p>
+    <h1>马蹄形与三角形：CIE 色度图入门</h1>
+    <p class="lede">上一篇分清了「色域」和「色彩空间」。这一篇把盒子摊到一张平面图上：人眼能见的颜色围成马蹄形；显示器的红绿蓝三个原色连成三角形。三角里的点，这块屏大致调得出来；三角外的点，就出界了。</p>
+    <div class="meta">
+      <span class="pill">先读：第 1 篇 · 色域与空间</span>
+      <span class="pill">下一篇：sRGB 与 Rec.709</span>
+      <span class="pill">统一 CIE 1931 xy</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：为什么总拿一张马蹄形图比大小</a></li>
+        <li><a href="#xyz">XYZ 先记住三袋颜料，再压成 xy</a></li>
+        <li><a href="#horse">马蹄边界：光谱色 + 紫线</a></li>
+        <li><a href="#tri">三原色三角形 = 色域在色度平面上的投影</a></li>
+        <li><a href="#area">面积百分比 ≠ 感知比例</a></li>
+        <li><a href="#table">本专题锁定的原色表</a></li>
+        <li><a href="#try">交互：点选颜色，看落在哪个三角里</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：为什么总拿一张马蹄形图比大小</h2>
+    <p>你去比手机和电视谁「颜色更广」，宣传页上几乎总有同一张怪图：像一只侧躺的马蹄铁，里面叠着大小不一的三角形。</p>
+    <p>马蹄是「人眼大概能看见哪些色」。三角是「这块屏的红、绿、蓝三个灯能混出哪些色」。三角嵌在马蹄里，一眼能比：谁的盒子更大，谁多吃掉了哪一块鲜绿、哪一块深红。</p>
+    <p>这张图不负责告诉你「有多亮」。亮度被单独抽走了。它只管色度：偏红还是偏绿、淡还是浓。类比：马蹄是整块调色盘；三角是你手里那三管颜料能调到的范围。</p>
+    <div class="callout note">
+      <p>本专题统一画 <strong>CIE 1931 xy</strong>。网上还有 u′v′ 等更「均匀」的图，后面若对比感知均匀会点一下；日常比 sRGB / P3 / 2020，先把 xy 认熟。</p>
+    </div>
+
+    <h2 id="xyz">XYZ 先记住三袋颜料，再压成 xy</h2>
+    <p>颜色在机器里常先写成三个数：X、Y、Z。可以粗暴想成三袋「标准颜料」的用量。Y 还顺便管着「有多亮」这件事。</p>
+    <p>比色域时，我们常常只关心「是哪种色」，暂时不关心「有多亮」。做法是把三袋加起来当总量，再看 X、Y 各占几成：</p>
+    <p class="formula">x = X / (X + Y + Z)，　　y = Y / (X + Y + Z)</p>
+    <p>白话：三袋颜料倒进一个碗，总量是 X+Y+Z。x 是「X 那一袋占几成」，y 是「Y 那一袋占几成」。剩下的 z = 1 − x − y，图上通常不画，因为知道了 x、y 就定了。</p>
+    <p>于是每个颜色变成平面上的一个点 (x, y)。亮暗被除法消掉了：同一条光线变亮一倍，X、Y、Z 都乘 2，x、y 不动。点还在原地。</p>
+    <div class="callout note">
+      <p>特例：X=Y=Z 时，x=y=1/3。这是「等量三刺激」的中性点，靠近图中央。本专题默认白点是 <strong>D65</strong>：x=0.3127，y=0.3290，略偏一点，更像白天的日光。</p>
+    </div>
+
+    <h2 id="horse">马蹄边界：光谱色 + 紫线</h2>
+    <p>把人眼能看见的单色光（彩虹上每一种波长）都换成 (x, y)，点会连成一条弯弯的曲线。从紫端（大约 380 nm）走到红端（大约 700 nm）。这条曲线叫<strong>光谱轨迹</strong>。</p>
+    <p>光谱轨迹加上底部一条直线，围成马蹄形。那条直线叫<strong>紫线</strong>：光谱里没有「纯紫红」这种单波长，是红端和紫端在眼睛里混出来的。紫线上的点不是单色光，但是人眼能看见的色。</p>
+    <figure>
+      <img src="assets/figures/ch02_horseshoe.png" alt="CIE 1931 xy 色度图上的马蹄形：光谱轨迹与紫线，并标出 D65">
+      <figcaption>图 2-1　CIE 1931 xy。弯线是光谱轨迹（近似折线示意），底部斜线是紫线，合起来像马蹄。白点 D65 标在靠近中央偏下处。图中填充区示意「人眼能见」的色度范围。</figcaption>
+    </figure>
+    <p>看图时抓住两件事：</p>
+    <ul>
+      <li>马蹄<strong>边界上</strong>的点：要么是某种纯光谱色，要么在紫线上。饱和度最高，像「最浓的那一管」。</li>
+      <li>马蹄<strong>内部</strong>的点：可以想成边界上的颜色掺了白（或掺了别的色）。越靠近白点，看起来越淡、越灰。</li>
+    </ul>
+
+    <h2 id="tri">三原色三角形 = 色域在色度平面上的投影</h2>
+    <p>显示器通常只有三盏灯：红、绿、蓝。每一盏对应马蹄里的一个点（原色）。三个点连起来，得到一个三角形。</p>
+    <p>在理想加法混色里：三角<strong>内部和边界</strong>上的色度，三盏灯按比例都能混出来；三角<strong>外面</strong>的色度，这三盏灯怎么调都到不了。所以这个三角，就是这块屏的色域在 xy 平面上的影子。</p>
+    <p class="formula">色域三角 = 连线(R原色, G原色, B原色)</p>
+    <p>白话：三管颜料的位置钉在图上，能调到的颜色都落在这三钉围成的三角里。换更「靠外」的红绿蓝钉子，三角变大，盒子变广。</p>
+    <figure>
+      <img src="assets/figures/ch02_triangles.png" alt="马蹄形上叠加 sRGB、Display P3、Rec.2020 三个色域三角">
+      <figcaption>图 2-2　同一张马蹄上叠三个三角。陶土色：sRGB。青色：Display P3。深蓝：Rec.2020。三角一层比一层大。白点 D65 落在三个三角内部——各标准都拿它当「白」。</figcaption>
+    </figure>
+    <p>注意：真实设备还有亮度上限、漏光、原色纯度不够等麻烦。xy 上的三角是「标准承诺的色度范围」的投影，不是实验室测一块屏的最终成绩单。但对齐名词、比 sRGB / P3 / 2020，这张图够用。</p>
+
+    <h2 id="area">面积百分比 ≠ 感知比例</h2>
+    <p>宣传语常写「覆盖可见色域的 xx%」。那个百分数，多半是在某张色度图上量三角面积 ÷ 马蹄面积。平面上的确能比谁大谁小：sRGB 最小，P3 居中，Rec.2020 最大。</p>
+    <p>但 xy 平面有两个坑，不能把面积直接当成「眼睛觉得鲜了多少」：</p>
+    <ul>
+      <li><strong>挤掉了亮度。</strong>同样的 (x, y)，可以很暗也可以很亮。面积不管这件事。</li>
+      <li><strong>平面不均匀。</strong>绿那一大片在图上摊得很开，蓝挤在一小角。人眼对色差的敏感，也不是按 xy 的厘米均匀分布的。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch02_area_note.png" alt="三个色域三角与相对马蹄近似面积的柱状示意">
+      <figcaption>图 2-3　左：三角叠在马蹄上。右：相对本篇近似马蹄面积的占比柱（示意，不是某份官方报告的精确认证值）。请把它当成「谁的盒子在平面上更大」的尺子，不要读成「看起来鲜艳了百分之几」。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>以后看到「比 sRGB 大 25%」之类的句子，先问：是在哪张图上量的面积？有没有谈亮度与 HDR？本篇结论只钉一句：<strong>面积好用，但不是感知比例。</strong></p>
+    </div>
+
+    <h2 id="table">本专题锁定的原色表</h2>
+    <p>后面各篇反复用同一组数字。这里先抄死，避免你在别处看到略有出入的四舍五入。</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>空间</th>
+            <th>R (x, y)</th>
+            <th>G (x, y)</th>
+            <th>B (x, y)</th>
+            <th>白点</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>sRGB / Rec.709</td>
+            <td>(0.64, 0.33)</td>
+            <td>(0.30, 0.60)</td>
+            <td>(0.15, 0.06)</td>
+            <td>D65</td>
+          </tr>
+          <tr>
+            <td>Display P3</td>
+            <td>(0.680, 0.320)</td>
+            <td>(0.265, 0.690)</td>
+            <td>(0.150, 0.060)</td>
+            <td>D65</td>
+          </tr>
+          <tr>
+            <td>Rec.2020</td>
+            <td>(0.708, 0.292)</td>
+            <td>(0.170, 0.797)</td>
+            <td>(0.131, 0.046)</td>
+            <td>D65</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>D65 固定为 <code>(0.3127, 0.3290)</code>。DCI-P3 的白点不同，第 4 篇再单独说；不要和 Display P3 混称。</p>
+
+    <h2 id="try">交互：点选颜色，看落在哪个三角里</h2>
+    <p>画布上是同一张近似马蹄。勾选要叠加的三角。在图上<strong>点击或拖动</strong>放一个试探点，读数会告诉你：这个 (x, y) 在哪些三角里、在哪些三角外。</p>
+    <p>建议先勾选 sRGB，点马蹄右上靠近光谱轨迹的「很绿」一带——多半出界；再勾上 Rec.2020，同样的点往往又回来了。</p>
+    <div class="playground">
+      <canvas id="cie-demo" class="demo stack" width="820" height="560" aria-label="CIE xy 色度图：点击放置试探点，勾选叠加色域三角"></canvas>
+      <div class="controls">
+        <label><input id="show-srgb" type="checkbox" checked> 叠加 sRGB</label>
+        <label><input id="show-p3" type="checkbox" checked> 叠加 Display P3</label>
+        <label><input id="show-2020" type="checkbox"> 叠加 Rec.2020</label>
+        <label for="mark-x">试探 x</label>
+        <input id="mark-x" type="range" min="0.02" max="0.75" step="0.001" value="0.450">
+        <output id="mark-x-out" for="mark-x">0.450</output>
+        <label for="mark-y">试探 y</label>
+        <input id="mark-y" type="range" min="0.02" max="0.85" step="0.001" value="0.400">
+        <output id="mark-y-out" for="mark-y">0.400</output>
+      </div>
+      <p class="readout" id="cie-readout" aria-live="polite">在图上点击，或拖动滑块，查看点是否落在三角内。</p>
+    </div>
+    <p>可以试这几组：</p>
+    <ul>
+      <li>x=0.313，y=0.329（靠近 D65）：三个三角都应「在内」。</li>
+      <li>x=0.64，y=0.33（sRGB 红原色）：在 sRGB 边界上，也在更大的 P3 / 2020 里。</li>
+      <li>x=0.05，y=0.80（很饱和的绿）：通常出 sRGB，勾上 2020 再看。</li>
+      <li>只留 sRGB，把点拖到三角外再勾 P3：读数从「出界」变成「P3 在内」——盒子换大了一号。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 色域
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch02_cie_diagram.py</code></pre>
+      <p>Windows PowerShell 若还没有主题内虚拟环境，可先：</p>
+      <pre class="terminal"><code>cd 色域
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+python code/ch02_cie_diagram.py</code></pre>
+      <p>会重画 <code>ch02_horseshoe.png</code>、<code>ch02_triangles.png</code>、<code>ch02_area_note.png</code>，以及你的 <code>ch02_my_gamut.png</code>。结尾打印各三角面积与「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch02_cie_diagram.py"><code>code/ch02_cie_diagram.py</code></a>，只改文件顶部「改这里」里的开关和试探点。课文三张对照图用锁定的原色表重画，不跟这些开关走。</p>
+    <figure>
+      <img src="assets/figures/ch02_my_gamut.png" alt="改这里默认：叠加 sRGB 与 P3，试探点在 (0.45, 0.40)">
+      <figcaption>图 2-4　改这里的默认：打开 sRGB 与 Display P3，试探点 (0.45, 0.40)。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_MARK_X</code>、<code>MY_MARK_Y</code> 改成 <code>0.05</code>、<code>0.80</code>，只开 sRGB。图注应显示在外。</li>
+        <li>再把 <code>MY_SHOW_2020 = True</code>。同一点相对 2020 往往在内（或更靠近边界）。对照交互里的结论。</li>
+        <li>改回 <code>0.3127</code>、<code>0.3290</code>，三个开关都打开。白点应同时在三个三角内。</li>
+        <li>只开 P3，把试探点放到 sRGB 红原色 <code>(0.64, 0.33)</code>。P3 仍应判在内——P3 的红更靠外，把 sRGB 红包住了。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 为什么要从 XYZ 再算 x、y？x、y 丢了什么信息？</summary>
+      <p>因为要比「是哪种色」时，常常先消掉亮度。x = X/(X+Y+Z)，y = Y/(X+Y+Z)，把三袋颜料换成占比。亮度（整体明暗）被除法消掉了：同一色变亮，点还在原地。所以色度图不负责回答「有多亮」。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 马蹄的边界由哪两部分组成？紫线上的颜色是单波长光吗？</summary>
+      <p>光谱轨迹（紫端走到红端）加上紫线。紫线上的颜色不是单波长光谱色，是红端与紫端在眼睛里混出来的；人眼能看见，但彩虹光谱里没有单独那一档。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 显示器色域在这张图上为什么是一个三角形？三角外的点意味着什么？</summary>
+      <p>只有三个原色时，加法混色能到达的色度落在三原色连成的三角内部（含边界）。三角外的点：这三盏灯按比例混不出来，对该标准来说就是出界，需要裁切或映射（第 8 篇）。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 宣传说「色域面积大 25%」，能不能理解成「看起来鲜艳了 25%」？为什么？</summary>
+      <p>不能。xy 平面挤掉了亮度，而且不均匀（绿区摊得大、蓝区挤）。面积百分比适合粗比谁的盒子更大，不等于感知上的鲜艳比例。本篇图 2-3 就是在提醒这件事。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 本专题 D65 的 xy 是多少？sRGB 的三个原色坐标默写一组。</summary>
+      <p>D65：(0.3127, 0.3290)。sRGB：R (0.64, 0.33)，G (0.30, 0.60)，B (0.15, 0.06)。Display P3 与 Rec.2020 见正文表；脚本自检也锁死了同一套。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>下一篇钻进最小的那个三角：sRGB 与 Rec.709。原色几乎同一套，传递曲线略有差别。网页和多数显示器的「默认小盒子」，从这里认。</p>
+    <p><a href="03-srgb-709.html">第 3 篇 · sRGB 与 Rec.709：默认的小盒子</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="01-gamut-vs-space.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="03-srgb-709.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var REC = "#3d5a80";
+
+      var SRGB = { name: "sRGB", R: [0.64, 0.33], G: [0.30, 0.60], B: [0.15, 0.06], color: WAVE };
+      var P3 = { name: "Display P3", R: [0.680, 0.320], G: [0.265, 0.690], B: [0.150, 0.060], color: TEAL };
+      var REC2020 = { name: "Rec.2020", R: [0.708, 0.292], G: [0.170, 0.797], B: [0.131, 0.046], color: REC };
+      var D65 = [0.3127, 0.3290];
+
+      // 与脚本同一套近似光谱轨迹（节选，形状可认）
+      var LOCUS = [
+        [0.1741, 0.0050], [0.1689, 0.0140], [0.1461, 0.0246], [0.1241, 0.0578],
+        [0.0913, 0.1327], [0.0454, 0.2949], [0.0082, 0.5384], [0.0139, 0.7502],
+        [0.0743, 0.8338], [0.1547, 0.8059], [0.2296, 0.7543], [0.3016, 0.6923],
+        [0.3731, 0.6245], [0.4441, 0.5547], [0.5125, 0.4866], [0.5752, 0.4242],
+        [0.6270, 0.3725], [0.6658, 0.3340], [0.6915, 0.3083], [0.7079, 0.2920],
+        [0.7190, 0.2809], [0.7260, 0.2740], [0.7347, 0.2653]
+      ];
+
+      var canvas = document.getElementById("cie-demo");
+      var showS = document.getElementById("show-srgb");
+      var showP = document.getElementById("show-p3");
+      var show2 = document.getElementById("show-2020");
+      var xEl = document.getElementById("mark-x");
+      var yEl = document.getElementById("mark-y");
+      var xOut = document.getElementById("mark-x-out");
+      var yOut = document.getElementById("mark-y-out");
+      var readout = document.getElementById("cie-readout");
+      var dragging = false;
+
+      var XMIN = -0.02, XMAX = 0.82, YMIN = -0.02, YMAX = 0.92;
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 560;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function mapX(x, W, pad) {
+        return pad + (x - XMIN) / (XMAX - XMIN) * (W - 2 * pad);
+      }
+      function mapY(y, H, pad) {
+        return H - pad - (y - YMIN) / (YMAX - YMIN) * (H - 2 * pad);
+      }
+      function unmap(px, py, W, H, pad) {
+        var x = XMIN + (px - pad) / (W - 2 * pad) * (XMAX - XMIN);
+        var y = YMIN + (H - pad - py) / (H - 2 * pad) * (YMAX - YMIN);
+        return [
+          Math.min(XMAX, Math.max(XMIN, x)),
+          Math.min(YMAX, Math.max(YMIN, y))
+        ];
+      }
+
+      function pointInTriangle(px, py, sp) {
+        var ax = sp.R[0], ay = sp.R[1];
+        var bx = sp.G[0], by = sp.G[1];
+        var cx = sp.B[0], cy = sp.B[1];
+        var denom = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+        if (Math.abs(denom) < 1e-15) return false;
+        var w1 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / denom;
+        var w2 = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / denom;
+        var w3 = 1 - w1 - w2;
+        return w1 >= -1e-9 && w2 >= -1e-9 && w3 >= -1e-9;
+      }
+
+      function drawTriangle(ctx, sp, W, H, pad, fillAlpha) {
+        var pts = [sp.R, sp.G, sp.B];
+        ctx.beginPath();
+        ctx.moveTo(mapX(pts[0][0], W, pad), mapY(pts[0][1], H, pad));
+        for (var i = 1; i < 3; i++) {
+          ctx.lineTo(mapX(pts[i][0], W, pad), mapY(pts[i][1], H, pad));
+        }
+        ctx.closePath();
+        ctx.fillStyle = sp.color;
+        ctx.globalAlpha = fillAlpha;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = sp.color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        for (var j = 0; j < 3; j++) {
+          var p = pts[j];
+          ctx.fillStyle = sp.color;
+          ctx.beginPath();
+          ctx.arc(mapX(p[0], W, pad), mapY(p[1], H, pad), 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function draw() {
+        var mx = Number(xEl.value);
+        var my = Number(yEl.value);
+        xOut.textContent = mx.toFixed(3);
+        yOut.textContent = my.toFixed(3);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+        var pad = 48;
+
+        // 网格与 x+y=1
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        for (var g = 0; g <= 8; g++) {
+          var gv = g / 10;
+          ctx.beginPath();
+          ctx.moveTo(mapX(gv, W, pad), mapY(YMIN, H, pad));
+          ctx.lineTo(mapX(gv, W, pad), mapY(YMAX, H, pad));
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(mapX(XMIN, W, pad), mapY(gv, H, pad));
+          ctx.lineTo(mapX(XMAX, W, pad), mapY(gv, H, pad));
+          ctx.stroke();
+        }
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = "#e3d9c8";
+        ctx.beginPath();
+        ctx.moveTo(mapX(0, W, pad), mapY(1, H, pad));
+        ctx.lineTo(mapX(1, W, pad), mapY(0, H, pad));
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 马蹄填充
+        ctx.beginPath();
+        ctx.moveTo(mapX(LOCUS[0][0], W, pad), mapY(LOCUS[0][1], H, pad));
+        for (var i = 1; i < LOCUS.length; i++) {
+          ctx.lineTo(mapX(LOCUS[i][0], W, pad), mapY(LOCUS[i][1], H, pad));
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#f3eee4";
+        ctx.fill();
+
+        // 光谱轨迹
+        ctx.beginPath();
+        ctx.moveTo(mapX(LOCUS[0][0], W, pad), mapY(LOCUS[0][1], H, pad));
+        for (var k = 1; k < LOCUS.length; k++) {
+          ctx.lineTo(mapX(LOCUS[k][0], W, pad), mapY(LOCUS[k][1], H, pad));
+        }
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 紫线
+        ctx.beginPath();
+        ctx.moveTo(mapX(LOCUS[LOCUS.length - 1][0], W, pad), mapY(LOCUS[LOCUS.length - 1][1], H, pad));
+        ctx.lineTo(mapX(LOCUS[0][0], W, pad), mapY(LOCUS[0][1], H, pad));
+        ctx.strokeStyle = "#6b4c9a";
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        // D65
+        ctx.fillStyle = INK;
+        ctx.beginPath();
+        ctx.arc(mapX(D65[0], W, pad), mapY(D65[1], H, pad), 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = "12px sans-serif";
+        ctx.fillStyle = INK;
+        ctx.fillText("D65", mapX(D65[0], W, pad) + 6, mapY(D65[1], H, pad) + 12);
+
+        var active = [];
+        if (showS.checked) {
+          drawTriangle(ctx, SRGB, W, H, pad, 0.12);
+          active.push(SRGB);
+        }
+        if (showP.checked) {
+          drawTriangle(ctx, P3, W, H, pad, 0.10);
+          active.push(P3);
+        }
+        if (show2.checked) {
+          drawTriangle(ctx, REC2020, W, H, pad, 0.08);
+          active.push(REC2020);
+        }
+
+        // 试探点
+        ctx.fillStyle = WAVE;
+        ctx.beginPath();
+        ctx.arc(mapX(mx, W, pad), mapY(my, H, pad), 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fffdf8";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 轴标签
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("x →", W - pad - 28, H - 14);
+        ctx.fillText("y ↑", 10, pad - 8);
+
+        var parts = [];
+        var anyOut = false;
+        var anyIn = false;
+        if (active.length === 0) {
+          parts.push("尚未勾选三角。勾选后可判断点是否在色域内。");
+          readout.style.background = "#f7f1e8";
+        } else {
+          for (var t = 0; t < active.length; t++) {
+            var sp = active[t];
+            var inside = pointInTriangle(mx, my, sp);
+            if (inside) {
+              anyIn = true;
+              parts.push(sp.name + "：在内");
+            } else {
+              anyOut = true;
+              parts.push(sp.name + "：在外");
+            }
+          }
+          if (anyOut && !anyIn) {
+            readout.style.background = "#fde8df";
+          } else if (anyOut && anyIn) {
+            readout.style.background = "#fbf1dc";
+          } else {
+            readout.style.background = "#e5f3f1";
+          }
+        }
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.fillText("试探点 (" + mx.toFixed(3) + ", " + my.toFixed(3) + ")", pad, 22);
+
+        readout.textContent =
+          "CIE 1931 xy = (" + mx.toFixed(3) + ", " + my.toFixed(3) + ")。" +
+          parts.join("；") +
+          "。三角外 = 这组原色混不出来；面积大小仍不等于看起来有多鲜。";
+      }
+
+      function eventToXy(evt) {
+        var rect = canvas.getBoundingClientRect();
+        var W = canvas.clientWidth || 640;
+        var H = canvas.clientHeight || 560;
+        var pad = 48;
+        var px = evt.clientX - rect.left;
+        var py = evt.clientY - rect.top;
+        return unmap(px, py, W, H, pad);
+      }
+
+      function setFromEvent(evt) {
+        var xy = eventToXy(evt);
+        xEl.value = String(Math.round(xy[0] * 1000) / 1000);
+        yEl.value = String(Math.round(xy[1] * 1000) / 1000);
+        draw();
+      }
+
+      canvas.addEventListener("pointerdown", function (evt) {
+        dragging = true;
+        canvas.setPointerCapture(evt.pointerId);
+        setFromEvent(evt);
+      });
+      canvas.addEventListener("pointermove", function (evt) {
+        if (!dragging) return;
+        setFromEvent(evt);
+      });
+      canvas.addEventListener("pointerup", function () {
+        dragging = false;
+      });
+      canvas.addEventListener("pointercancel", function () {
+        dragging = false;
+      });
+
+      showS.addEventListener("change", draw);
+      showP.addEventListener("change", draw);
+      show2.addEventListener("change", draw);
+      xEl.addEventListener("input", draw);
+      yEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

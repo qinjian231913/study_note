@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 3 篇 · sRGB 与 Rec.709：默认的小盒子</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        色域 · 颜色的盒子
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="02-cie-diagram.html">第 2 篇</a>
+        <a href="03-srgb-709.html" aria-current="page">第 3 篇</a>
+        <a href="04-display-p3.html">第 4 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 3 篇 · 默认小盒 · 约 50 分钟</p>
+    <h1>sRGB 与 Rec.709：默认的小盒子</h1>
+    <p class="lede">上一篇在马蹄上叠了三个三角。这一篇钻进最小的那个：sRGB 与 Rec.709。它们共用同一套红绿蓝钉子和 D65 白点；差别主要在「数字怎么弯成光」。网页、多数消费级屏、高清视频的日常默认，都围着这个小盒子转。</p>
+    <div class="meta">
+      <span class="pill">先读：第 2 篇 · CIE 色度图</span>
+      <span class="pill">下一篇：Display P3</span>
+      <span class="pill">原色锁定 (0.64,0.33)…</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：为什么处处都是「默认 sRGB」</a></li>
+        <li><a href="#same">白话：同一只颜料盒，两本略不同的菜谱</a></li>
+        <li><a href="#primaries">钉死原色：六个数字 + D65</a></li>
+        <li><a href="#coverage">覆盖大约多少可见色</a></li>
+        <li><a href="#curve">传递曲线：哪里一样、哪里不一样</a></li>
+        <li><a href="#daily">谁在用：网页、屏、高清视频</a></li>
+        <li><a href="#try">交互：拧编码值，看两条曲线差多少</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：为什么处处都是「默认 sRGB」</h2>
+    <p>你打开一张网图，没人告诉你色彩空间；浏览器多半按 <strong>sRGB</strong> 来显。买一块普通笔记本屏，参数页写「100% sRGB」就算合格。剪一段 1080p 成片，时间线上标签常常是 <strong>Rec.709</strong>。</p>
+    <p>三个场景，两个名字，听起来像两套东西。可是把它们摊到上一篇的马蹄图上：红、绿、蓝三个角钉在同一处，白点也是同一个 D65。盒子边界几乎重合。</p>
+    <p>所以日常口语里，有人把「709」和「sRGB」随口互换。多数时候，谈的是「那个不大的三角」。可一旦谈到暗部该有多亮、文件该贴哪张 ICC，两个名字就不再能随便对调——菜谱里的「火候」（传递曲线）略有差别。</p>
+    <div class="callout note">
+      <p>本篇先认盒子：原色、白点、大概盖住多少可见色。再点一笔曲线差别，为第 6 篇拆传递函数留钩子。下一篇才会把三角撑大到 Display P3。</p>
+    </div>
+
+    <h2 id="same">白话：同一只颜料盒，两本略不同的菜谱</h2>
+    <p>回想第 1 篇：色域是颜料盒能装哪些色；色彩空间还要写清白点和数字怎么变成光。</p>
+    <ul>
+      <li><strong>sRGB</strong> 与 <strong>Rec.709</strong>：颜料盒（三原色 xy）同一套，白点都是 D65。所以在 xy 图上，它们是<strong>同一个小三角</strong>。</li>
+      <li>差别主要在<strong>传递曲线</strong>：文件里的 0～1（或 0～255）怎么折成实际相对亮度。暗部附近，两条弯法不完全一样。</li>
+    </ul>
+    <p>类比：两家店用同一品牌三管颜料，调色盘边界一样大；可是「配方上写 0.2 时该挤多浓」的换算表略有出入。中等亮度往往差不多；特别暗的台阶，可能差出一点点。</p>
+    <p>因此本专题把它们画成<strong>同一个色域三角</strong>，但提醒你：说「色彩空间」时，sRGB ≠ 把 709 的曲线也原样搬过来。</p>
+
+    <h2 id="primaries">钉死原色：六个数字 + D65</h2>
+    <p>后面全书反复用这一组。请和脚本、自检一起锁死，不要另算一套四舍五入。</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>项目</th>
+            <th>x</th>
+            <th>y</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>红原色 R</td>
+            <td>0.64</td>
+            <td>0.33</td>
+          </tr>
+          <tr>
+            <td>绿原色 G</td>
+            <td>0.30</td>
+            <td>0.60</td>
+          </tr>
+          <tr>
+            <td>蓝原色 B</td>
+            <td>0.15</td>
+            <td>0.06</td>
+          </tr>
+          <tr>
+            <td>白点 D65</td>
+            <td>0.3127</td>
+            <td>0.3290</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="formula">R = (0.64, 0.33)，　G = (0.30, 0.60)，　B = (0.15, 0.06)，　W<sub>D65</sub> = (0.3127, 0.3290)</p>
+    <p>白话：三颗钉子钉在马蹄里，连成默认小三角；「最白」落在 D65。编码里把 R=G=B 拉满，理论色度应朝这个白点靠。</p>
+    <figure>
+      <img src="assets/figures/ch03_srgb_box.png" alt="CIE xy 马蹄上标出 sRGB/Rec.709 三角与三个原色坐标及 D65">
+      <figcaption>图 3-1　默认小盒子。陶土色三角是 sRGB / Rec.709 共用的原色边界；三个角旁写出锁定坐标；D65 在三角内部偏中央。</figcaption>
+    </figure>
+    <p>记法口诀（不用背得很死，但要眼熟）：红偏右、绿偏上、蓝挤在左下角附近。绿钉子 y=0.60，已经不靠近光谱轨迹最绿的那一带——所以很多「很鲜的绿」对这个小盒子来说是出界的。第 2 篇交互里点过的饱和绿，在这里会再次碰到。</p>
+
+    <h2 id="coverage">覆盖大约多少可见色</h2>
+    <p>宣传语常说「覆盖可见色域的约 35%」「大约三分之一」。这句话要拆开听：</p>
+    <ol>
+      <li>量的是某张<strong>色度图平面上的面积</strong>（本专题用 CIE 1931 xy 的近似马蹄），不是「眼睛觉得鲜艳了百分之几」。</li>
+      <li>百分比会随「马蹄怎么近似、有没有裁黑场」略有出入。本篇脚本用与第 2 篇同一套折线马蹄，算出的占比大约落在<strong>三成多</strong>——和口语里的「约三分之一」同量级。</li>
+      <li>亮度被挤掉了：同样一块色度，可以很暗也可以很亮。面积不管 HDR。</li>
+    </ol>
+    <p class="formula">覆盖占比（示意）≈ 面积(sRGB 三角) / 面积(马蹄) × 100%</p>
+    <p>白话：用尺子在平面图上量「小三角占了马蹄多大一块」。适合回答「盒子大不大」；不适合回答「看起来鲜了多少」。</p>
+    <figure>
+      <img src="assets/figures/ch03_coverage.png" alt="左图马蹄内嵌 sRGB 三角，右图柱状示意覆盖约三分之一">
+      <figcaption>图 3-2　左：小三角嵌在马蹄里。右：相对本篇近似马蹄面积的占比柱（示意）。请读成「平面上大概盖住三成多」，不要读成感知比例。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>和更大盒子比：Display P3、Rec.2020 会在同一张马蹄上明显吃掉更多边缘（尤其是绿与红）。那是第 4、5 篇的事。本篇只要建立锚点：<strong>默认日常 = 这个不大的三角</strong>。</p>
+    </div>
+
+    <h2 id="curve">传递曲线：哪里一样、哪里不一样</h2>
+    <p>原色相同，不等于「整本菜谱」相同。色彩空间还挂着传递函数。</p>
+    <p><strong>sRGB</strong> 的显示侧（常叫 EOTF）是<strong>分段</strong>的：编码值很小时走一段直线，超过约 0.04045 再走带偏移的 2.4 次幂。这样做是为了在早期 8 位编码里，把暗部量化误差压得好一点。</p>
+    <p><strong>Rec.709</strong> 在摄像机编码侧（OETF）另有分段；到了显示端，高清监视器/电视链路里人们常拿 <strong>BT.1886</strong> 一类约定，口语近似成「差不多 gamma 2.4」。本篇用纯 γ=2.4 当显示侧示意，好和 sRGB 画在一张图上比形状——不是要你背完整标准附录。</p>
+    <p class="formula">sRGB（显示）：v ≤ 0.04045 时　L = v / 12.92；　　否则　L = ((v + 0.055) / 1.055)<sup>2.4</sup></p>
+    <p>白话：编码值 v 是文件里的「刻度」；L 是相对线性光（有多亮）。暗部先用除法，亮起来再走弯的幂函数。</p>
+    <p class="formula">Rec.709 显示侧示意：　L ≈ v<sup>2.4</sup></p>
+    <p>白话：把编码值直接抬到 2.4 次方。中段和 sRGB 很近；把暗部放大，两条线才会分开一点。</p>
+    <figure>
+      <img src="assets/figures/ch03_transfer.png" alt="左图全范围 sRGB 与 gamma2.4 曲线，右图暗部放大对照">
+      <figcaption>图 3-3　左：全范围对照，中间灰附近几乎贴在一起。右：暗部放大，能看出 sRGB 线性段与纯 γ2.4 的差别。原色相同，曲线略异。</figcaption>
+    </figure>
+    <p>实践含义（先记现象，公式细节留给第 6 篇）：</p>
+    <ul>
+      <li>网页、多数静态图工作流：按 <strong>sRGB</strong> 解释数字。</li>
+      <li>广播/高清视频监视：常按 <strong>Rec.709</strong> 链路约定。</li>
+      <li>若把 709 成片的暗部台阶，原样丢进「按 sRGB 解」的管道（或反过来），中灰也许还过得去，暗部可能发灰、发闷或略抬亮——不一定是「色域出界」，而是<strong>曲线标错</strong>。</li>
+    </ul>
+
+    <h2 id="daily">谁在用：网页、屏、高清视频</h2>
+    <figure>
+      <img src="assets/figures/ch03_where_used.png" alt="三张卡片：网页CSS、消费级显示器、高清视频Rec.709">
+      <figcaption>图 3-4　三个最常见的落点。盒子边界同一套；网页侧多说 sRGB，HD 视频侧多说 Rec.709。</figcaption>
+    </figure>
+    <p>再钉三条日常习惯，避免后面改文件标签时踩坑：</p>
+    <ol>
+      <li><strong>没写标签的网图</strong>：浏览器与 CSS 色彩，历史默认当 sRGB。广色域照片若不做转换就当 sRGB 显示，会在第 4 篇看到「变闷」。</li>
+      <li><strong>「100% sRGB」显示器</strong>：广告语通常指色度三角盖住（或接近）这个小盒子，不一定等于出厂就精准按 sRGB 曲线校准。</li>
+      <li><strong>Rec.709 时间线</strong>：谈的是高清视频那条菜谱。原色仍可按本篇六个数字理解；曲线与母版监视要跟项目走，不要只改一个字就当换了盒子。</li>
+    </ol>
+
+    <h2 id="try">交互：拧编码值，看两条曲线差多少</h2>
+    <p>左边画默认小三角（可叠 Display P3 预习下一篇）。右边画 sRGB 显示曲线与 Rec.709≈γ2.4。拖动编码值滑块，读数给出同一刻度下两条曲线算出的相对线性光，以及差值。</p>
+    <p>建议：先看 0.50（中灰）——差值很小；再拧到 0.05～0.10——暗部差更明显；最后把试探点拖到三角外的饱和绿，对照「盒子边界」和「曲线」是两件独立的事。</p>
+    <div class="playground">
+      <canvas id="srgb-demo" class="demo stack" width="900" height="420" aria-label="左侧 sRGB 三角，右侧传递曲线对照"></canvas>
+      <div class="controls">
+        <label><input id="show-p3" type="checkbox"> 叠 Display P3（预习）</label>
+        <label for="code-v">编码值 v</label>
+        <input id="code-v" type="range" min="0" max="1000" step="1" value="180">
+        <output id="code-v-out" for="code-v">0.180</output>
+        <label for="mark-x">试探 x</label>
+        <input id="mark-x" type="range" min="0.02" max="0.75" step="0.001" value="0.450">
+        <output id="mark-x-out" for="mark-x">0.450</output>
+        <label for="mark-y">试探 y</label>
+        <input id="mark-y" type="range" min="0.02" max="0.85" step="0.001" value="0.400">
+        <output id="mark-y-out" for="mark-y">0.400</output>
+      </div>
+      <p class="readout" id="srgb-readout" aria-live="polite">拖动编码值与试探点，查看曲线差与是否落在小盒子内。</p>
+    </div>
+    <p>可以试这几组：</p>
+    <ul>
+      <li>v=0.50：两条曲线的 L 非常接近——中段「差不多」的来源。</li>
+      <li>v=0.04：靠近 sRGB 线性段分界，差值开始拉大。</li>
+      <li>试探 (0.3127, 0.3290)：D65，应在 sRGB 内；勾上 P3 也在内。</li>
+      <li>试探 (0.05, 0.80)：出 sRGB；勾上 P3 后仍可能在外（更靠外的绿要等 Rec.2020）。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 色域
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch03_srgb_709.py</code></pre>
+      <p>Windows PowerShell 若还没有主题内虚拟环境，可先：</p>
+      <pre class="terminal"><code>cd 色域
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+python code/ch03_srgb_709.py</code></pre>
+      <p>会重画 <code>ch03_srgb_box.png</code>、<code>ch03_coverage.png</code>、<code>ch03_transfer.png</code>、<code>ch03_where_used.png</code>，以及你的 <code>ch03_my_srgb.png</code>。结尾打印覆盖占比与「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch03_srgb_709.py"><code>code/ch03_srgb_709.py</code></a>，只改文件顶部「改这里」里的试探点、是否叠 P3、编码值。课文四张对照图用锁定原色重画，不跟这些开关走。</p>
+    <figure>
+      <img src="assets/figures/ch03_my_srgb.png" alt="改这里默认：试探点在 0.45,0.40，编码值 0.18">
+      <figcaption>图 3-5　改这里的默认：试探 (0.45, 0.40)，编码值 0.18，未叠 P3。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_MARK_X, MY_MARK_Y</code> 改成 <code>0.05, 0.80</code>。图注应显示 sRGB 在外。</li>
+        <li>再把 <code>MY_SHOW_P3 = True</code>。同一点相对 P3 往往仍在外或贴边——说明「出了小盒」不等于「一定进了 P3」；绿要更靠外才进得去更大的盒子。</li>
+        <li>改回白点 <code>0.3127, 0.3290</code>，应判在内。把 <code>MY_CODE_VALUE</code> 依次改成 <code>0.05</code> 与 <code>0.50</code>，看右侧两条曲线读数差是放大还是缩小。</li>
+        <li>把试探点放到红原色 <code>(0.64, 0.33)</code>：在边界上，算「在内」。这就是小盒子承诺的「最红」。下一篇 P3 的红会钉得更靠外。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. sRGB 与 Rec.709 在色度图上是不是同一个三角？差在哪里？</summary>
+      <p>是同一个色域三角：原色 xy 与白点 D65 本专题锁定为同一套。差别主要在传递曲线（数字怎么变成光），所以作为完整「色彩空间」不能当成曲线也完全互换。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 默写 sRGB / Rec.709 三个原色与 D65 的 xy。</summary>
+      <p>R (0.64, 0.33)，G (0.30, 0.60)，B (0.15, 0.06)；D65 (0.3127, 0.3290)。脚本自检也锁死了同一组。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 「覆盖约三分之一可见色」是什么意思？能不能理解成看起来鲜了 33%？</summary>
+      <p>多半是色度图平面上三角面积 ÷ 马蹄面积的量级说法。xy 挤掉了亮度且不均匀，所以不是感知上的「鲜艳了 33%」。本篇图 3-2 只作平面尺子。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 为什么网页默认常当 sRGB，而高清视频常提 Rec.709？</summary>
+      <p>历史与行业分工：Web/CSS 与多数静态图工作流默认 sRGB；广播与 HD 成片链路约定 Rec.709。盒子边界可共用本篇原色；曲线与监视规范仍要跟场景走。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 中灰编码值附近两条曲线几乎重合，暗部却能看出差别——这说明什么？</summary>
+      <p>说明「原色相同」只保证色度盒子一样大；亮暗台阶的弯法仍可能不同。混标时中段也许不明显，暗部更容易发灰或发闷——属于曲线问题，不一定是色域出界。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>小盒子认熟之后，下一篇把三角撑大一号：Display P3。红绿钉子更靠外，手机与新笔记本常说它。还会单独钉清：DCI-P3 白点不同，不要和 Display P3 混称。广色域照片落到普通 sRGB 网页时为什么变闷，也从那里开始。</p>
+    <p><a href="04-display-p3.html">第 4 篇 · Display P3：大一号的盒子</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="02-cie-diagram.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="04-display-p3.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+
+      var SRGB = { name: "sRGB", R: [0.64, 0.33], G: [0.30, 0.60], B: [0.15, 0.06], color: WAVE };
+      var P3 = { name: "Display P3", R: [0.680, 0.320], G: [0.265, 0.690], B: [0.150, 0.060], color: TEAL };
+      var D65 = [0.3127, 0.3290];
+
+      var LOCUS = [
+        [0.1741, 0.0050], [0.1689, 0.0140], [0.1461, 0.0246], [0.1241, 0.0578],
+        [0.0913, 0.1327], [0.0454, 0.2949], [0.0082, 0.5384], [0.0139, 0.7502],
+        [0.0743, 0.8338], [0.1547, 0.8059], [0.2296, 0.7543], [0.3016, 0.6923],
+        [0.3731, 0.6245], [0.4441, 0.5547], [0.5125, 0.4866], [0.5752, 0.4242],
+        [0.6270, 0.3725], [0.6658, 0.3340], [0.6915, 0.3083], [0.7079, 0.2920],
+        [0.7190, 0.2809], [0.7260, 0.2740], [0.7347, 0.2653]
+      ];
+
+      var canvas = document.getElementById("srgb-demo");
+      var showP3 = document.getElementById("show-p3");
+      var codeEl = document.getElementById("code-v");
+      var codeOut = document.getElementById("code-v-out");
+      var xEl = document.getElementById("mark-x");
+      var yEl = document.getElementById("mark-y");
+      var xOut = document.getElementById("mark-x-out");
+      var yOut = document.getElementById("mark-y-out");
+      var readout = document.getElementById("srgb-readout");
+      var dragging = false;
+
+      var XMIN = -0.02, XMAX = 0.82, YMIN = -0.02, YMAX = 0.92;
+
+      function srgbEotf(v) {
+        if (v <= 0.04045) return v / 12.92;
+        return Math.pow((v + 0.055) / 1.055, 2.4);
+      }
+      function rec709Eotf(v) {
+        return Math.pow(Math.min(1, Math.max(0, v)), 2.4);
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 720;
+        var height = node.clientHeight || 420;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function mapX(x, left, w) {
+        return left + (x - XMIN) / (XMAX - XMIN) * w;
+      }
+      function mapY(y, top, h) {
+        return top + h - (y - YMIN) / (YMAX - YMIN) * h;
+      }
+      function unmap(px, py, left, top, w, h) {
+        var x = XMIN + (px - left) / w * (XMAX - XMIN);
+        var y = YMIN + (top + h - py) / h * (YMAX - YMIN);
+        return [
+          Math.min(XMAX, Math.max(XMIN, x)),
+          Math.min(YMAX, Math.max(YMIN, y))
+        ];
+      }
+
+      function pointInTriangle(px, py, sp) {
+        var ax = sp.R[0], ay = sp.R[1];
+        var bx = sp.G[0], by = sp.G[1];
+        var cx = sp.B[0], cy = sp.B[1];
+        var denom = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+        if (Math.abs(denom) < 1e-15) return false;
+        var w1 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / denom;
+        var w2 = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / denom;
+        var w3 = 1 - w1 - w2;
+        return w1 >= -1e-9 && w2 >= -1e-9 && w3 >= -1e-9;
+      }
+
+      function drawTriangle(ctx, sp, left, top, w, h, fillAlpha) {
+        var pts = [sp.R, sp.G, sp.B];
+        ctx.beginPath();
+        ctx.moveTo(mapX(pts[0][0], left, w), mapY(pts[0][1], top, h));
+        for (var i = 1; i < 3; i++) {
+          ctx.lineTo(mapX(pts[i][0], left, w), mapY(pts[i][1], top, h));
+        }
+        ctx.closePath();
+        ctx.fillStyle = sp.color;
+        ctx.globalAlpha = fillAlpha;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = sp.color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      function drawCurvePanel(ctx, left, top, w, h, code) {
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(left, top, w, h);
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(left, top, w, h);
+
+        var pad = 36;
+        var ix = left + pad;
+        var iy = top + 18;
+        var iw = w - pad - 16;
+        var ih = h - pad - 10;
+
+        function cx(v) { return ix + v * iw; }
+        function cy(L) { return iy + ih - L * ih; }
+
+        // 网格
+        ctx.strokeStyle = "#eee6d8";
+        for (var g = 0; g <= 4; g++) {
+          var t = g / 4;
+          ctx.beginPath();
+          ctx.moveTo(cx(t), iy);
+          ctx.lineTo(cx(t), iy + ih);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(ix, cy(t));
+          ctx.lineTo(ix + iw, cy(t));
+          ctx.stroke();
+        }
+
+        // 曲线
+        ctx.beginPath();
+        for (var i = 0; i <= 100; i++) {
+          var v = i / 100;
+          var x = cx(v);
+          var y = cy(srgbEotf(v));
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        for (var j = 0; j <= 100; j++) {
+          var v2 = j / 100;
+          var x2 = cx(v2);
+          var y2 = cy(rec709Eotf(v2));
+          if (j === 0) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2);
+        }
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 当前编码值
+        var Ls = srgbEotf(code);
+        var L7 = rec709Eotf(code);
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(cx(code), iy);
+        ctx.lineTo(cx(code), iy + ih);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = WAVE;
+        ctx.beginPath();
+        ctx.arc(cx(code), cy(Ls), 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = TEAL;
+        ctx.beginPath();
+        ctx.arc(cx(code), cy(L7), 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("传递曲线对照", left + 12, top + 16);
+        ctx.font = "11px sans-serif";
+        ctx.fillStyle = WAVE;
+        ctx.fillText("sRGB", left + 12, top + h - 10);
+        ctx.fillStyle = TEAL;
+        ctx.fillText("Rec.709 ≈ γ2.4", left + 60, top + h - 10);
+        ctx.fillStyle = MUTED;
+        ctx.fillText("v →", left + w - 28, top + h - 10);
+        ctx.fillText("L ↑", left + 8, top + 32);
+      }
+
+      function draw() {
+        var code = Number(codeEl.value) / 1000;
+        var mx = Number(xEl.value);
+        var my = Number(yEl.value);
+        codeOut.textContent = code.toFixed(3);
+        xOut.textContent = mx.toFixed(3);
+        yOut.textContent = my.toFixed(3);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        var gap = 16;
+        var leftW = Math.floor((W - gap) * 0.52);
+        var rightW = W - gap - leftW;
+        var pad = 40;
+        var plotW = leftW - 2 * pad;
+        var plotH = H - 2 * pad;
+        var left = pad;
+        var top = pad;
+
+        // 左：色度图
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, leftW, H);
+
+        // 网格
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        for (var g = 0; g <= 8; g++) {
+          var gv = g / 10;
+          ctx.beginPath();
+          ctx.moveTo(mapX(gv, left, plotW), mapY(YMIN, top, plotH));
+          ctx.lineTo(mapX(gv, left, plotW), mapY(YMAX, top, plotH));
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(mapX(XMIN, left, plotW), mapY(gv, top, plotH));
+          ctx.lineTo(mapX(XMAX, left, plotW), mapY(gv, top, plotH));
+          ctx.stroke();
+        }
+
+        // 马蹄
+        ctx.beginPath();
+        ctx.moveTo(mapX(LOCUS[0][0], left, plotW), mapY(LOCUS[0][1], top, plotH));
+        for (var i = 1; i < LOCUS.length; i++) {
+          ctx.lineTo(mapX(LOCUS[i][0], left, plotW), mapY(LOCUS[i][1], top, plotH));
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#f3eee4";
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(mapX(LOCUS[LOCUS.length - 1][0], left, plotW), mapY(LOCUS[LOCUS.length - 1][1], top, plotH));
+        ctx.lineTo(mapX(LOCUS[0][0], left, plotW), mapY(LOCUS[0][1], top, plotH));
+        ctx.strokeStyle = "#6b4c9a";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = INK;
+        ctx.beginPath();
+        ctx.arc(mapX(D65[0], left, plotW), mapY(D65[1], top, plotH), 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        drawTriangle(ctx, SRGB, left, top, plotW, plotH, 0.16);
+        if (showP3.checked) {
+          drawTriangle(ctx, P3, left, top, plotW, plotH, 0.08);
+        }
+
+        ctx.fillStyle = WAVE;
+        ctx.beginPath();
+        ctx.arc(mapX(mx, left, plotW), mapY(my, top, plotH), 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fffdf8";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("默认小盒子", 12, 18);
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("x →", leftW - 36, H - 10);
+        ctx.fillText("y ↑", 8, 34);
+
+        // 右：曲线
+        drawCurvePanel(ctx, leftW + gap, 8, rightW - 8, H - 16, code);
+
+        var Ls = srgbEotf(code);
+        var L7 = rec709Eotf(code);
+        var inS = pointInTriangle(mx, my, SRGB);
+        var parts = [
+          "v=" + code.toFixed(3),
+          "sRGB → L=" + Ls.toFixed(4),
+          "709≈γ2.4 → L=" + L7.toFixed(4),
+          "差=" + (Ls - L7 >= 0 ? "+" : "") + (Ls - L7).toFixed(4),
+          "试探点 sRGB：" + (inS ? "在内" : "在外")
+        ];
+        if (showP3.checked) {
+          parts.push("P3：" + (pointInTriangle(mx, my, P3) ? "在内" : "在外"));
+        }
+        readout.textContent = parts.join("。") + "。盒子管色度边界；曲线管亮暗台阶——两件独立的事。";
+        if (!inS) {
+          readout.style.background = "#fde8df";
+        } else if (Math.abs(Ls - L7) > 0.005) {
+          readout.style.background = "#fbf1dc";
+        } else {
+          readout.style.background = "#e5f3f1";
+        }
+      }
+
+      function eventToXy(evt) {
+        var rect = canvas.getBoundingClientRect();
+        var W = canvas.clientWidth || 720;
+        var H = canvas.clientHeight || 420;
+        var gap = 16;
+        var leftW = Math.floor((W - gap) * 0.52);
+        var pad = 40;
+        var plotW = leftW - 2 * pad;
+        var plotH = H - 2 * pad;
+        var px = evt.clientX - rect.left;
+        var py = evt.clientY - rect.top;
+        if (px > leftW) return null;
+        return unmap(px, py, pad, pad, plotW, plotH);
+      }
+
+      function setFromEvent(evt) {
+        var xy = eventToXy(evt);
+        if (!xy) return;
+        xEl.value = String(Math.round(xy[0] * 1000) / 1000);
+        yEl.value = String(Math.round(xy[1] * 1000) / 1000);
+        draw();
+      }
+
+      canvas.addEventListener("pointerdown", function (evt) {
+        var xy = eventToXy(evt);
+        if (!xy) return;
+        dragging = true;
+        canvas.setPointerCapture(evt.pointerId);
+        setFromEvent(evt);
+      });
+      canvas.addEventListener("pointermove", function (evt) {
+        if (!dragging) return;
+        setFromEvent(evt);
+      });
+      canvas.addEventListener("pointerup", function () { dragging = false; });
+      canvas.addEventListener("pointercancel", function () { dragging = false; });
+
+      showP3.addEventListener("change", draw);
+      codeEl.addEventListener("input", draw);
+      xEl.addEventListener("input", draw);
+      yEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>
