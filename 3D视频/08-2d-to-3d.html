@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 8 篇 · 2D 转 3D 与伪立体</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        3D 视频 · 双目立体
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="07-display.html">上一篇</a>
+        <a href="08-2d-to-3d.html" aria-current="page">第 8 篇</a>
+        <a href="09-codec.html">下一篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 8 篇 · 假的能骗多久 · 约 50 分钟</p>
+    <h1>2D 转 3D 与伪立体</h1>
+    <p class="lede">片库里只有一路平面片，却想「加点立体感」——常见做法是：单目估一张深度图，再按视差把像素水平挪开，合成另一只眼。这叫 DIBR 的白话版。假的能骗多久？人脸、字幕、转头一盯就露馅。本篇接第 5 篇的深度图，专讲这条流水线、穿帮点，以及什么时候能用、什么时候别硬上。</p>
+    <div class="meta">
+      <span class="pill">先读：第 5 篇深度图</span>
+      <span class="pill">下一篇：立体编码怎么省</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#phenomenon">现象：电视说「2D 转 3D」，另一眼从哪来？</a></li>
+        <li><a href="#dibr">白话：单目估深度 → 按视差挪像素（DIBR）</a></li>
+        <li><a href="#formula">公式：还是 d ≈ f·B / Z</a></li>
+        <li><a href="#holes">空洞、边缘拖影</a></li>
+        <li><a href="#fails">人脸与字幕穿帮</a></li>
+        <li><a href="#fake">运动视差假装立体：转头就露馅</a></li>
+        <li><a href="#when">适用与不适用</a></li>
+        <li><a href="#try">交互：拖深度强度，看右眼与空洞</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="phenomenon">现象：电视说「2D 转 3D」，另一眼从哪来？</h2>
+    <p>你手里只有一路平面视频：同一时刻、同一个镜头。没有第二台相机，也没有左、右两路打包文件。可是电视菜单里写着「2D→3D」，电影院宣传片库也能「一键立体」。</p>
+    <p>另一只眼的画面从哪来？不是凭空发明纹理，而是<strong>猜远近，再挪像素</strong>：</p>
+    <ol>
+      <li>先给每个像素估一个深度（或视差）——第 5 篇读过的那种灰图；</li>
+      <li>假装旁边还有一只眼睛，间距大约人眼瞳距（6～7 cm）；</li>
+      <li>近处的像素水平挪得多，远处几乎不动，拼出「假右眼」。</li>
+    </ol>
+    <p>生活类比：你只有一张正面照片，想假装从稍偏右一点再拍一张——只能把照片上的人、树、墙按「猜的远近」左右错开。猜对了，有一点立体感；猜错了，边缘撕裂、人脸台阶、字幕沉到演员身后。</p>
+    <div class="callout note">
+      <p>真双目是<strong>两台相机各拍一路</strong>；2D 转 3D 是<strong>一路彩色 + 一张猜出来的深度</strong>。下游移位用的仍是第 1、5 篇的视差公式，差别在于：深度从哪来、准不准、洞怎么填。</p>
+    </div>
+
+    <h2 id="dibr">白话：单目估深度 → 按视差挪像素（DIBR）</h2>
+    <p><strong>DIBR</strong> 全称 Depth-Image-Based Rendering（基于深度图的绘制）。名字吓人，步骤就四格：</p>
+    <ol>
+      <li><strong>单路 2D</strong>：当作左眼（或参考眼）；</li>
+      <li><strong>单目估深度</strong>：网络或启发式算法吐出每像素远近（米或 0～1）；</li>
+      <li><strong>换成视差</strong>：<code>d ≈ f·B / Z</code>，得到「该水平挪几格」；</li>
+      <li><strong>挪像素画右眼</strong>：近大远小地错位；挪开后露出的缝就是<strong>空洞</strong>，再靠填补糊上。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch08_pipeline.png" alt="四格流水线：左眼、深度图、视差、合成右眼带黑色空洞">
+      <figcaption>图 8-1　DIBR 白话流水线。① 单路彩色；② 单目估深度（近暖远冷示意）；③ 换成视差 d；④ 水平挪出右眼，黑色是空洞——左图里本来没有的「该被右眼看见的背景」。</figcaption>
+    </figure>
+    <p>第 5 篇下游已经提过「移位画右眼」。本篇把它钉死：这就是绝大多数「伪立体 / 2D 转 3D」引擎的骨架。网络再新，也离不开「深度准不准」和「洞补得好不好」两件事。</p>
+
+    <h2 id="formula">公式：还是 d ≈ f·B / Z</h2>
+    <p>假右眼要挪多少，不靠感觉，还是第 1 篇那条：</p>
+    <p class="formula">d ≈ f · B / Z</p>
+    <p>白话：视差（像素）≈ 焦距（像素）× 假想基线（米）÷ 深度（米）。</p>
+    <ul>
+      <li><code>Z</code> 来自单目深度图（估出来的，不是双目量出来的）；</li>
+      <li><code>B</code> 是你<strong>假装</strong>的右眼间距——常取 6.5 cm 左右，也可故意调小，让立体变「温和」；</li>
+      <li><code>f</code> 要和片源成像约定一致；乱填会让整幅远近比例拧巴。</li>
+    </ul>
+    <p>用本专题锁定数试算（与第 1、5 篇相同）：</p>
+    <ul>
+      <li><code>f = 700</code> 像素，<code>B = 0.065</code> 米；</li>
+      <li>前景 <code>Z = 1</code> m → <code>d ≈ 45.5</code> px（挪得多）；</li>
+      <li>中景 <code>Z = 2</code> m → <code>d ≈ 22.75</code> px；</li>
+      <li>远景 <code>Z = 8</code> m → <code>d ≈ 5.6875</code> px（几乎不动）。</li>
+    </ul>
+    <p>合成右眼时，常用约定（与平行双目一致）：</p>
+    <p class="formula">x<sub>R</sub> ≈ x<sub>L</sub> − d</p>
+    <p>白话：左图里这一列的像素，往左挪约 d 格，落到右图该在的位置。近处 d 大，挪得远；远处 d 小，几乎还在原列。</p>
+    <div class="callout note">
+      <p>单目网络若只吐归一化深度 n∈[0,1]，不能直接当「挪几格」。先按第 5 篇还原成米（或至少按远近映射成合理 d），再移位。单位错了，立体必穿帮。</p>
+    </div>
+
+    <h2 id="holes">空洞、边缘拖影</h2>
+    <p>像素一挪，麻烦就来了。两类最常见：</p>
+    <p><strong>空洞</strong>：前景挪开以后，右眼视角本该看见「原先被挡住的背景」。可左图里根本没有这些像素——缝里是空的。深度越大、基线越夸张，洞往往越多。</p>
+    <p><strong>边缘拖影</strong>：深度图在物体轮廓上糊了一圈，把「前景的大视差」涂到背景像素上。背景被错误地大挪，边缘拖出一条幽灵毛边；填补再用错邻居纹理，就变成闪烁的拖影。</p>
+    <figure>
+      <img src="assets/figures/ch08_holes_smear.png" alt="左：移位空洞；中：深度糊边导致拖影；右：遮挡翻面与深度不准两张卡片">
+      <figcaption>图 8-2　左：前景挪开后的黑缝（空洞）。中：深度涂出轮廓 → 边缘拖影。右：洞的两大来源——遮挡翻面（左图没像素）与深度不准（填补也会糊）。</figcaption>
+    </figure>
+    <p>工程上会用邻域背景、另一视角、或生成模型去「补洞」。记住一句：<strong>垃圾深度进，华丽填补也出垃圾</strong>。伪立体好看不好看，多半卡在深度边缘，而不是卡在滤镜名字。</p>
+
+    <h2 id="fails">人脸与字幕穿帮</h2>
+    <p>远景山水、航拍建筑，2D→3D 有时还像那么回事。一到<strong>人脸特写</strong>和<strong>字幕 / UI</strong>，穿帮会突然放大：</p>
+    <ul>
+      <li><strong>人脸</strong>：单目深度常把五官切成几层「台阶」——鼻子一层、脸颊一层、耳朵又一层。左右眼对不上同一张连续的脸，盯十秒就像面具裂开。</li>
+      <li><strong>字幕</strong>：字画在画面最上层（盖住一切），深度却经常跟远景或地面。结果文字沉到演员身后，或者和前景粘成一块「立体创可贴」。</li>
+      <li><strong>细杆、头发、眼镜框</strong>：半透明、细结构，深度飞点多，移位后碎成闪烁毛刺。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch08_fail_cases.png" alt="三栏：人脸深度台阶、字幕沉到演员身后、转头只见纸片">
+      <figcaption>图 8-3　三类经典露馅。左：人脸被切成深度台阶。中：字幕深度标远 → 沉到演员身后。右：运动视差假装立体——正视好像有层，一转头只是纸片。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>实操习惯：片库补立体时，对人脸特写、烧录字幕、台标，宁可减弱立体强度，甚至局部关掉移位，也别硬上满基线。</p>
+    </div>
+
+    <h2 id="fake">运动视差假装立体：转头就露馅</h2>
+    <p>还有一类「伪立体」更省事：根本不造第二只眼，只靠<strong>运动视差</strong>——镜头缓缓横移，或让画面里的层左右错开一点，眼睛会觉得「有远近」。游戏过场、PPT、部分手机「景深动画」都爱用。</p>
+    <p>它和真双眼立体不是一回事：</p>
+    <ul>
+      <li><strong>真双目</strong>：同一时刻两只眼各看一幅；转头时遮挡关系会按 3D 几何更新，能露出新侧面。</li>
+      <li><strong>运动视差假装</strong>：往往是一张（或几张）平面在动。你<strong>转头</strong>，遮挡不会正确翻开——像贴在玻璃上的纸片，侧看瞬间扁掉。</li>
+    </ul>
+    <p>所以：运动视差能「骗一眼扫过去」，骗不了「戴着眼镜转头细看」。头显近眼、可自由转头的场景，伪立体尤其容易秒露馅。</p>
+
+    <h2 id="when">适用与不适用</h2>
+    <p>伪立体不是骗局本身——<strong>用错场景</strong>才是。一张表记边界：</p>
+    <figure>
+      <img src="assets/figures/ch08_use_cases.png" alt="左栏适合：片库补立体、预览、短时扫一眼；右栏不适合：死盯主片、头显、影院真3D">
+      <figcaption>图 8-4　左：片库补立体、预览粗看、短时远景、教学示意——可以用。右：要死盯的主片、头显近眼、高要求影院、舒适区很紧时——别把伪立体当真双目卖。</figcaption>
+    </figure>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>场景</th>
+            <th>建议</th>
+            <th>原因（白话）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>片库批量补立体</td>
+            <td>可用，强度宜保守</td>
+            <td>观众扫一眼，穿帮成本低</td>
+          </tr>
+          <tr>
+            <td>剪辑室深度预览</td>
+            <td>很合适</td>
+            <td>只要感觉层次，不要求无瑕</td>
+          </tr>
+          <tr>
+            <td>对话特写主片</td>
+            <td>不建议</td>
+            <td>人脸台阶、边缘拖影会被盯穿</td>
+          </tr>
+          <tr>
+            <td>VR / 近眼头显</td>
+            <td>基本不适用</td>
+            <td>可转头，纸片感立刻出现</td>
+          </tr>
+          <tr>
+            <td>烧录字幕很多的片</td>
+            <td>慎用或分层处理</td>
+            <td>字幕深度最容易沉底或粘脸</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>一句话：<strong>适用片库补立体、预览；不适用要经得住盯着看的主片。</strong></p>
+
+    <h2 id="try">交互：拖深度强度，看右眼与空洞</h2>
+    <p>下面左侧是简化的「左眼」场景（近处方块、中景圆、远墙）。中间滑块控制<strong>假想基线强度</strong>——等价于把整幅视差乘一个系数。右侧是按 <code>x<sub>R</sub> ≈ x<sub>L</sub> − d</code> 挪出来的右眼；黑色表示空洞。</p>
+    <p>再拖「转头」：真立体会改遮挡；这里只有一张平面在侧移——侧视越狠，越像纸片。这就是伪立体转头露馅的直觉版。</p>
+    <div class="playground">
+      <canvas id="dibr-demo" class="demo stack" width="840" height="360" aria-label="2D转3D移位与转头露馅演示"></canvas>
+      <div class="controls">
+        <label for="strength">立体强度（基线系数）</label>
+        <input id="strength" type="range" min="0" max="2" step="0.05" value="1">
+        <output id="strength-out" for="strength">1.00</output>
+      </div>
+      <div class="controls">
+        <label for="head-yaw">转头（度，伪立体侧视）</label>
+        <input id="head-yaw" type="range" min="0" max="35" step="1" value="0">
+        <output id="head-out" for="head-yaw">0</output>
+      </div>
+      <div class="controls">
+        <label for="z-fg">前景深度 Z（米）</label>
+        <input id="z-fg" type="range" min="0.8" max="6" step="0.1" value="1.2">
+        <output id="z-out" for="z-fg">1.2</output>
+      </div>
+      <div class="actions">
+        <button type="button" id="btn-mild">温和：强度 0.5</button>
+        <button type="button" id="btn-full">满强度：1.0</button>
+        <button type="button" id="btn-over">夸张：1.8</button>
+        <button type="button" id="btn-reset">恢复默认</button>
+      </div>
+      <p class="readout" id="dibr-readout" aria-live="polite"></p>
+    </div>
+    <p>试三步：① 强度拉到 1.8，看空洞变多；② 前景 Z 改近（&lt;1 m），洞和边缘更狠；③ 转头拉到 25°+，左右都变成扁片——假立体原形毕露。</p>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 3D视频
+$env:MPLCONFIGDIR="d:\demo\study_note\3D视频\.mpl-cache"
+.\.venv\Scripts\python.exe code\ch08_2d_to_3d.py</code></pre>
+      <p>在「3D视频」文件夹里运行。会重画课文图 <code>ch08_pipeline.png</code>、<code>ch08_holes_smear.png</code>、<code>ch08_fail_cases.png</code>、<code>ch08_use_cases.png</code>，以及你的 <code>ch08_my_shift.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch08_2d_to_3d.py"><code>code/ch08_2d_to_3d.py</code></a>，只改文件顶部「改这里」里面的三个数。课文四张图不会跟着变。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_FOCAL_PX = 700</code>、<code>MY_BASELINE_M = 0.065</code>，把 <code>MY_DEPTH_M</code> 改成 <code>1.0</code> 再运行。看 <code>ch08_my_shift.png</code>：前景视差应接近 45.5 像素，空洞占比通常比默认（2 m）更大。</li>
+        <li>改成 <code>MY_DEPTH_M = 4.0</code>。视差应接近 11.375 像素；右眼和左眼更像，洞更少——立体感也更弱。</li>
+        <li>把深度改回 <code>2.0</code>，把 <code>MY_BASELINE_M</code> 改成 <code>0.13</code>（假想基线翻倍）。同一深度下视差翻倍，洞通常明显变多——这就是「强度拉太满」的感觉。</li>
+        <li>改完练习后，把三个数改回默认 700 / 0.065 / 2.0（或你喜欢的值）。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 2D 转 3D（DIBR 白话）的四步是什么？另一眼的像素从哪来？</summary>
+      <p>单路 2D → 单目估深度 → 用 d≈f·B/Z 换成视差 → 水平挪像素合成另一眼。像素来自原图的挪位，不是第二台相机；挪开后露出的缝是空洞，需要填补。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 已知 f=700 px、假想 B=0.065 m、某点 Z=2 m，合成右眼大约要水平挪多少像素？</summary>
+      <p>d ≈ 700×0.065/2 = 22.75 像素。约定 x<sub>R</sub>≈x<sub>L</sub>−d。Z 再减半到 1 m，d 大约翻倍到 45.5——洞也往往更多。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 空洞和边缘拖影各是什么？举一个空洞成因。</summary>
+      <p>空洞：移位后右眼该看见、但左图没有的像素缝（常见于前景挪开后的遮挡翻面）。边缘拖影：深度在轮廓上糊边，背景被错误大挪，或填补用错纹理，拖出幽灵毛边。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 为什么人脸特写和烧录字幕特别容易穿帮？</summary>
+      <p>人脸：单目深度常切成台阶，五官左右对不齐。字幕：字盖在最上层，深度却常标成远景，文字会沉到演员身后或粘脸。两者都经不起死盯。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 运动视差假装立体，为什么一转头就露馅？什么场景适用伪立体？</summary>
+      <p>运动视差多半是平面（或少层）在动，转头不会按真 3D 翻开新遮挡，侧看像纸片。适用：片库补立体、预览、短时扫一眼。不适用：要死盯的主片、近眼头显、高要求影院。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>假右眼造出来了，真双目也拍好了——下一步是怎么压进码流还不毁掉立体。下一篇谈立体编码：左右相关怎么省码率，以及乱压为什么会伤视差。</p>
+    <p><a href="09-codec.html">第 9 篇 · 立体编码：左右相关与码率</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="07-display.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="09-codec.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fffdf8";
+      var PEACH = "#fde8df";
+      var MINT = "#e5f3f1";
+      var F_PX = 700;
+      var B0_M = 0.065;
+
+      var canvas = document.getElementById("dibr-demo");
+      var ctx = canvas.getContext("2d");
+      var strengthEl = document.getElementById("strength");
+      var strengthOut = document.getElementById("strength-out");
+      var yawEl = document.getElementById("head-yaw");
+      var yawOut = document.getElementById("head-out");
+      var zEl = document.getElementById("z-fg");
+      var zOut = document.getElementById("z-out");
+      var readout = document.getElementById("dibr-readout");
+
+      var SCENE_W = 160;
+      var SCENE_H = 100;
+
+      function makeScene(zFg) {
+        var left = new Float32Array(SCENE_W * SCENE_H * 3);
+        var depth = new Float32Array(SCENE_W * SCENE_H);
+        var zBg = Math.max(zFg * 4, zFg + 3);
+        var zMid = (zFg + zBg) / 2;
+        var y0 = Math.floor(SCENE_H * 0.48);
+        var y1 = Math.floor(SCENE_H * 0.88);
+        var x0 = Math.floor(SCENE_W * 0.12);
+        var x1 = Math.floor(SCENE_W * 0.36);
+        var cy = Math.floor(SCENE_H * 0.40);
+        var cx = Math.floor(SCENE_W * 0.58);
+        var r = Math.floor(Math.min(SCENE_H, SCENE_W) * 0.14);
+        var r2 = r * r;
+
+        for (var y = 0; y < SCENE_H; y++) {
+          for (var x = 0; x < SCENE_W; x++) {
+            var i = (y * SCENE_W + x) * 3;
+            var z = zBg;
+            var cr = 0.88 + 0.06 * (x / SCENE_W);
+            var cg = 0.90 + 0.04 * (y / SCENE_H);
+            var cb = 0.86;
+            if (y > SCENE_H * 0.62) {
+              z = (zFg + zBg) * 0.55;
+              cr = 0.78;
+              cg = 0.82;
+              cb = 0.76;
+            }
+            var dx = x - cx;
+            var dy = y - cy;
+            if (dx * dx + dy * dy <= r2) {
+              z = zMid;
+              cr = 0.12;
+              cg = 0.48;
+              cb = 0.45;
+            }
+            if (y >= y0 && y < y1 && x >= x0 && x < x1) {
+              z = zFg;
+              cr = 0.76;
+              cg = 0.30;
+              cb = 0.16;
+            }
+            // 字幕条：画在近处外观，深度却给远——穿帮示意
+            if (y >= SCENE_H * 0.90 && y < SCENE_H * 0.97 && x >= SCENE_W * 0.2 && x < SCENE_W * 0.8) {
+              z = zBg;
+              cr = 0.98;
+              cg = 0.97;
+              cb = 0.93;
+            }
+            left[i] = cr;
+            left[i + 1] = cg;
+            left[i + 2] = cb;
+            depth[y * SCENE_W + x] = z;
+          }
+        }
+        return { left: left, depth: depth, zFg: zFg, zMid: zMid, zBg: zBg };
+      }
+
+      function dibr(left, depth, strength) {
+        var n = SCENE_W * SCENE_H;
+        var right = new Float32Array(n * 3);
+        var occ = new Uint8Array(n);
+        var holes = 0;
+        var i, c;
+        for (i = 0; i < n; i++) {
+          right[i * 3] = 0.1;
+          right[i * 3 + 1] = 0.1;
+          right[i * 3 + 2] = 0.12;
+        }
+        // 远到近写入
+        var order = new Array(n);
+        for (i = 0; i < n; i++) order[i] = i;
+        order.sort(function (a, b) {
+          return depth[a] - depth[b]; // 远(大Z)先写？不对：远=小d。按视差从小到大：远先写
+        });
+        // 按 d 升序：远先写，近覆盖
+        order.sort(function (a, b) {
+          var da = (F_PX * B0_M * strength) / depth[a];
+          var db = (F_PX * B0_M * strength) / depth[b];
+          return da - db;
+        });
+        for (var k = 0; k < n; k++) {
+          i = order[k];
+          var y = (i / SCENE_W) | 0;
+          var x = i % SCENE_W;
+          var d = (F_PX * B0_M * strength) / depth[i];
+          var xr = Math.round(x - d);
+          if (xr >= 0 && xr < SCENE_W) {
+            var j = y * SCENE_W + xr;
+            for (c = 0; c < 3; c++) right[j * 3 + c] = left[i * 3 + c];
+            occ[j] = 1;
+          }
+        }
+        for (i = 0; i < n; i++) if (!occ[i]) holes++;
+        return { right: right, holePct: (100 * holes) / n, dFg: (F_PX * B0_M * strength) / depth[0] };
+      }
+
+      function drawBuffer(buf, dx, dy, scale, skew) {
+        // 简易侧视：水平压缩 + 轻微错层（伪立体纸片感）
+        var squish = 1 - Math.min(0.75, Math.abs(skew) / 50);
+        for (var y = 0; y < SCENE_H; y++) {
+          for (var x = 0; x < SCENE_W; x++) {
+            var i = (y * SCENE_W + x) * 3;
+            var r = Math.round(buf[i] * 255);
+            var g = Math.round(buf[i + 1] * 255);
+            var b = Math.round(buf[i + 2] * 255);
+            ctx.fillStyle = "rgb(" + r + "," + g + "," + b + ")";
+            var px = dx + x * scale * squish + skew * (0.35 - y / SCENE_H) * 0.8;
+            var py = dy + y * scale;
+            ctx.fillRect(px, py, Math.max(1, scale * squish + 0.5), Math.max(1, scale + 0.5));
+          }
+        }
+      }
+
+      function render() {
+        var strength = parseFloat(strengthEl.value);
+        var yaw = parseFloat(yawEl.value);
+        var zFg = parseFloat(zEl.value);
+        strengthOut.textContent = strength.toFixed(2);
+        yawOut.textContent = String(yaw);
+        zOut.textContent = zFg.toFixed(1);
+
+        var scene = makeScene(zFg);
+        var result = dibr(scene.left, scene.depth, strength);
+        var dFg = (F_PX * B0_M * strength) / zFg;
+
+        var W = canvas.width;
+        var H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, W, H);
+
+        var scale = 1.7;
+        var panelY = 48;
+        var leftX = 36;
+        var rightX = 360;
+        var skew = yaw * 0.9;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("左眼（2D）", leftX, 30);
+        ctx.fillText("合成右眼（黑≈洞）", rightX, 30);
+
+        drawBuffer(scene.left, leftX, panelY, scale, -skew * 0.15);
+        drawBuffer(result.right, rightX, panelY, scale, skew);
+
+        // 读数卡片
+        var cardX = 640;
+        var cardY = 48;
+        ctx.fillStyle = MINT;
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(cardX, cardY, 180, 200, 8);
+        } else {
+          ctx.rect(cardX, cardY, 180, 200);
+        }
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = TEAL;
+        ctx.font = "600 13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("读数", cardX + 14, cardY + 28);
+        ctx.fillStyle = INK;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("Z前 = " + zFg.toFixed(1) + " m", cardX + 14, cardY + 56);
+        ctx.fillText("B有效 = " + (B0_M * 100 * strength).toFixed(1) + " cm", cardX + 14, cardY + 80);
+        ctx.fillText("d前 ≈ " + dFg.toFixed(1) + " px", cardX + 14, cardY + 104);
+        ctx.fillText("空洞 ≈ " + result.holePct.toFixed(1) + "%", cardX + 14, cardY + 128);
+        ctx.fillStyle = MUTED;
+        ctx.fillText("转头 " + yaw + "°", cardX + 14, cardY + 156);
+        if (yaw > 12) {
+          ctx.fillStyle = WAVE;
+          ctx.fillText("纸片感增强", cardX + 14, cardY + 180);
+        } else {
+          ctx.fillStyle = MUTED;
+          ctx.fillText("正视尚可骗", cardX + 14, cardY + 180);
+        }
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("近处方块 WAVE · 中景圆 TEAL · 底栏浅字=字幕（深度故意标远）", 36, 340);
+
+        var msg =
+          "强度 " + strength.toFixed(2) +
+          "　d前 ≈ " + dFg.toFixed(2) + " px" +
+          "　空洞 ≈ " + result.holePct.toFixed(1) + "%" +
+          "　转头 " + yaw + "°";
+        if (strength > 1.4) msg += "　⚠ 强度偏大，洞与拖影风险升";
+        if (yaw > 18) msg += "　⚠ 侧视：伪立体像纸片";
+        if (zFg < 1.0 && strength > 0.8) msg += "　⚠ 前景太近，移位更狠";
+        readout.textContent = msg;
+      }
+
+      document.getElementById("btn-mild").addEventListener("click", function () {
+        strengthEl.value = "0.5";
+        render();
+      });
+      document.getElementById("btn-full").addEventListener("click", function () {
+        strengthEl.value = "1";
+        render();
+      });
+      document.getElementById("btn-over").addEventListener("click", function () {
+        strengthEl.value = "1.8";
+        render();
+      });
+      document.getElementById("btn-reset").addEventListener("click", function () {
+        strengthEl.value = "1";
+        yawEl.value = "0";
+        zEl.value = "1.2";
+        render();
+      });
+
+      ["input", "change"].forEach(function (ev) {
+        strengthEl.addEventListener(ev, render);
+        yawEl.addEventListener(ev, render);
+        zEl.addEventListener(ev, render);
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

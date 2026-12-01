@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 4 篇 · 一只眼分到多少像素</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        3D 视频 · 双目立体
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="03-packing.html">上一篇</a>
+        <a href="04-per-eye-res.html" aria-current="page">第 4 篇</a>
+        <a href="05-depth-map.html">下一篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 4 篇 · 单眼有效分辨率 · 约 50 分钟</p>
+    <h1>一只眼分到多少像素</h1>
+    <p class="lede">文件写着「3840 宽」，不等于每只眼睛都能吃到 3840。半宽左右、半高上下，会把单眼分辨率腰斩。全宽双目不砍空间，却要付带宽或帧率。这一篇把「片源标称 ≠ 单眼有效」钉死，并和投影模型用同一套砍半口径。</p>
+    <div class="meta">
+      <span class="pill">先读：第 3 篇包装</span>
+      <span class="pill">下一篇：深度图与视差图</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#phenomenon">现象：写着 4K，一只眼却糊</a></li>
+        <li><a href="#half">半宽 SBS / 半高 TB：腰斩怎么切</a></li>
+        <li><a href="#align">和投影模型同一口径</a></li>
+        <li><a href="#full">全宽双目：不砍空间，砍带宽或帧率</a></li>
+        <li><a href="#table">对照表：标称 ≠ 单眼有效</a></li>
+        <li><a href="#formula">公式：参与宽度 / 参与高度</a></li>
+        <li><a href="#try">交互：改包装，看单眼像素</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="phenomenon">现象：写着 4K，一只眼却糊</h2>
+    <p>你下载一条「4K 立体」片源。播放器信息里写着 3840×2160。戴上眼镜一看，细字发虚，电线发软——明明号称 4K，怎么像 1080p？</p>
+    <p>常见真相是：这一帧同时塞了左眼和右眼。整帧宽仍是 3840，但左边一半给左眼、右边一半给右眼。每只眼睛实际只拿到 <strong>1920</strong> 宽。文件上的「4K」是整帧标称；你眼睛看见的，是腰斩后的单眼图。</p>
+    <p>生活类比：一张 A4 纸上并排印了两张照片。纸还是 A4 那么大，但每张照片只有半张纸宽。你不能说「每张照片都是 A4 分辨率」——纸的尺寸是整张的，照片的像素是切开后的。</p>
+    <div class="callout note">
+      <p>先记住一句：<strong>片源标称分辨率 ≠ 单眼有效分辨率</strong>。问清晰度时，先问包装：左右砍横向，上下砍纵向，全宽双目才不砍空间。</p>
+    </div>
+
+    <h2 id="half">半宽 SBS / 半高 TB：腰斩怎么切</h2>
+    <p>上一篇讲过包装名字。这一篇只盯「砍了多少像素」。</p>
+    <p><strong>半宽 Side-by-Side（SBS）</strong>：左右并排。整帧宽不变，每只眼只吃一半宽，高度不动。</p>
+    <ul>
+      <li>标称 3840×2160 → 单眼 <strong>1920×2160</strong></li>
+      <li>标称 1920×1080 → 单眼 <strong>960×1080</strong></li>
+    </ul>
+    <p><strong>半高 Top-Bottom（TB）</strong>：上下叠放。整帧高不变，每只眼只吃一半高，宽度不动。</p>
+    <ul>
+      <li>标称 3840×2160 → 单眼 <strong>3840×1080</strong></li>
+      <li>标称 7680×3840 → 单眼 <strong>7680×1920</strong></li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch04_half_cut.png" alt="左图半宽 SBS 竖切成两半，右图半高 TB 横切成两半">
+      <figcaption>图 4-1　同是标称 3840×2160。左：半宽 SBS，竖着一刀，单眼 1920×2160，参与横向宽度 = 3840/2。右：半高 TB，横着一刀，单眼 3840×1080，参与纵向高度 = 2160/2。</figcaption>
+    </figure>
+    <p>像切蛋糕。左右立体是竖刀，每一块变窄。上下立体是横刀，每一块变矮。窄了，左右方向的格子变少；矮了，上下方向的格子变少。不要把横刀说成竖刀。</p>
+
+    <h2 id="align">和投影模型同一口径</h2>
+    <p>若你已经读过「投影模型」第 10、11 篇，这里的数应该眼熟。本专题<strong>不另算一套</strong>像素/度公式，只把包装砍半接到同一把尺子上。</p>
+    <p>拿锁定的全景例子：7680×3840，等距柱状，盖住 360°×180°。</p>
+    <ul>
+      <li>单目：横向 7680÷360 ≈ <strong>21.333</strong> 像素/度；纵向 3840÷180 同样 ≈ 21.333。</li>
+      <li>左右 SBS：参与横向宽度 = 7680/2 = 3840 → 横向 ≈ <strong>10.667</strong>；高度没砍，纵向仍 ≈ 21.333。</li>
+      <li>上下 TB：参与纵向高度 = 3840/2 = 1920 → 纵向 ≈ <strong>10.667</strong>；宽度没砍，横向仍 ≈ 21.333。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch04_ppd_align.png" alt="三根柱对比单目、左右、上下的横向与纵向像素每度">
+      <figcaption>图 4-2　和投影模型同一口径。左右砍的是横向像素/度；上下砍的是纵向像素/度。10.667 出现两次，位置不同——不要混。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>常见口误：看见「立体」就把横向也说成砍半。上下立体不是这样。它撕的是上下，不是左右。投影模型里判糊不糊时，常拿<strong>横向</strong>去跟屏幕比——所以左右立体会改判语，上下立体改的是抬头那一边的稀密。</p>
+    </div>
+
+    <h2 id="full">全宽双目：不砍空间，砍带宽或帧率</h2>
+    <p>还有一种写法：左眼一路满分辨率，右眼一路满分辨率。文件里可能是两路独立轨、frame packing 全宽，或两份各 3840×2160 的流。</p>
+    <p>这时单眼有效分辨率可以等于标称——<strong>空间不砍</strong>。但两只眼的像素总量大约翻倍，编码器或传输总得付账：</p>
+    <ul>
+      <li>同样码率挤两路 → 每路更糊，或总带宽翻倍；</li>
+      <li>同样带宽硬塞 → 常常降帧率（例如 60 fps 变 30 fps）；</li>
+      <li>高端片源才会「全宽 + 够用的码率 + 够用的帧率」三样都留。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch04_full_vs_half.png" alt="左半宽 SBS 空间砍半，右全宽双目空间不砍但带宽或帧率付账">
+      <figcaption>图 4-3　两只眼总得付账。半宽 SBS：一条码流装两眼，单眼横向腰斩。全宽双目：每眼满分辨率，常砍带宽或帧率。</figcaption>
+    </figure>
+    <p>所以「全宽」不是免费午餐。它保住了单眼像素，账单挪到了码率或流畅度上。选片、做片时，要问清楚你优先保清晰，还是保流畅、保体积。</p>
+
+    <h2 id="table">对照表：标称 ≠ 单眼有效</h2>
+    <p>把常见组合摊开。第一列是文件上印的；第二列才是一只眼真正拿到的。</p>
+    <figure>
+      <img src="assets/figures/ch04_nominal_vs_eye.png" alt="六行对照：半宽半高全宽与常见分辨率的单眼有效像素">
+      <figcaption>图 4-4　片源标称分辨率 ≠ 单眼有效分辨率。全宽双目那一行空间不砍（青色）；其余腰斩行用陶土色标出单眼数。</figcaption>
+    </figure>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>片源标称（整帧）</th>
+            <th>包装</th>
+            <th>单眼有效</th>
+            <th>被砍的方向</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>3840×2160</td>
+            <td>半宽 SBS</td>
+            <td>1920×2160</td>
+            <td>横向</td>
+          </tr>
+          <tr>
+            <td>3840×2160</td>
+            <td>半高 TB</td>
+            <td>3840×1080</td>
+            <td>纵向</td>
+          </tr>
+          <tr>
+            <td>3840×2160</td>
+            <td>全宽双目</td>
+            <td>3840×2160</td>
+            <td>不砍空间（砍带宽/帧率）</td>
+          </tr>
+          <tr>
+            <td>7680×3840</td>
+            <td>半宽 SBS</td>
+            <td>3840×3840</td>
+            <td>横向</td>
+          </tr>
+          <tr>
+            <td>7680×3840</td>
+            <td>半高 TB</td>
+            <td>7680×1920</td>
+            <td>纵向</td>
+          </tr>
+          <tr>
+            <td>1920×1080</td>
+            <td>半宽 SBS</td>
+            <td>960×1080</td>
+            <td>横向</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>读片源信息时，养成两步：先看标称宽高，再看包装标签。缺了第二步，就会把「4K 立体」误当成「每只眼都是 4K」。</p>
+
+    <h2 id="formula">公式：参与宽度 / 参与高度</h2>
+    <p>和投影模型第 11 篇同一句话。先求出「参与比较的那一只眼」分到多少宽、多少高，再谈像素/度或清晰度。</p>
+    <p class="formula">左右立体：参与横向的宽度 = 片源宽 / 2</p>
+    <p>白话：两只眼分一张横图。你比的是「一只眼看见的那一半」，不是文件上印的那个总宽。</p>
+    <p class="formula">上下立体：参与纵向的高度 = 片源高 / 2</p>
+    <p>白话：两只眼分一张竖图。比纵向密度时，高度要先砍半。横向宽度还在，横向像素/度不变。</p>
+    <p class="formula">全宽双目：参与宽度 = 片源宽，参与高度 = 片源高</p>
+    <p>白话：空间上不砍。代价在带宽或帧率，不在这一对除法里。</p>
+    <p>若还要接全景像素/度（与投影模型相同）：</p>
+    <p class="formula">横向像素/度 = 参与宽度 ÷ 横向覆盖角</p>
+    <p class="formula">纵向像素/度 = 参与高度 ÷ 纵向覆盖角</p>
+    <p>白话：7680 单目、360° → 21.333；左右后再除 → 10.667。覆盖角没变，变的是分子。</p>
+
+    <h2 id="try">交互：改包装，看单眼像素</h2>
+    <p>默认标称 3840×2160、半宽 SBS。画布画出怎么切，读数给出单眼宽高，以及（若勾上全景口算）横向/纵向像素/度。</p>
+    <p>先别动。半宽时应读到单眼 1920×2160。再点「半高 TB」→ 3840×1080。再点「全宽双目」→ 仍是 3840×2160，并提示空间不砍。</p>
+    <div class="playground">
+      <div class="actions" aria-label="包装">
+        <button type="button" id="pack-sbs" class="primary" data-pack="sbs_half">半宽 SBS</button>
+        <button type="button" id="pack-tb" data-pack="tb_half">半高 TB</button>
+        <button type="button" id="pack-full" data-pack="full_dual">全宽双目</button>
+      </div>
+      <canvas id="res-demo" class="demo stack" width="820" height="420" aria-label="包装如何把一帧分给两只眼"></canvas>
+      <div class="controls">
+        <label for="src-w">片源宽</label>
+        <input id="src-w" type="range" min="1280" max="7680" step="160" value="3840">
+        <output id="src-w-out" for="src-w">3840</output>
+
+        <label for="src-h">片源高</label>
+        <input id="src-h" type="range" min="720" max="3840" step="120" value="2160">
+        <output id="src-h-out" for="src-h">2160</output>
+      </div>
+      <p class="readout" id="res-readout" aria-live="polite">拖滑块或点包装后，这里给出单眼有效分辨率与砍半方向。</p>
+    </div>
+    <p>建议自己试这几下：</p>
+    <ul>
+      <li>宽拖到 7680、高拖到 3840，半宽 SBS：单眼 3840×3840；横向像素/度（按 360°）≈ 10.667。</li>
+      <li>同一尺寸改半高 TB：单眼 7680×1920；横向仍 ≈ 21.333，纵向 ≈ 10.667。</li>
+      <li>改全宽双目：单眼等于标称；读数会提醒「空间不砍，账单在带宽/帧率」。</li>
+      <li>回到 1920×1080 半宽：单眼只有 960 宽——这就是「标称 1080p 立体，一只眼比 720p 还窄」的感觉从哪来。</li>
+    </ul>
+    <div class="callout note">
+      <p>交互里的像素/度按完整等距柱状 360°×180° 口算，方便和投影模型对表。平面影院片没有「360° 覆盖」这一说，但仍用同一套「参与宽度 / 参与高度」——只是不必再除覆盖角。</p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 3D视频
+MPLCONFIGDIR=.mpl-cache .venv/Scripts/python code/ch04_per_eye_res.py</code></pre>
+      <p>会重画 <code>ch04_half_cut.png</code>、<code>ch04_ppd_align.png</code>、<code>ch04_full_vs_half.png</code>、<code>ch04_nominal_vs_eye.png</code>，以及你的 <code>ch04_my_pack.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch04_per_eye_res.py"><code>code/ch04_per_eye_res.py</code></a>，只改文件顶部「改这里」里的三个量。课文那四张对照图用写死的参数，不跟这些值走。</p>
+    <figure>
+      <img src="assets/figures/ch04_my_pack.png" alt="默认半宽 SBS：标称 3840×2160，单眼 1920×2160">
+      <figcaption>图 4-5　改这里的默认：半宽 SBS，标称 3840×2160 → 单眼 1920×2160。改成 tb_half 或 full_dual 再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_PACK = "sbs_half"</code>，先跑一次。单眼应为 1920×2160。</li>
+        <li>改成 <code>"tb_half"</code>。单眼 3840×1080。高砍半，宽不动。</li>
+        <li>改成 <code>"full_dual"</code>。单眼仍是 3840×2160。空间不砍。</li>
+        <li>把 <code>MY_SRC_W</code>、<code>MY_SRC_H</code> 改成 7680 和 3840，再试半宽：单眼 3840×3840，对应横向 10.667 像素/度那一行。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 文件写 3840×2160、半宽 SBS，一只眼实际多少像素？</summary>
+      <p>1920×2160。宽度对半，高度不动。文件上的 3840 是整帧标称，不是单眼宽。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 同一张 3840×2160 改成半高 TB，单眼是多少？和半宽比，谁砍横向？</summary>
+      <p>半高 TB 单眼是 3840×1080。砍的是纵向。半宽 SBS 才砍横向。上下不是「横向也砍半」。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 7680×3840 等距柱状、左右立体后，横向与纵向像素/度各是多少？</summary>
+      <p>参与宽度 3840，横向 3840÷360≈10.667。高度仍 3840，纵向 3840÷180≈21.333。和投影模型第 10 篇同一口径。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 全宽双目为什么说「不砍空间」？它通常砍什么？</summary>
+      <p>每只眼可以保持满分辨率，所以空间分辨率不腰斩。两路像素总量大约翻倍，常表现为带宽翻倍、码率变紧，或帧率下降。账单挪到了码率/流畅度。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 「片源标称分辨率 ≠ 单眼有效分辨率」这句话，半宽 SBS 和全宽双目分别怎么理解？</summary>
+      <p>半宽 SBS：标称是整帧，单眼只有一半宽，两者不相等。全宽双目：单眼可以等于标称，空间上相等；但若有人把「标称」理解成「观感 4K 且流畅」，仍可能因带宽/帧率不够而失望——所以读信息时既要看分辨率，也要看包装和码率。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>分辨率账算清了。下一篇看多出来的那张「远近表」：视差图和深度图怎么读、怎么互转，缺块和飞点从哪来，后面做移位合成时怎么用。</p>
+    <p><a href="05-depth-map.html">第 5 篇 · 深度图与视差图</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="03-packing.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="05-depth-map.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fbf8f2";
+      var GRID = "#e6dccb";
+
+      var canvas = document.getElementById("res-demo");
+      var readout = document.getElementById("res-readout");
+      var srcW = document.getElementById("src-w");
+      var srcH = document.getElementById("src-h");
+      var srcWOut = document.getElementById("src-w-out");
+      var srcHOut = document.getElementById("src-h-out");
+      var packBtns = [
+        document.getElementById("pack-sbs"),
+        document.getElementById("pack-tb"),
+        document.getElementById("pack-full")
+      ];
+      var pack = "sbs_half";
+
+      function eyeSize(w, h, p) {
+        if (p === "sbs_half") return { eyeW: w / 2, eyeH: h, cut: "横向腰斩", tip: "参与横向宽度 = 片源宽 / 2" };
+        if (p === "tb_half") return { eyeW: w, eyeH: h / 2, cut: "纵向腰斩", tip: "参与纵向高度 = 片源高 / 2" };
+        return { eyeW: w, eyeH: h, cut: "空间不砍", tip: "全宽双目：账单常在带宽或帧率" };
+      }
+
+      function packName(p) {
+        if (p === "sbs_half") return "半宽 SBS";
+        if (p === "tb_half") return "半高 TB";
+        return "全宽双目";
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 420;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function draw() {
+        var w = parseFloat(srcW.value);
+        var h = parseFloat(srcH.value);
+        srcWOut.textContent = String(Math.round(w));
+        srcHOut.textContent = String(Math.round(h));
+        var e = eyeSize(w, h, pack);
+        var hPpd = e.eyeW / 360;
+        var vPpd = e.eyeH / 180;
+
+        var s = surface(canvas);
+        var ctx = s.ctx;
+        var W = s.width;
+        var H = s.height;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(packName(pack) + " · 标称 " + Math.round(w) + "×" + Math.round(h), 24, 28);
+
+        var boxX = 40;
+        var boxY = 48;
+        var boxW = W * 0.52;
+        var boxH = H - 100;
+        var aspect = w / h;
+        var drawW = boxW;
+        var drawH = drawW / aspect;
+        if (drawH > boxH) {
+          drawH = boxH;
+          drawW = drawH * aspect;
+        }
+        var x = boxX + (boxW - drawW) / 2;
+        var y = boxY + (boxH - drawH) / 2;
+
+        ctx.fillStyle = "#fffdf8";
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.6;
+        roundRect(ctx, x, y, drawW, drawH, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = "600 13px Microsoft YaHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        if (pack === "sbs_half") {
+          ctx.fillStyle = "rgba(194, 77, 40, 0.5)";
+          ctx.fillRect(x + 1, y + 1, drawW / 2 - 1, drawH - 2);
+          ctx.fillStyle = "rgba(14, 107, 102, 0.28)";
+          ctx.fillRect(x + drawW / 2, y + 1, drawW / 2 - 1, drawH - 2);
+          ctx.strokeStyle = INK;
+          ctx.beginPath();
+          ctx.moveTo(x + drawW / 2, y);
+          ctx.lineTo(x + drawW / 2, y + drawH);
+          ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.fillText("左 " + Math.round(e.eyeW) + "×" + Math.round(e.eyeH), x + drawW / 4, y + drawH / 2);
+          ctx.fillText("右 " + Math.round(e.eyeW) + "×" + Math.round(e.eyeH), x + 3 * drawW / 4, y + drawH / 2);
+        } else if (pack === "tb_half") {
+          ctx.fillStyle = "rgba(194, 77, 40, 0.5)";
+          ctx.fillRect(x + 1, y + 1, drawW - 2, drawH / 2 - 1);
+          ctx.fillStyle = "rgba(14, 107, 102, 0.28)";
+          ctx.fillRect(x + 1, y + drawH / 2, drawW - 2, drawH / 2 - 1);
+          ctx.strokeStyle = INK;
+          ctx.beginPath();
+          ctx.moveTo(x, y + drawH / 2);
+          ctx.lineTo(x + drawW, y + drawH / 2);
+          ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.fillText("上 " + Math.round(e.eyeW) + "×" + Math.round(e.eyeH), x + drawW / 2, y + drawH / 4);
+          ctx.fillText("下 " + Math.round(e.eyeW) + "×" + Math.round(e.eyeH), x + drawW / 2, y + 3 * drawH / 4);
+        } else {
+          var gap = 10;
+          var half = (drawW - gap) / 2;
+          ctx.fillStyle = "rgba(194, 77, 40, 0.5)";
+          roundRect(ctx, x, y, half, drawH, 6);
+          ctx.fill();
+          ctx.strokeStyle = WAVE;
+          ctx.stroke();
+          ctx.fillStyle = "rgba(14, 107, 102, 0.28)";
+          roundRect(ctx, x + half + gap, y, half, drawH, 6);
+          ctx.fill();
+          ctx.strokeStyle = TEAL;
+          ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.fillText("左满幅", x + half / 2, y + drawH / 2 - 10);
+          ctx.fillText(Math.round(e.eyeW) + "×" + Math.round(e.eyeH), x + half / 2, y + drawH / 2 + 12);
+          ctx.fillText("右满幅", x + half + gap + half / 2, y + drawH / 2 - 10);
+          ctx.fillText(Math.round(e.eyeW) + "×" + Math.round(e.eyeH), x + half + gap + half / 2, y + drawH / 2 + 12);
+        }
+
+        // 右侧柱：标称宽 vs 单眼宽；标称高 vs 单眼高
+        var panelX = boxX + boxW + 36;
+        var panelW = W - panelX - 24;
+        var maxVal = Math.max(w, h, 1);
+        var barH = 22;
+        var y0 = 70;
+
+        function bar(label, val, color, yy) {
+          ctx.fillStyle = MUTED;
+          ctx.font = "12px Microsoft YaHei, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText(label, panelX, yy - 8);
+          ctx.fillStyle = GRID;
+          roundRect(ctx, panelX, yy, panelW, barH, 4);
+          ctx.fill();
+          var bw = Math.max(4, (val / maxVal) * panelW);
+          ctx.fillStyle = color;
+          roundRect(ctx, panelX, yy, bw, barH, 4);
+          ctx.fill();
+          ctx.fillStyle = INK;
+          ctx.font = "600 12px Microsoft YaHei, sans-serif";
+          ctx.fillText(String(Math.round(val)), panelX + Math.min(bw + 8, panelW - 4), yy + barH / 2 + 4);
+        }
+
+        bar("标称宽", w, MUTED, y0);
+        bar("单眼宽", e.eyeW, WAVE, y0 + 56);
+        bar("标称高", h, MUTED, y0 + 112);
+        bar("单眼高", e.eyeH, TEAL, y0 + 168);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px Microsoft YaHei, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("口算像素/度（360°×180°）", panelX, y0 + 230);
+        ctx.fillStyle = INK;
+        ctx.font = "13px Microsoft YaHei, sans-serif";
+        ctx.fillText("横向 " + hPpd.toFixed(3), panelX, y0 + 252);
+        ctx.fillText("纵向 " + vPpd.toFixed(3), panelX, y0 + 274);
+
+        var bg = pack === "full_dual" ? "#e8f4f2" : "#fff4ea";
+        readout.style.background = bg;
+        readout.textContent =
+          packName(pack) +
+          "。标称 " + Math.round(w) + "×" + Math.round(h) +
+          " → 单眼有效 " + Math.round(e.eyeW) + "×" + Math.round(e.eyeH) +
+          "。" + e.cut + "。" + e.tip +
+          "。口算：横向 " + hPpd.toFixed(3) + " 像素/度，纵向 " + vPpd.toFixed(3) + " 像素/度。";
+      }
+
+      packBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          pack = btn.getAttribute("data-pack");
+          packBtns.forEach(function (b) {
+            b.classList.toggle("primary", b === btn);
+          });
+          draw();
+        });
+      });
+      srcW.addEventListener("input", draw);
+      srcH.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

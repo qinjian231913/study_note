@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 2 篇 · 基线与会聚：两台相机怎么摆</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        3D 视频 · 双目立体
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="01-disparity.html">上一篇</a>
+        <a href="02-baseline.html" aria-current="page">第 2 篇</a>
+        <a href="03-packing.html">下一篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 2 篇 · 两只相机怎么摆 · 约 50 分钟</p>
+    <h1>基线与会聚：两台相机怎么摆</h1>
+    <p class="lede">上一篇把「同一个点在左右图里差几个像素」钉住了。这一篇问：两台相机隔多远？光轴是平行，还是对向一点？摆法一变，零视差平面就搬家，出屏和入屏跟着换边。垂直方向若对不齐，立体感还没来，先晕。</p>
+    <div class="meta">
+      <span class="pill">先读：第 1 篇视差</span>
+      <span class="pill">下一篇：片源怎么装进文件</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#phenomenon">现象：两眼间距不对，立体就「假」</a></li>
+        <li><a href="#baseline">基线：约等于人眼瞳距</a></li>
+        <li><a href="#axes">平行光轴 vs 会聚光轴</a></li>
+        <li><a href="#sign">负视差出屏，正视差入屏</a></li>
+        <li><a href="#formula">公式：视差怎么跟着基线走</a></li>
+        <li><a href="#vertical">垂直视差：必须先消掉</a></li>
+        <li><a href="#pair">成对一致：同步、曝光、白平衡</a></li>
+        <li><a href="#try">交互：拖基线与会聚距离</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="phenomenon">现象：两眼间距不对，立体就「假」</h2>
+    <p>闭上右眼，只留左眼看面前一只杯子。再换过来，只留右眼看。杯子相对背景挪了一点——这就是双眼视差。两只眼睛大约隔着 <strong>6～7 厘米</strong>，大脑一辈子都按这个尺子估远近。</p>
+    <p>立体视频要骗过同一套尺子：左右镜头也得隔开一段距离。这段距离叫<strong>基线</strong>（baseline）。</p>
+    <ul>
+      <li>基线跟两眼差不多：立体感接近「亲眼看」。</li>
+      <li>基线开得特别大：近处东西视差夸张，像小人国特写，很多人会晕、会累。</li>
+      <li>基线挤得很近：左右图几乎一样，立体感薄得像贴纸。</li>
+    </ul>
+    <p>还有第二件事：两台相机是「肩并肩朝正前方」拍，还是「略微对向中间一点」拍？第二种叫<strong>会聚</strong>（也常说 toe-in）。会聚点落在哪，画面里「贴在屏幕上」的那一层深度就落在哪。</p>
+    <div class="callout note">
+      <p>先记住三样东西：<strong>基线</strong>管立体有多强；<strong>会聚 / 零视差平面</strong>管什么贴屏、什么出屏、什么入屏；<strong>垂直对齐</strong>管你能不能舒服地把左右图融成一幅。</p>
+    </div>
+
+    <h2 id="baseline">基线：约等于人眼瞳距</h2>
+    <p>人眼瞳距（IPD）多数落在大约 6～7 cm。讲解和默认设置里，常用 <strong>6.5 cm</strong> 当「接近真实」的锚。</p>
+    <p>同一焦距、同一物体距离时：基线越大，左右图上同一个点差得越多。视差大 → 大脑判得「更近 / 立体更猛」。基线减半，视差大约也减半，立体感跟着变淡。</p>
+    <figure>
+      <img src="assets/figures/ch02_baseline_three.png" alt="基线 3 cm、6.5 cm、14 cm 时视差随深度变化的三条曲线">
+      <figcaption>图 2-1　同一假想焦距下，基线分别是 3 cm、6.5 cm、14 cm。曲线越高，同一深度上的水平视差越大。中间那条靠近人眼瞳距；右边那条在近处飙得很高，是「夸张立体」的典型。</figcaption>
+    </figure>
+    <p>生活类比：两只眼睛是两扇相隔约一拳宽的小窗。你把两扇窗拉开到肩膀那么宽，窗外的世界会「跳」得很凶，近处东西像要戳到脸上。你把两扇窗几乎并成一扇，窗外世界又扁回去了。</p>
+    <p>拍人像、拍对话，基线常贴着瞳距走。拍微距小物件，有时会故意把基线缩得很短，否则近处视差爆表。拍大场景「小人国」效果，才故意把基线拉得很开——那是风格，不是默认。</p>
+
+    <h2 id="axes">平行光轴 vs 会聚光轴</h2>
+    <p>两台相机摆好基线之后，还要决定<strong>光轴</strong>朝哪。</p>
+    <p><strong>平行光轴</strong>：左右镜头都朝正前方，光轴互不交叉。几何上，无穷远处的点视差趋近于 0。实拍里常在后期把左右图画面对齐一点，把「屏幕平面」（零视差）挪到你想要的深度，比如 2 米处的桌子边缘。</p>
+    <p><strong>会聚光轴</strong>：两台相机略微对向，光轴在场景里某一点相交。交点附近的物体，左右图上几乎重合——这里就是天然的<strong>零视差平面</strong>。比交点近的东西，会往「出屏」走；比交点远的东西，会往「入屏」走。</p>
+    <figure>
+      <img src="assets/figures/ch02_axes.png" alt="顶视图对比平行光轴与会聚光轴，标出零视差平面">
+      <figcaption>图 2-2　左：平行光轴，零视差天然在很远，后期再平移到屏幕。右：会聚光轴，两线交汇处就是零视差；更近出屏，更远入屏。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>会聚摆法直观，但两台相机略转之后，画面边缘容易出现梯形变形（keystone），还会带一点垂直方向的错位。平行摆法几何更干净，零视差多靠后期平移来定。两种都能用，关键是心里清楚「零视差落在哪」。</p>
+    </div>
+
+    <h2 id="sign">负视差出屏，正视差入屏</h2>
+    <p>把零视差平面想成一块玻璃屏幕。物体相对这块玻璃的位置，决定视差的符号——本专题统一这样说：</p>
+    <ul>
+      <li><strong>零视差</strong>：左右图上该点重合（或故意对齐）。虚像贴在屏上。</li>
+      <li><strong>负视差</strong>（交叉视差）：物体比零视差更近。戴上立体眼镜，它像从屏幕里<strong>跳出来</strong>。</li>
+      <li><strong>正视差</strong>（非交叉视差）：物体比零视差更远。虚像缩到屏幕<strong>里面</strong>。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch02_parallax.png" alt="观众、屏幕平面、出屏负视差与入屏正视差示意">
+      <figcaption>图 2-3　观众在左，屏幕在中。负视差的虚像落在屏前（出屏）；正视差落在屏后（入屏）；零视差贴在屏上。</figcaption>
+    </figure>
+    <p>出屏很吸睛，但预算很紧：跳得太近、太大，眼睛又要盯着屏幕对焦，又要对着近处虚像对眼，两套机制打架，第 6 篇讲舒适区时会算这笔账。入屏相对宽容，但也不是无限远——正视差大到超过两眼间距在屏上的投影，两只眼睛会「外八字」得难受。</p>
+
+    <h2 id="formula">公式：视差怎么跟着基线走</h2>
+    <p>平行光轴、针孔近似时，某个深度 <code>Z</code> 上的水平视差可以先记成：</p>
+    <p class="formula">d ≈ f · B / Z</p>
+    <p>白话：<code>f</code> 是焦距（用像素说的话，就是「焦段换算成像素单位」）。<code>B</code> 是基线，单位和 <code>Z</code> 一样（都用米）。物体越近（<code>Z</code> 小），视差 <code>d</code> 越大；基线 <code>B</code> 越大，视差也越大。深度大约与 <code>f · B / d</code> 成正比——这和第 1 篇钉住的关系一致。</p>
+    <p>相对屏幕的「有符号视差」，是拿物体视差减去零视差平面上的视差：</p>
+    <p class="formula">d<sub>相对</sub> = d<sub>零</sub> − d<sub>物</sub></p>
+    <p>白话：物体比零视差近 → <code>d<sub>物</sub></code> 更大 → <code>d<sub>相对</sub></code> 为负 → 出屏。物体比零视差远 → 相对视差为正 → 入屏。会聚拍摄时，零视差就在会聚距离；平行拍摄再后期对齐时，零视差在你平移对齐的那一层深度。</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>摆法</th>
+            <th>零视差默认落在</th>
+            <th>改立体强度主要靠</th>
+            <th>改出屏/入屏主要靠</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>平行光轴</td>
+            <td>无穷远（再后期平移）</td>
+            <td>基线 B</td>
+            <td>后期把哪一层对齐到屏</td>
+          </tr>
+          <tr>
+            <td>会聚光轴</td>
+            <td>两光轴交点</td>
+            <td>基线 B</td>
+            <td>会聚距离（交点多远）</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="vertical">垂直视差：必须先消掉</h2>
+    <p>水平视差是立体的尺子。垂直方向上的错位——同一个点在左图偏上、右图偏下——叫<strong>垂直视差</strong>。它几乎不帮你判断远近，却会让大脑融不成一幅图：重影、刺痛、很快放弃融合。</p>
+    <p>垂直视差从哪来？</p>
+    <ul>
+      <li>两台相机一高一低，没有端平；</li>
+      <li>一只相机滚转（歪了），地平线不平行；</li>
+      <li>会聚摆法带来的梯形变形，边缘上垂直坐标也对不齐；</li>
+      <li>镜头光心高度、俯仰角不一致。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch02_vertical.png" alt="左：只有水平视差；右：同一特征还带垂直错位">
+      <figcaption>图 2-4　左：同一特征只左右错开，正常。右：右图同一点还往上跑——这就是垂直视差，融合会难受。拍摄时端平、校准；后期用立体校正（rectification）把垂直差压下去。</figcaption>
+    </figure>
+    <p>实操口令：先保证两台相机<strong>高度一致、俯仰一致、滚转一致</strong>，再谈基线和会聚。已经拍歪了，也要在匹配深度之前做校正，把对应点拉回到同一条水平扫描线上。垂直视差不消，后面的视差图、舒适区全是空中楼阁。</p>
+
+    <h2 id="pair">成对一致：同步、曝光、白平衡</h2>
+    <p>几何摆对了还不够。左右两路必须像「同一瞬间、同一套眼睛」看见的世界。</p>
+    <ul>
+      <li><strong>同步</strong>：快门尽量对齐。拍挥手、跑动、球在空中时，左右若差几毫秒，物体会一左一右错帧，假视差比真深度还大。</li>
+      <li><strong>曝光</strong>：左右亮度要接近。一只过亮、一只发灰，融合时像一只眼进了强光。</li>
+      <li><strong>白平衡</strong>：色温要成对。一只偏黄、一只偏蓝，彩色边会「打架」，看着脏，也容易累。</li>
+      <li><strong>焦距与对焦</strong>：两只镜头焦段、对焦距离尽量一致，否则放大倍率不同，又会冒出难融的差。</li>
+    </ul>
+    <div class="callout note">
+      <p>口诀：几何成对（基线、水平、会聚），光电成对（同步、曝光、白平衡）。少一对，立体就从「景深戏法」变成「左右打架」。</p>
+    </div>
+
+    <h2 id="try">交互：拖基线与会聚距离</h2>
+    <p>下面是顶视示意。橙色是左相机，青色是右相机。横虚线是零视差平面；圆点是被摄物。拖基线看立体变强变弱；拖会聚距离看零视差搬家；拖物体距离看它从出屏换成入屏。平行模式下，零视差先按 2 m 的「后期贴屏」来示意。</p>
+    <div class="playground">
+      <canvas id="rig-demo" class="demo stack" width="820" height="420" aria-label="拖动基线、会聚与物体距离，看零视差与出屏入屏"></canvas>
+      <div class="actions">
+        <button type="button" id="btn-parallel">平行光轴</button>
+        <button type="button" id="btn-converge">会聚光轴</button>
+        <button type="button" id="btn-ipd">基线 6.5 cm</button>
+      </div>
+      <div class="controls">
+        <label for="baseline">基线（cm）</label>
+        <input id="baseline" type="range" min="2" max="20" step="0.5" value="6.5">
+        <output id="baseline-out" for="baseline">6.5</output>
+      </div>
+      <div class="controls">
+        <label for="converge">会聚距离（m）</label>
+        <input id="converge" type="range" min="0.8" max="6" step="0.1" value="2.0">
+        <output id="converge-out" for="converge">2.0</output>
+      </div>
+      <div class="controls">
+        <label for="object">物体距离（m）</label>
+        <input id="object" type="range" min="0.5" max="6" step="0.1" value="1.2">
+        <output id="object-out" for="object">1.2</output>
+      </div>
+      <p class="readout" id="rig-readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 3D视频
+$env:MPLCONFIGDIR="d:\demo\study_note\3D视频\.mpl-cache"
+.venv\Scripts\python code\ch02_baseline.py</code></pre>
+      <p>在「3D视频」文件夹里运行。会重画课文图 <code>ch02_baseline_three.png</code>、<code>ch02_axes.png</code>、<code>ch02_parallax.png</code>、<code>ch02_vertical.png</code>，以及你的 <code>ch02_my_rig.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch02_baseline.py"><code>code/ch02_baseline.py</code></a>，只改文件顶部「改这里」里面的数。课文四张对照图不会跟着变。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_BASELINE_CM</code> 改成 <code>3.0</code>，<code>MY_MODE = "converge"</code>，再运行。看 <code>ch02_my_rig.png</code>：相对视差变小，立体变淡。</li>
+        <li>改成 <code>14.0</code>。同一物体距离下，相对视差绝对值变大，出屏/入屏更猛。</li>
+        <li>保持基线 6.5，把 <code>MY_OBJECT_M</code> 设成和 <code>MY_CONVERGE_M</code> 一样（例如都是 2.0）。标题里应接近零视差、贴屏。</li>
+        <li>把物体改得比会聚更近（例如物体 1.0、会聚 2.0），应看到「负视差 → 出屏」；再改得更远，应变成「正视差 → 入屏」。</li>
+        <li>把 <code>MY_MODE</code> 改成 <code>"parallel"</code>。零视差按脚本里的屏幕平面（2 m）来算，和会聚模式对比一下符号是否仍符合「近负远正」。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 为什么说基线约 6～7 cm 时立体感「接近真实」？</summary>
+      <p>人眼瞳距大多落在大约 6～7 cm。大脑一辈子都按这个间距产生的视差估远近。镜头基线贴近这个数，左右图的视差强度就和「亲眼看」差不多；太大夸张易晕，太小几乎没立体。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 平行光轴和会聚光轴，零视差平面分别落在哪？</summary>
+      <p>平行光轴：几何上零视差在无穷远，常用后期平移把某一深度对齐到屏幕。会聚光轴：两光轴交点就是零视差平面；比交点近出屏，比交点远入屏。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 负视差和正视差，哪个出屏、哪个入屏？</summary>
+      <p>负视差（交叉）：物体比零视差近，虚像出屏。正视差（非交叉）：物体比零视差远，虚像入屏。零视差贴在屏上。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 垂直视差从哪来？为什么必须先消掉？</summary>
+      <p>相机一高一低、滚转不一致、会聚带来的梯形变形等，都会让同一特征在左右图上高低错开。垂直视差几乎不提供远近信息，却会让融合失败、发晕。要先靠摆正相机或立体校正消掉，再谈水平视差和深度。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 拍摄时除了几何摆放，还有哪三样必须成对一致？</summary>
+      <p>同步（快门对齐）、曝光（左右亮度接近）、白平衡（色温成对）。再补一句：焦距与对焦也尽量一致。光电不一致会造成假视差和难融合的色差、亮度差。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>相机摆对了，两路画面还要装进文件：左右并排、上下叠放、逐行交错，或两条独立轨。下一篇把常见包装拆开，看解码后怎样拆回两只眼。</p>
+    <p><a href="03-packing.html">第 3 篇 · 片源包装：左右、上下、交错、双轨</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="01-disparity.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="03-packing.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var PAPER = "#fffdf8";
+      var MUTED = "#5c564c";
+      var FOCAL = 800;
+      var SCREEN_PLANE = 2.0;
+
+      var canvas = document.getElementById("rig-demo");
+      var baseline = document.getElementById("baseline");
+      var converge = document.getElementById("converge");
+      var objectZ = document.getElementById("object");
+      var baselineOut = document.getElementById("baseline-out");
+      var convergeOut = document.getElementById("converge-out");
+      var objectOut = document.getElementById("object-out");
+      var readout = document.getElementById("rig-readout");
+      var mode = "converge";
+
+      document.getElementById("btn-parallel").addEventListener("click", function () {
+        mode = "parallel";
+        draw();
+      });
+      document.getElementById("btn-converge").addEventListener("click", function () {
+        mode = "converge";
+        draw();
+      });
+      document.getElementById("btn-ipd").addEventListener("click", function () {
+        baseline.value = "6.5";
+        draw();
+      });
+      baseline.addEventListener("input", draw);
+      converge.addEventListener("input", draw);
+      objectZ.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+
+      function disparity(bCm, zM) {
+        var b = bCm / 100;
+        if (zM < 1e-6) return Infinity;
+        return FOCAL * b / zM;
+      }
+
+      function signedDisparity(bCm, objM, convM) {
+        var dObj = disparity(bCm, objM);
+        var zeroM = mode === "parallel" ? SCREEN_PLANE : convM;
+        var dZero = disparity(bCm, zeroM);
+        return dZero - dObj;
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 420;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function drawCam(ctx, x, y, yaw, color, label) {
+        var w = 22;
+        var h = 14;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(yaw);
+        ctx.fillStyle = PAPER;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-w / 2, -h / 2, w, h, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(28, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(28, 0);
+        ctx.lineTo(22, -5);
+        ctx.moveTo(28, 0);
+        ctx.lineTo(22, 5);
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = color;
+        ctx.font = "600 12px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(label, x, y + 28);
+      }
+
+      function draw() {
+        var bCm = parseFloat(baseline.value);
+        var convM = parseFloat(converge.value);
+        var objM = parseFloat(objectZ.value);
+        baselineOut.textContent = bCm.toFixed(1);
+        convergeOut.textContent = convM.toFixed(1);
+        objectOut.textContent = objM.toFixed(1);
+
+        var zeroM = mode === "parallel" ? SCREEN_PLANE : convM;
+        var dRel = signedDisparity(bCm, objM, convM);
+        var dAbs = disparity(bCm, objM);
+
+        var s = surface(canvas);
+        var ctx = s.ctx;
+        var W = s.width;
+        var H = s.height;
+
+        var padL = 56;
+        var padR = 24;
+        var padT = 36;
+        var padB = 48;
+        var maxZ = 6.2;
+        var maxX = 0.35;
+
+        function X(xM) {
+          return padL + (xM + maxX) / (2 * maxX) * (W - padL - padR);
+        }
+        function Y(zM) {
+          return H - padB - (zM / maxZ) * (H - padT - padB);
+        }
+
+        // 网格
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        for (var z = 1; z <= 6; z++) {
+          ctx.beginPath();
+          ctx.moveTo(padL, Y(z));
+          ctx.lineTo(W - padR, Y(z));
+          ctx.stroke();
+          ctx.fillStyle = MUTED;
+          ctx.font = "11px Microsoft YaHei, sans-serif";
+          ctx.textAlign = "right";
+          ctx.fillText(z + " m", padL - 8, Y(z) + 4);
+        }
+
+        // 零视差线
+        ctx.strokeStyle = MUTED;
+        ctx.setLineDash([6, 5]);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(padL, Y(zeroM));
+        ctx.lineTo(W - padR, Y(zeroM));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px Microsoft YaHei, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("零视差 @ " + zeroM.toFixed(1) + " m", padL + 8, Y(zeroM) - 8);
+
+        var bM = bCm / 100;
+        var leftX = -bM / 2;
+        var rightX = bM / 2;
+        var yawL = -Math.PI / 2;
+        var yawR = -Math.PI / 2;
+        if (mode === "converge") {
+          yawL = Math.atan2(-(convM - 0), (0 - leftX));
+          yawR = Math.atan2(-(convM - 0), (0 - rightX));
+          ctx.strokeStyle = WAVE;
+          ctx.globalAlpha = 0.55;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(X(leftX), Y(0));
+          ctx.lineTo(X(0), Y(convM));
+          ctx.stroke();
+          ctx.strokeStyle = TEAL;
+          ctx.beginPath();
+          ctx.moveTo(X(rightX), Y(0));
+          ctx.lineTo(X(0), Y(convM));
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 1;
+        } else {
+          ctx.strokeStyle = WAVE;
+          ctx.globalAlpha = 0.45;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(X(leftX), Y(0));
+          ctx.lineTo(X(leftX), Y(maxZ));
+          ctx.stroke();
+          ctx.strokeStyle = TEAL;
+          ctx.beginPath();
+          ctx.moveTo(X(rightX), Y(0));
+          ctx.lineTo(X(rightX), Y(maxZ));
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 1;
+        }
+
+        // 基线标注
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(X(leftX), Y(0) + 18);
+        ctx.lineTo(X(rightX), Y(0) + 18);
+        ctx.stroke();
+        ctx.fillStyle = INK;
+        ctx.textAlign = "center";
+        ctx.font = "12px Microsoft YaHei, sans-serif";
+        ctx.fillText("B = " + bCm.toFixed(1) + " cm", X(0), Y(0) + 34);
+
+        drawCam(ctx, X(leftX), Y(0), yawL, WAVE, "左");
+        drawCam(ctx, X(rightX), Y(0), yawR, TEAL, "右");
+
+        var vcolor = Math.abs(dRel) < 1 ? INK : (dRel < 0 ? WAVE : TEAL);
+        ctx.beginPath();
+        ctx.fillStyle = vcolor;
+        ctx.arc(X(0), Y(objM), 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = vcolor;
+        ctx.textAlign = "left";
+        ctx.font = "600 13px Microsoft YaHei, sans-serif";
+        ctx.fillText("物体", X(0) + 12, Y(objM) + 4);
+
+        var modeCn = mode === "parallel" ? "平行光轴" : "会聚光轴";
+        var signCn;
+        if (Math.abs(dRel) < 1) signCn = "≈ 零视差（贴屏）";
+        else if (dRel < 0) signCn = "负视差 → 出屏";
+        else signCn = "正视差 → 入屏";
+
+        var warn = "";
+        if (bCm >= 12 && objM < 1.5) warn = " ｜ 基线偏大且物体很近，立体容易过头";
+        else if (bCm <= 3.5) warn = " ｜ 基线偏小，立体感会很淡";
+        else if (bCm >= 6 && bCm <= 7) warn = " ｜ 基线接近人眼瞳距";
+
+        readout.textContent =
+          modeCn +
+          "　原始视差 ≈ " +
+          dAbs.toFixed(1) +
+          " px　相对视差 ≈ " +
+          (dRel >= 0 ? "+" : "") +
+          dRel.toFixed(1) +
+          " px　" +
+          signCn +
+          warn;
+      }
+
+      // roundRect polyfill for older engines
+      if (!CanvasRenderingContext2D.prototype.roundRect) {
+        CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+          r = Math.min(r, w / 2, h / 2);
+          this.moveTo(x + r, y);
+          this.arcTo(x + w, y, x + w, y + h, r);
+          this.arcTo(x + w, y + h, x, y + h, r);
+          this.arcTo(x, y + h, x, y, r);
+          this.arcTo(x, y, x + w, y, r);
+          this.closePath();
+        };
+      }
+
+      draw();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 11 篇 · 自己算：改基线与屏距看立体强度</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        3D 视频 · 双目立体
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="10-vr-stereo.html">上一篇</a>
+        <a href="11-calculator.html" aria-current="page">第 11 篇</a>
+        <a href="index.html">目录</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 11 篇 · 把第 1、2、6 篇收进一台计算器 · 约 50 分钟</p>
+    <h1>自己算：改基线与屏距看立体强度</h1>
+    <p class="lede">前面把视差尺子、基线会聚、舒适预算都钉过了。这一篇不再讲新概念，只把同一套公式装进一台计算器：你改基线、焦距（或视场）、目标深度、屏幕宽、观看距离，它立刻给出视差像素、屏幕视差百分比，以及是否落在教学舒适区。还能切换「平行光轴 / 会聚到某距离」。打开页面时，默认就是一组「会聚 2 m、物体 1.2 m、客厅 3 m」的账。</p>
+    <div class="meta">
+      <span class="pill">先读：第 1、2、6 篇</span>
+      <span class="pill">本专题最后一篇</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一组几何，换客厅还是手机，结论会翻</a></li>
+        <li><a href="#inputs">每个输入是什么</a></li>
+        <li><a href="#modes">平行光轴 / 会聚：差别在零视差怎么定</a></li>
+        <li><a href="#formula">公式：从滑块走到判语</a></li>
+        <li><a href="#default">默认打开：会聚 2 m、物体 1.2 m</a></li>
+        <li><a href="#presets">三个预设：贴屏、夸张基线、手机档</a></li>
+        <li><a href="#try">交互：一台立体强度计算器</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一组几何，换客厅还是手机，结论会翻</h2>
+    <p>假设你按人眼瞳距摆相机：基线 6.5 cm，焦距 700 像素，会聚（或后期贴屏）在 2 米，主体站在 1.2 米——比零视差近，应该<strong>出屏</strong>。</p>
+    <p>算下来：相对视差大约 −15.2 像素；单眼画面宽 1920 时，屏幕视差大约 −0.79%。放到客厅 3 米看，教学预算是 −1%～+2%，还在区内。换到手机 0.4 米看，预算收成 −0.5%～+1%，同一 −0.79% 就出区了。</p>
+    <p>几何没变，变的是观看距离带来的舒适松紧。立体强度不只是「跳出来多少像素」，还要问：这几个像素占屏宽百分之几、观众离屏多远。</p>
+    <div class="callout note">
+      <p>计算器不是新理论。它是第 1 篇的 <code>Z ≈ f·B/d</code>、第 2 篇的相对视差与平行/会聚、第 6 篇的屏宽百分比预算，装进同一张表。软件和脚本用同一套数，读到小数位也对得上。</p>
+    </div>
+
+    <h2 id="inputs">每个输入是什么</h2>
+    <p>滑块出现以前，先把每个格子的意思说清楚。</p>
+    <p><strong>基线 B。</strong>左右镜头间距，单位厘米。大约 6～7 cm 接近人眼瞳距；太大近处立体夸张易晕，太小几乎没立体。</p>
+    <p><strong>焦距 f，或水平视场。</strong>本篇焦距用<strong>像素</strong>说，和第 1 篇一样，方便直接和视差像素相除。你也可以拖「视场」：用屏宽反推 <code>f = (W/2) / tan(θ/2)</code>。1920 宽、90° 时 f=960；默认课文组用 f=700，对应更窄一点的视场。</p>
+    <p><strong>目标深度 Z。</strong>你关心的那个点离相机有多远（米）。</p>
+    <p><strong>零视差深度。</strong>平行模式下，它是后期「贴到屏幕」的那一层；会聚模式下，它是两光轴交点。物体比它近 → 出屏；比它远 → 入屏；相等 → 贴屏。</p>
+    <p><strong>屏幕宽 W。</strong>单眼画面有多少像素宽。百分比用它当分母。半宽 SBS 时，记得用<strong>单眼宽</strong>，不要用整帧总宽。</p>
+    <p><strong>观看距离。</strong>眼睛离屏大约多少米。近距手机约 0.4 m，客厅约 3 m。预算在两端之间线性插值——和第 6 篇完全同一套。</p>
+    <p>输出这边有五样：</p>
+    <ul>
+      <li>绝对视差 <code>d_物</code>、<code>d_零</code>（像素）</li>
+      <li>相对视差 <code>d_rel</code>（像素；负出屏、正入屏）</li>
+      <li>屏幕视差百分比 <code>p%</code></li>
+      <li>当前观看距离下的舒适预算区间</li>
+      <li>是否落在教学舒适区内，以及出屏/入屏/贴屏判语</li>
+    </ul>
+
+    <h2 id="modes">平行光轴 / 会聚：差别在零视差怎么定</h2>
+    <p><strong>平行光轴</strong>：两台相机朝正前方。几何上无穷远处视差趋近 0。实拍里常靠后期把某一深度平移对齐到屏幕——计算器里把「零视差深度」当成你后期贴屏的那一层（默认 2 m，和第 2 篇示意一致）。</p>
+    <p><strong>会聚光轴</strong>：两台相机略微对向，光轴在场景里某一点相交。交点就是天然零视差。计算器里「零视差深度」就是会聚距离。</p>
+    <p>数学上，两种模式都走：</p>
+    <p class="formula">d<sub>rel</sub> = d<sub>零</sub> − d<sub>物</sub></p>
+    <p>白话：先分别用 <code>d ≈ f·B/Z</code> 算物体处和零视差处的绝对视差，再相减。物体更近 → <code>d_物</code> 更大 → <code>d_rel</code> 为负 → 出屏。页面切换「平行 / 会聚」时，改的是你怎么理解这个零视差深度；同一组数字算出来的相对视差相同。</p>
+    <figure>
+      <img src="assets/figures/ch11_modes.png" alt="左：三种零视差摆法的百分比条；右：同一百分比在客厅与手机预算下的对比">
+      <figcaption>图 11-2　左：零视差搬家，百分比符号跟着换边。右：同一约 −0.79%，客厅 3 m 落在绿带内，手机 0.4 m 预算更窄，橙点出区。</figcaption>
+    </figure>
+
+    <h2 id="formula">公式：从滑块走到判语</h2>
+    <p>第一步，绝对水平视差（第 1、2 篇）：</p>
+    <p class="formula">d ≈ f · B / Z</p>
+    <p>白话：焦距（像素）× 基线（米）÷ 深度（米）。基线滑块是厘米，算的时候先 ÷100。深度越大，视差越小。</p>
+    <p>反查深度（第 1 篇钉死的那条）：</p>
+    <p class="formula">Z ≈ f · B / d</p>
+    <p>白话：已知视差，就能估有多远。计算器读数里会用 <code>d_物</code> 反查，应回到你设的目标深度。</p>
+    <p>相对屏幕的视差：</p>
+    <p class="formula">d<sub>rel</sub> = d<sub>零</sub> − d<sub>物</sub></p>
+    <p>白话：负 = 出屏，正 = 入屏，零 = 贴屏。</p>
+    <p>换成屏宽百分比（第 6 篇）：</p>
+    <p class="formula">p% = (d<sub>rel</sub> / W) × 100</p>
+    <p>白话：相对视差占了单眼画面宽度的百分之几。例：−19.2 px ÷ 1920 × 100 = −1%。</p>
+    <p>舒适预算（教学锚，与第 6 篇相同）：</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>场景</th>
+            <th>观看距离</th>
+            <th>出屏（负）</th>
+            <th>入屏（正）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>近距手机</td>
+            <td>0.4 m</td>
+            <td>−0.5%</td>
+            <td>+1.0%</td>
+          </tr>
+          <tr>
+            <td>客厅电视</td>
+            <td>3 m</td>
+            <td>−1.0%</td>
+            <td>+2.0%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>中间距离线性插值。落在 <code>[出屏下限, 入屏上限]</code> 内 → 判「在区内」；否则「出区」。出屏永远比入屏更紧。</p>
+    <p>若你拖的是视场而不是焦距：</p>
+    <p class="formula">f = (W / 2) / tan(θ / 2)</p>
+    <p>白话：半宽除以半角的正切。θ 先换成弧度。1920 宽、90° → f=960。</p>
+
+    <h2 id="default">默认打开：会聚 2 m、物体 1.2 m</h2>
+    <p>打开计算器，什么都别改。这组数和脚本自检锁定相同：</p>
+    <ul>
+      <li>基线 6.5 cm，焦距 700 px，会聚/零视差 2 m，物体 1.2 m，屏宽 1920，观看 3 m（客厅）。</li>
+      <li><code>d_物</code> = 700×0.065/1.2 ≈ <strong>37.92</strong> px。</li>
+      <li><code>d_零</code> = 700×0.065/2.0 = <strong>22.75</strong> px。</li>
+      <li><code>d_rel</code> ≈ <strong>−15.17</strong> px（出屏）。</li>
+      <li><code>p%</code> ≈ <strong>−0.790%</strong>。</li>
+      <li>客厅预算 [−1%, +2%] → <strong>落在舒适区内</strong>。同一几何换手机 0.4 m → <strong>出区</strong>。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch11_default.png" alt="默认会聚几何与读数卡：相对视差约负15像素，百分比约负0.79，客厅在区内">
+      <figcaption>图 11-1　默认会聚示意与读数卡。物体在零视差前方 → 出屏；客厅档仍在教学预算内。</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/figures/ch11_sweep.png" alt="左：基线扫过时百分比曲线；右：物体深度扫过时百分比曲线，绿带为客厅预算">
+      <figcaption>图 11-3　左：基线开大，出屏百分比更负，容易撞破绿带。右：物体穿过 2 m 零视差时，符号从负翻正。绿带是客厅 [−1%, +2%]。</figcaption>
+    </figure>
+
+    <h2 id="presets">三个预设：贴屏、夸张基线、手机档</h2>
+    <p>计算器上方有三个按钮，一键跳到常见对照：</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>预设</th>
+            <th>改了什么</th>
+            <th>大约 p%</th>
+            <th>判语</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>默认会聚</td>
+            <td>B=6.5，Z=1.2，零=2，客厅 3 m</td>
+            <td>约 −0.79%</td>
+            <td>出屏 · 区内</td>
+          </tr>
+          <tr>
+            <td>贴屏主体</td>
+            <td>物体改成 2 m（等于零视差）</td>
+            <td>约 0%</td>
+            <td>贴屏 · 区内</td>
+          </tr>
+          <tr>
+            <td>夸张基线</td>
+            <td>基线 14 cm，其余同默认</td>
+            <td>约 −1.70%</td>
+            <td>出屏 · 出区</td>
+          </tr>
+          <tr>
+            <td>手机近距</td>
+            <td>几何同默认，观看改 0.4 m</td>
+            <td>约 −0.79%</td>
+            <td>出屏 · 出区</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>「夸张基线」和「手机近距」都会出区，但原因不同：一个是几何视差太大，一个是预算收太紧。拖滑块时盯住读数里的「原因」那句话。</p>
+
+    <h2 id="try">交互：一台立体强度计算器</h2>
+    <p>先读完公式再拖。默认应约：d_rel −15.17 px，p% −0.790%，出屏，客厅在区内。可切换平行/会聚（文案变，数字在相同零视差深度下不变）。焦距与视场联动：改一个，另一个跟着反推。</p>
+    <div class="playground">
+      <div class="actions" aria-label="预设">
+        <button type="button" id="preset-default" class="primary">默认会聚</button>
+        <button type="button" id="preset-flat">贴屏主体</button>
+        <button type="button" id="preset-wide">夸张基线</button>
+        <button type="button" id="preset-phone">手机近距</button>
+      </div>
+      <canvas id="calc-demo" class="demo stack" width="840" height="440" aria-label="立体强度计算器：顶视与舒适带"></canvas>
+      <p style="margin: 8px 0 4px; font-size: 0.95rem; color: var(--muted);">拍摄假设（点一下）</p>
+      <div class="actions" aria-label="模式">
+        <button type="button" id="mode-parallel">平行光轴</button>
+        <button type="button" id="mode-converge" class="primary">会聚到某距离</button>
+      </div>
+      <div class="controls">
+        <label for="baseline">基线（cm）</label>
+        <input id="baseline" type="range" min="3" max="14" step="0.1" value="6.5">
+        <output id="baseline-out" for="baseline">6.5</output>
+
+        <label for="focal">焦距（px）</label>
+        <input id="focal" type="range" min="300" max="1600" step="10" value="700">
+        <output id="focal-out" for="focal">700</output>
+
+        <label for="fov">水平视场（°）</label>
+        <input id="fov" type="range" min="40" max="120" step="0.5" value="90">
+        <output id="fov-out" for="fov">90°</output>
+
+        <label for="object">目标深度（m）</label>
+        <input id="object" type="range" min="0.5" max="8" step="0.05" value="1.2">
+        <output id="object-out" for="object">1.20</output>
+
+        <label for="zero">零视差深度（m）</label>
+        <input id="zero" type="range" min="0.5" max="8" step="0.05" value="2.0">
+        <output id="zero-out" for="zero">2.00</output>
+
+        <label for="screen">屏幕宽（px）</label>
+        <input id="screen" type="range" min="640" max="3840" step="8" value="1920">
+        <output id="screen-out" for="screen">1920</output>
+
+        <label for="view">观看距离（m）</label>
+        <input id="view" type="range" min="0.3" max="5" step="0.05" value="3.0">
+        <output id="view-out" for="view">3.00</output>
+      </div>
+      <p class="readout" id="calc-readout" aria-live="polite">拖动滑块或点预设后，这里给出全部读数。</p>
+    </div>
+    <p>建议自己试这几下：</p>
+    <ul>
+      <li>点「贴屏主体」。p% 应接近 0，判贴屏、区内。</li>
+      <li>点「夸张基线」。p% 大约 −1.70%，客厅档出区——基线开太大。</li>
+      <li>回到「默认会聚」，再点「手机近距」。几何不变，预算变窄，同一 −0.79% 出区。</li>
+      <li>把目标深度拖过零视差：符号从负翻正，出屏变入屏。</li>
+      <li>只拖视场：焦距会跟着变；只拖焦距：视场跟着变。屏宽变大时，同一像素视差的百分比变小。</li>
+    </ul>
+    <div class="callout note">
+      <p>半宽左右包装时，单眼宽只有文件总宽的一半。计算器里的「屏幕宽」请填单眼宽，否则百分比会被低估，舒适账会算错。</p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 3D视频
+$env:MPLCONFIGDIR="d:\demo\study_note\3D视频\.mpl-cache"
+.venv\Scripts\python.exe code\ch11_calculator.py</code></pre>
+      <p>会重画 <code>ch11_default.png</code>、<code>ch11_modes.png</code>、<code>ch11_sweep.png</code>，以及你的 <code>ch11_my_calc.png</code>。结尾打印默认读数，并出现「自检通过」。自检锁住的数和页面默认、第 1/2/6 篇公式一致。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch11_calculator.py"><code>code/ch11_calculator.py</code></a>，只改文件顶部「改这里」里的数。模式填 <code>parallel</code> 或 <code>converge</code>。课文那三张对照图仍用固定参数，不跟这些数走。</p>
+    <figure>
+      <img src="assets/figures/ch11_my_calc.png" alt="改这里默认与页面相同：会聚、相对视差约负15、客厅在区内">
+      <figcaption>图 11-4　改这里的默认，和页面打开时相同。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认，先跑一次。应看到 d_rel≈−15.17、p%≈−0.79、客厅在区内。对照图 11-1。</li>
+        <li>把 <code>MY_OBJECT_M</code> 改成 <code>2.0</code>（等于零视差）。相对视差应接近 0，判贴屏。</li>
+        <li>改回 1.2，把 <code>MY_BASELINE_CM</code> 改成 <code>14</code>。p% 更负，客厅档应出区。</li>
+        <li>基线改回 6.5，把 <code>MY_VIEW_DIST_M</code> 改成 <code>0.4</code>。同一几何在手机档应出区。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 页面刚打开、什么都没改，相对视差大约多少像素？p% 大约多少？客厅档在不在区内？</summary>
+      <p>d_rel ≈ −15.17 px，p% ≈ −0.790%。负号表示出屏。客厅 3 m 预算 [−1%, +2%]，落在区内。同一几何换手机 0.4 m 会出区。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 公式 Z ≈ f·B/d 和 d ≈ f·B/Z 是什么关系？单位怎么配对？</summary>
+      <p>互为反函数：已知视差估深度，或已知深度算视差。B、Z 用米；f、d 用像素。基线若是厘米，先 ÷100 再乘。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 平行光轴和会聚光轴，在本计算器里零视差深度分别代表什么？相对视差公式是哪一条？</summary>
+      <p>平行：后期贴到屏幕的那一层深度。会聚：两光轴交点距离。都用 d_rel = d_零 − d_物；近负（出屏）、远正（入屏）。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 为什么「夸张基线 14 cm」和「手机近距」都会出区，原因一样吗？</summary>
+      <p>不一样。夸张基线：几何视差变大，p% 本身更负（约 −1.70%），撞破客厅 −1% 下限。手机近距：p% 仍约 −0.79%，但预算收到 −0.5%，所以出区。一个改分子，一个改门框。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 屏幕宽从 1920 改成 3840，同一 d_rel=−15.17，p% 怎么变？舒适账为什么要填单眼宽？</summary>
+      <p>p% = d_rel/W×100，分母翻倍，百分比大约减半（约 −0.395%），更不容易出区。半宽 SBS 时单眼只有一半像素，若误填总宽，会把百分比算小，假安全。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>没有下一篇了。这是「3D 视频 · 双目立体」的最后一页。视差从哪来、基线怎么摆、舒适区怎么量，最后都回到同一台计算器：改数字，看出屏还是入屏，看有没有越教学预算。</p>
+    <p>若某一条公式想不起来怎么来的，回到目录，从第 1、2、6 篇再走一遍。</p>
+    <p><a href="index.html">回到目录 · 3D 视频</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="10-vr-stereo.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="index.html">目录</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fffdf8";
+      var PEACH = "#fde8df";
+      var MINT = "#e5f3f1";
+
+      var NEAR_D = 0.4;
+      var FAR_D = 3.0;
+      var NEAR_NEG = -0.5;
+      var NEAR_POS = 1.0;
+      var FAR_NEG = -1.0;
+      var FAR_POS = 2.0;
+
+      var canvas = document.getElementById("calc-demo");
+      var baselineEl = document.getElementById("baseline");
+      var focalEl = document.getElementById("focal");
+      var fovEl = document.getElementById("fov");
+      var objectEl = document.getElementById("object");
+      var zeroEl = document.getElementById("zero");
+      var screenEl = document.getElementById("screen");
+      var viewEl = document.getElementById("view");
+      var readout = document.getElementById("calc-readout");
+
+      var mode = "converge";
+      var syncing = false;
+
+      var modeParallelBtn = document.getElementById("mode-parallel");
+      var modeConvergeBtn = document.getElementById("mode-converge");
+      var presetBtns = {
+        def: document.getElementById("preset-default"),
+        flat: document.getElementById("preset-flat"),
+        wide: document.getElementById("preset-wide"),
+        phone: document.getElementById("preset-phone")
+      };
+
+      function comfortLimits(dist) {
+        var t;
+        if (dist <= NEAR_D) t = 0;
+        else if (dist >= FAR_D) t = 1;
+        else t = (dist - NEAR_D) / (FAR_D - NEAR_D);
+        return {
+          neg: NEAR_NEG + t * (FAR_NEG - NEAR_NEG),
+          pos: NEAR_POS + t * (FAR_POS - NEAR_POS)
+        };
+      }
+
+      function focalFromFov(screenW, fovDeg) {
+        var half = (fovDeg / 2) * Math.PI / 180;
+        return (screenW / 2) / Math.tan(half);
+      }
+
+      function fovFromFocal(screenW, focal) {
+        return 2 * Math.atan((screenW / 2) / focal) * 180 / Math.PI;
+      }
+
+      function disparityAbs(focal, baselineCm, depthM) {
+        return focal * (baselineCm / 100) / depthM;
+      }
+
+      function compute(baselineCm, focal, objectM, zeroM, screenW, viewDist) {
+        var dObj = disparityAbs(focal, baselineCm, objectM);
+        var dZero = disparityAbs(focal, baselineCm, zeroM);
+        var dRel = dZero - dObj;
+        var pct = 100 * dRel / screenW;
+        var lim = comfortLimits(viewDist);
+        var ok = pct >= lim.neg && pct <= lim.pos;
+        var side;
+        if (objectM < zeroM - 1e-9) side = "出屏";
+        else if (objectM > zeroM + 1e-9) side = "入屏";
+        else side = "贴屏";
+        var zCheck = focal * (baselineCm / 100) / dObj;
+        var fov = fovFromFocal(screenW, focal);
+        return {
+          dObj: dObj,
+          dZero: dZero,
+          dRel: dRel,
+          pct: pct,
+          lim: lim,
+          ok: ok,
+          side: side,
+          zCheck: zCheck,
+          fov: fov
+        };
+      }
+
+      function setActivePreset(key) {
+        Object.keys(presetBtns).forEach(function (k) {
+          if (presetBtns[k]) {
+            presetBtns[k].classList.toggle("primary", k === key);
+          }
+        });
+      }
+
+      function setMode(m) {
+        mode = m;
+        modeParallelBtn.classList.toggle("primary", m === "parallel");
+        modeConvergeBtn.classList.toggle("primary", m === "converge");
+        render();
+      }
+
+      function applyPreset(name) {
+        syncing = true;
+        if (name === "def") {
+          baselineEl.value = 6.5;
+          focalEl.value = 700;
+          objectEl.value = 1.2;
+          zeroEl.value = 2.0;
+          screenEl.value = 1920;
+          viewEl.value = 3.0;
+          mode = "converge";
+        } else if (name === "flat") {
+          baselineEl.value = 6.5;
+          focalEl.value = 700;
+          objectEl.value = 2.0;
+          zeroEl.value = 2.0;
+          screenEl.value = 1920;
+          viewEl.value = 3.0;
+          mode = "converge";
+        } else if (name === "wide") {
+          baselineEl.value = 14;
+          focalEl.value = 700;
+          objectEl.value = 1.2;
+          zeroEl.value = 2.0;
+          screenEl.value = 1920;
+          viewEl.value = 3.0;
+          mode = "converge";
+        } else if (name === "phone") {
+          baselineEl.value = 6.5;
+          focalEl.value = 700;
+          objectEl.value = 1.2;
+          zeroEl.value = 2.0;
+          screenEl.value = 1920;
+          viewEl.value = 0.4;
+          mode = "converge";
+        }
+        var fov = fovFromFocal(parseFloat(screenEl.value), parseFloat(focalEl.value));
+        fovEl.value = Math.max(40, Math.min(120, fov));
+        syncing = false;
+        setActivePreset(name);
+        modeParallelBtn.classList.toggle("primary", mode === "parallel");
+        modeConvergeBtn.classList.toggle("primary", mode === "converge");
+        render();
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 440;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        var rr = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rr);
+        ctx.arcTo(x + w, y + h, x, y + h, rr);
+        ctx.arcTo(x, y + h, x, y, rr);
+        ctx.arcTo(x, y, x + w, y, rr);
+        ctx.closePath();
+      }
+
+      function draw(r, baselineCm, objectM, zeroM, viewDist) {
+        var s = surface(canvas);
+        var ctx = s.ctx;
+        var W = s.width;
+        var H = s.height;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        var modeCn = mode === "parallel" ? "平行 · 零视差=后期贴屏" : "会聚 · 零视差=光轴交点";
+        ctx.fillText("立体强度计算器　" + modeCn, 20, 28);
+
+        // 左：顶视
+        var leftW = W * 0.46;
+        var pad = 24;
+        var maxZ = Math.max(objectM, zeroM, 2.5) * 1.15;
+        var bHalf = (baselineCm / 100) / 2;
+        var xScale = (leftW - 80) / Math.max(0.4, bHalf * 4 + 0.2);
+        var yScale = (H - 90) / maxZ;
+        function tx(x) { return 40 + leftW / 2 + x * xScale; }
+        function ty(z) { return H - 40 - z * yScale; }
+
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pad, 48);
+        ctx.lineTo(pad, H - 28);
+        ctx.lineTo(leftW - 8, H - 28);
+        ctx.stroke();
+
+        // 光轴
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = WAVE;
+        ctx.beginPath();
+        ctx.moveTo(tx(-bHalf), ty(0));
+        ctx.lineTo(tx(0), ty(zeroM));
+        ctx.stroke();
+        ctx.strokeStyle = TEAL;
+        ctx.beginPath();
+        ctx.moveTo(tx(bHalf), ty(0));
+        ctx.lineTo(tx(0), ty(zeroM));
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 零视差线
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(pad + 10, ty(zeroM));
+        ctx.lineTo(leftW - 16, ty(zeroM));
+        ctx.stroke();
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("零 " + zeroM.toFixed(2) + " m", pad + 12, ty(zeroM) - 8);
+
+        // 相机
+        ctx.fillStyle = WAVE;
+        ctx.beginPath();
+        ctx.arc(tx(-bHalf), ty(0), 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = TEAL;
+        ctx.beginPath();
+        ctx.arc(tx(bHalf), ty(0), 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = MUTED;
+        ctx.fillText("B=" + baselineCm.toFixed(1) + " cm", tx(0) - 36, ty(0) + 18);
+
+        // 物体
+        ctx.fillStyle = WAVE;
+        ctx.beginPath();
+        ctx.arc(tx(0), ty(objectM), 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = WAVE;
+        ctx.fillText("物体 " + objectM.toFixed(2) + " m", tx(0) + 12, ty(objectM) + 4);
+
+        // 右：舒适带
+        var x0 = leftW + 30;
+        var x1 = W - 30;
+        var axisY = H * 0.55;
+        var minP = -2.5;
+        var maxP = 3.0;
+        function xOf(p) {
+          return x0 + ((p - minP) / (maxP - minP)) * (x1 - x0);
+        }
+
+        var xNeg = xOf(r.lim.neg);
+        var xPos = xOf(r.lim.pos);
+        ctx.fillStyle = MINT;
+        ctx.globalAlpha = 0.9;
+        roundRect(ctx, xNeg, 70, Math.max(4, xPos - xNeg), 200, 10);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 1.5;
+        roundRect(ctx, xNeg, 70, Math.max(4, xPos - xNeg), 200, 10);
+        ctx.stroke();
+
+        // 轴
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x0, axisY);
+        ctx.lineTo(x1, axisY);
+        ctx.stroke();
+
+        // 零线
+        var xZero = xOf(0);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(xZero, 70);
+        ctx.lineTo(xZero, 270);
+        ctx.stroke();
+        ctx.fillStyle = INK;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("0（贴屏）", xZero, 58);
+
+        // 当前点
+        var xPct = xOf(Math.max(minP, Math.min(maxP, r.pct)));
+        ctx.fillStyle = WAVE;
+        ctx.beginPath();
+        ctx.arc(xPct, axisY, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = TEAL;
+        ctx.font = "600 13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText(
+          "预算 [" + r.lim.neg.toFixed(2) + "%, +" + r.lim.pos.toFixed(2) + "%] @ " + viewDist.toFixed(2) + " m",
+          x0,
+          300
+        );
+        ctx.fillStyle = r.ok ? TEAL : WAVE;
+        ctx.font = "700 16px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText(r.ok ? "落在舒适预算内" : "超出教学预算", x0, 326);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("出屏 ←", x0, axisY + 28);
+        ctx.textAlign = "right";
+        ctx.fillText("→ 入屏", x1, axisY + 28);
+        ctx.textAlign = "left";
+
+        // 底部分割
+        ctx.strokeStyle = "#e6dccb";
+        ctx.beginPath();
+        ctx.moveTo(leftW + 8, 48);
+        ctx.lineTo(leftW + 8, H - 28);
+        ctx.stroke();
+      }
+
+      function render() {
+        var baselineCm = parseFloat(baselineEl.value);
+        var focal = parseFloat(focalEl.value);
+        var objectM = parseFloat(objectEl.value);
+        var zeroM = parseFloat(zeroEl.value);
+        var screenW = parseFloat(screenEl.value);
+        var viewDist = parseFloat(viewEl.value);
+
+        document.getElementById("baseline-out").textContent = baselineCm.toFixed(1);
+        document.getElementById("focal-out").textContent = String(Math.round(focal));
+        document.getElementById("fov-out").textContent = parseFloat(fovEl.value).toFixed(1) + "°";
+        document.getElementById("object-out").textContent = objectM.toFixed(2);
+        document.getElementById("zero-out").textContent = zeroM.toFixed(2);
+        document.getElementById("screen-out").textContent = String(Math.round(screenW));
+        document.getElementById("view-out").textContent = viewDist.toFixed(2);
+
+        var r = compute(baselineCm, focal, objectM, zeroM, screenW, viewDist);
+        draw(r, baselineCm, objectM, zeroM, viewDist);
+
+        var zeroLabel = mode === "parallel" ? "后期贴屏深度" : "会聚距离";
+        var reason = "";
+        if (!r.ok) {
+          if (r.pct < r.lim.neg) reason = "出屏百分比超过当前观看距离的预算下限。";
+          else reason = "入屏百分比超过当前观看距离的预算上限。";
+        } else {
+          reason = "相对视差落在教学预算走廊内。";
+        }
+
+        readout.textContent =
+          "模式：" + (mode === "parallel" ? "平行光轴" : "会聚") +
+          "（" + zeroLabel + "=" + zeroM.toFixed(2) + " m）　" +
+          "f=" + Math.round(focal) + " px（≈" + r.fov.toFixed(1) + "°）　" +
+          "B=" + baselineCm.toFixed(1) + " cm　" +
+          "Z物=" + objectM.toFixed(2) + " m　W=" + Math.round(screenW) + "　观看=" + viewDist.toFixed(2) + " m。" +
+          "　d物≈" + r.dObj.toFixed(2) + " px　d零≈" + r.dZero.toFixed(2) + " px　" +
+          "d_rel≈" + r.dRel.toFixed(2) + " px（" + r.side + "）　" +
+          "p%≈" + r.pct.toFixed(3) + "%　" +
+          "预算 [" + r.lim.neg.toFixed(2) + "%, +" + r.lim.pos.toFixed(2) + "%]　" +
+          (r.ok ? "在区内" : "出区") + "。" +
+          "　反查 Z≈" + r.zCheck.toFixed(3) + " m。" +
+          "　" + reason;
+      }
+
+      function onFocalInput() {
+        if (syncing) return;
+        syncing = true;
+        var fov = fovFromFocal(parseFloat(screenEl.value), parseFloat(focalEl.value));
+        fovEl.value = Math.max(40, Math.min(120, fov));
+        syncing = false;
+        setActivePreset(null);
+        render();
+      }
+
+      function onFovInput() {
+        if (syncing) return;
+        syncing = true;
+        var f = focalFromFov(parseFloat(screenEl.value), parseFloat(fovEl.value));
+        focalEl.value = Math.max(300, Math.min(1600, f));
+        syncing = false;
+        setActivePreset(null);
+        render();
+      }
+
+      function onScreenInput() {
+        if (syncing) return;
+        syncing = true;
+        // 保持当前焦距，刷新视场读数
+        var fov = fovFromFocal(parseFloat(screenEl.value), parseFloat(focalEl.value));
+        fovEl.value = Math.max(40, Math.min(120, fov));
+        syncing = false;
+        setActivePreset(null);
+        render();
+      }
+
+      function onGeneric() {
+        setActivePreset(null);
+        render();
+      }
+
+      baselineEl.addEventListener("input", onGeneric);
+      objectEl.addEventListener("input", onGeneric);
+      zeroEl.addEventListener("input", onGeneric);
+      viewEl.addEventListener("input", onGeneric);
+      focalEl.addEventListener("input", onFocalInput);
+      fovEl.addEventListener("input", onFovInput);
+      screenEl.addEventListener("input", onScreenInput);
+
+      modeParallelBtn.addEventListener("click", function () { setMode("parallel"); setActivePreset(null); });
+      modeConvergeBtn.addEventListener("click", function () { setMode("converge"); setActivePreset(null); });
+      presetBtns.def.addEventListener("click", function () { applyPreset("def"); });
+      presetBtns.flat.addEventListener("click", function () { applyPreset("flat"); });
+      presetBtns.wide.addEventListener("click", function () { applyPreset("wide"); });
+      presetBtns.phone.addEventListener("click", function () { applyPreset("phone"); });
+
+      window.addEventListener("resize", render);
+
+      // 初始化：用默认焦距反推视场，再渲染
+      syncing = true;
+      fovEl.value = Math.max(40, Math.min(120, fovFromFocal(1920, 700)));
+      syncing = false;
+      setActivePreset("def");
+      render();
+    })();
+  </script>
+</body>
+</html>

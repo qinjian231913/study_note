@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 1 篇 · 视差：同一点在左右图里差了多少</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        3D 视频 · 双目立体
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="00-one-eye.html">上一篇</a>
+        <a href="01-disparity.html" aria-current="page">第 1 篇</a>
+        <a href="02-baseline.html">第 2 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 1 篇 · 差几个像素 · 约 45 分钟</p>
+    <h1>视差：同一点在左右图里差了多少</h1>
+    <p class="lede">第 0 篇说过：立体视频主要在复制「双眼视差」这把尺子。这一篇把尺子钉死——同一个世界点，在左图和右图里水平差了几个像素；差得多就是近，差得少就是远。先会数像素，再谈完整标定。</p>
+    <div class="meta">
+      <span class="pill">先读：第 0 篇有感觉更好</span>
+      <span class="pill">下一篇：基线与会聚怎么摆</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#phenomenon">现象：同一点，左右图对不齐</a></li>
+        <li><a href="#define">白话：水平视差就是「差几个像素」</a></li>
+        <li><a href="#nearfar">近处差得多，远处差得少</a></li>
+        <li><a href="#geometry">俯视一眼：三角形怎么变成除法</a></li>
+        <li><a href="#formula">公式：Z ≈ f · B / d</a></li>
+        <li><a href="#try">交互：拖右图，对齐同一个点</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="phenomenon">现象：同一点，左右图对不齐</h2>
+    <p>拿两只眼睛（或两台并排的相机）同时看桌上的杯子。闭上右眼，用左手指头对准杯子边缘在「左眼画面」里的位置；再闭上左眼睁开右眼——指头往往要挪一下，才能重新对准同一条边缘。</p>
+    <p>你挪的那一小段，就是<strong>视差</strong>在生活里的样子：同一个点，在左右两幅图里不在同一列像素上。</p>
+    <p>立体片源干的事，就是把这种「对不齐」录下来：左眼一路、右眼一路。大脑（或算法）拿这个差当尺子，估远近。平面视频只有一路，就没有这把尺子；透视、遮挡、运动视差还在，但「双眼差几个像素」没有了。</p>
+    <div class="callout note">
+      <p>这一篇只盯<strong>水平方向</strong>的差。上下若也对不齐，那是垂直视差——通常来自相机歪了或没校好，观看会难受。第 2 篇会专门说。先假设两路已经摆正，只剩左右错位。</p>
+    </div>
+
+    <h2 id="define">白话：水平视差就是「差几个像素」</h2>
+    <p>把左图、右图叠在脑子里比一比。找到<strong>同一个</strong>世界点（杯沿、鼻尖、路灯）：</p>
+    <ul>
+      <li>它在左图的列坐标叫 <code>x<sub>L</sub></code>（从左往右数第几个像素）；</li>
+      <li>在右图的列坐标叫 <code>x<sub>R</sub></code>。</li>
+    </ul>
+    <p>定义这一篇的<strong>水平视差</strong>：</p>
+    <p class="formula">d = x<sub>L</sub> − x<sub>R</sub>（单位：像素）</p>
+    <p>白话：左图里偏右多少、右图里偏左多少，两者相减，就是差了几个格子。平行摆放、看前方时，近处的点常常是 <code>x<sub>R</sub></code> 比 <code>x<sub>L</sub></code> 小一点，所以 <code>d</code> 是正的——你可以把正负先当成「符号约定」，先把「差的绝对值」看明白。</p>
+    <p>数视差不需要先会标定整台双目系统。你只要会在两幅图上指出「这是同一个点」，再数水平差了几格。完整标定（内参、畸变、旋转）是以后把「像素」换成「真实米」时才要抠的；本篇先钉住直觉。</p>
+
+    <h2 id="nearfar">近处差得多，远处差得少</h2>
+    <p>伸出一根手指放在鼻子前，左右眼交替眨：手指跳得很厉害。再看远处的楼：几乎不怎么跳。这就是<strong>近大远小</strong>的视差——不是楼变小了，而是左右图上的水平错位变小了。</p>
+    <p>立体视频里同一条道理：前景演员的左右错位大，背景山峦的错位小。若整幅图处处错位几乎一样，大脑会觉得「像一张纸贴在某个深度」，立体层次就塌了。</p>
+    <figure>
+      <img src="assets/figures/ch01_stereo_pair.png" alt="左右两幅画面：近处圆、中间方、远处三角，近处水平错位更大">
+      <figcaption>图 1-1　同一场景的左眼 / 右眼示意。近处圆球在右图里挪得更远；远处三角几乎还在原位。标注里的 d 是用本篇固定参数算出来的水平视差（像素）。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>记两句。近 → d 大；远 → d 小。无限远时，理想情况下 d → 0（左右图上那一点落在同一列）。</p>
+    </div>
+
+    <h2 id="geometry">俯视一眼：三角形怎么变成除法</h2>
+    <p>把两台相机从天花板往下看。左镜头 L、右镜头 R，中间隔着一段距离，叫<strong>基线</strong> <code>B</code>（单位用米；人眼瞳距大约 6～7 cm，下一篇细说）。每台相机前方有一块「像平面」，镜头光心到像平面的距离，换算成像素格子后，叫焦距 <code>f</code>（本篇用<strong>像素</strong>当单位，方便和 d 相除）。</p>
+    <p>空间里有一个点 P，离相机平面大约 <code>Z</code> 米远。光线进左相机、进右相机，分别打在像平面的不同位置。这两个成像位置水平差 <code>d</code> 个像素。</p>
+    <p>几何上，这是一对<strong>相似三角形</strong>：真实世界里「基线 B 对着深度 Z」，成像里「视差 d 对着焦距 f」。比例一样，于是：</p>
+    <p class="formula">Z / f ≈ B / d</p>
+    <p>白话：真实有多远，比上镜头有多「长」；大约等于两镜头隔多远，比上成像差几格。交叉一乘，就得到下一节的公式。</p>
+    <figure>
+      <img src="assets/figures/ch01_geometry.png" alt="俯视双目几何：基线 B、焦距 f、近点与远点的视差条">
+      <figcaption>图 1-2　俯视示意。L / R 是左右镜头，中间是基线 B；前方短线是像平面，旁注焦距 f。近点 P 的视差条长，远点 Q 的视差条短。底部写出相似三角形关系。</figcaption>
+    </figure>
+    <p>先别被「标定」吓到。这里的 f、B 可以想成「暂时已知的两个旋钮」：镜头有多「长」、两机隔多远。你量出 d，就能估 Z。旋钮怎么精确测，是双目标定课的事；立体片「拍的时候」通常已经把它们固定住了。</p>
+
+    <h2 id="formula">公式：Z ≈ f · B / d</h2>
+    <p>把上一节的比例整理一下：</p>
+    <p class="formula">Z ≈ f · B / d</p>
+    <p>白话：</p>
+    <ul>
+      <li><code>Z</code>：那个点离相机有多远（米）；</li>
+      <li><code>f</code>：焦距，换成像素后的数；</li>
+      <li><code>B</code>：左右镜头间距（米）；</li>
+      <li><code>d</code>：水平视差（像素）。</li>
+    </ul>
+    <p>分子是「镜头有多长 × 两眼隔多远」，分母是「差了几个像素」。分母越大（视差越大），商越小——点越近。分母越小，商越大——点越远。</p>
+    <p>用本篇课文锁定的数试算（和脚本、曲线图一致）：</p>
+    <ul>
+      <li><code>f = 700</code> 像素，<code>B = 0.065</code> 米（6.5 cm）；</li>
+      <li>若某点 <code>d = 45.5</code> 像素，则 <code>Z ≈ 700 × 0.065 / 45.5 ≈ 1.0</code> 米；</li>
+      <li>若 <code>d</code> 减半到约 22.75，则 <code>Z</code> 大约翻倍到 2 米。</li>
+    </ul>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>深度 Z</th>
+            <th class="num">视差 d（像素）</th>
+            <th>直觉</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1 m</td>
+            <td class="num">45.5</td>
+            <td>很近，左右跳得明显</td>
+          </tr>
+          <tr>
+            <td>2 m</td>
+            <td class="num">22.75</td>
+            <td>中近景</td>
+          </tr>
+          <tr>
+            <td>4 m</td>
+            <td class="num">11.375</td>
+            <td>再远一点，差变小</td>
+          </tr>
+          <tr>
+            <td>8 m</td>
+            <td class="num">5.6875</td>
+            <td>更远，几乎要贴齐</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <figure>
+      <img src="assets/figures/ch01_depth_curve.png" alt="深度随视差增大而减小的曲线，标出 1、2、4、8 米四个点">
+      <figcaption>图 1-3　Z = f·B / d 画出来是一条「越往右越矮」的曲线。横轴是视差像素，纵轴是深度米。四个橙点对应上表。d 减半，Z 大约翻倍。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>单位要配对：<code>B</code> 和 <code>Z</code> 都用米；<code>f</code> 和 <code>d</code> 都用像素。不要把「毫米焦距」直接和「像素视差」相除——要先把焦距换到像素（或反过来把视差换到米），本篇统一走「像素版 f」这条最省事的路。</p>
+    </div>
+
+    <h2 id="try">交互：拖右图，对齐同一个点</h2>
+    <p>下面左边是左眼画面，右边是右眼画面（同一场景，但物体按深度做了水平错位）。先点选一个物体，再拖「右图水平偏移」滑块：当你把右图里的标记挪到和左图标记上下对齐时，滑块读数就是该物体的水平视差 <code>d</code>。</p>
+    <p>换近 / 中 / 远三个物体试：近的要对齐，需要挪得更多；远的只挪一点点就齐了。读数区会用 <code>Z ≈ f·B / d</code> 反算深度，和「真相深度」对照。</p>
+    <div class="playground">
+      <canvas id="disp-demo" class="demo stack" width="840" height="420" aria-label="左右图对齐视差演示"></canvas>
+      <div class="actions">
+        <button type="button" data-obj="near" id="btn-near">选近处圆</button>
+        <button type="button" data-obj="mid" id="btn-mid">选中间方</button>
+        <button type="button" data-obj="far" id="btn-far">选远处三角</button>
+        <button type="button" id="btn-reset">偏移归零</button>
+      </div>
+      <div class="controls">
+        <label for="shift-px">右图水平偏移（像素）</label>
+        <input id="shift-px" type="range" min="0" max="80" step="0.5" value="0">
+        <output id="shift-out" for="shift-px">0</output>
+      </div>
+      <div class="controls">
+        <label for="focal-px">焦距 f（像素）</label>
+        <input id="focal-px" type="range" min="400" max="1000" step="10" value="700">
+        <output id="focal-out" for="focal-px">700</output>
+      </div>
+      <div class="controls">
+        <label for="base-cm">基线 B（厘米）</label>
+        <input id="base-cm" type="range" min="3" max="12" step="0.5" value="6.5">
+        <output id="base-out" for="base-cm">6.5</output>
+      </div>
+      <p class="readout" id="disp-readout" aria-live="polite"></p>
+    </div>
+    <p>对齐成功时，读数会提示「对齐了」。这时你拖的偏移量，就是这个点的 <code>d</code>。改焦距或基线，场景里的「真实视差」会跟着变——因为几何上 <code>d = f·B / Z</code>，旋钮拧大，同样深度的点在图上差得更多。</p>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 3D视频
+$env:MPLCONFIGDIR="d:\demo\study_note\3D视频\.mpl-cache"
+.\.venv\Scripts\python.exe code\ch01_disparity.py</code></pre>
+      <p>在「3D视频」文件夹里运行。会重画课文图 <code>ch01_stereo_pair.png</code>、<code>ch01_geometry.png</code>、<code>ch01_depth_curve.png</code>，以及你的 <code>ch01_my_depth.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch01_disparity.py"><code>code/ch01_disparity.py</code></a>，只改文件顶部「改这里」里面的三个数。课文三张图不会跟着变。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_FOCAL_PX = 700</code>、<code>MY_BASELINE_M = 0.065</code>，把 <code>MY_DEPTH_M</code> 改成 <code>1.0</code> 再运行。看 <code>ch01_my_depth.png</code>：视差条较长，d 应接近 45.5 像素。</li>
+        <li>改成 <code>MY_DEPTH_M = 4.0</code>。视差大约变成原来的四分之一（约 11.4 像素），曲线上的点往左上走。</li>
+        <li>把深度改回 <code>2.0</code>，把 <code>MY_BASELINE_M</code> 改成 <code>0.13</code>（基线翻倍）。同样 2 米远，视差应大约翻倍。想一想：立体感会更「夸张」——下一篇专门谈基线。</li>
+        <li>改完练习后，把三个数改回你喜欢的默认值（或教材默认 700 / 0.065 / 2.0）。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 水平视差 d 在说什么？单位是什么？</summary>
+      <p>同一个世界点在左图和右图里的水平位置差，d = x<sub>L</sub> − x<sub>R</sub>。单位是像素（格子个数）。先数差几格，再谈换算成米。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 为什么近处物体的视差通常比远处大？</summary>
+      <p>两只眼睛（或两台相机）隔开一段基线。近处点对左右镜头的张角更大，投影到像平面上的水平错位就更大。远处张角变小，错位变小；无限远时理想视差趋近 0。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 公式 Z ≈ f·B / d 里，d 减半时 Z 大概怎样变？</summary>
+      <p>分母减半，深度大约翻倍。例如同档 f、B 下，2 m 处的视差约为 1 m 处的一半。曲线上就是「越往左（d 小）越高（Z 大）」。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 为什么本篇把焦距 f 也说成「像素」？</summary>
+      <p>为了和视差 d（像素）直接相除。B、Z 用米；f、d 用像素，单位成对。若手里只有毫米焦距，要先换到像素（或把视差换到米），不能混着除。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 这一篇为什么不先讲完整双目标定？</summary>
+      <p>标定要同时搞清内参、畸变、左右相对姿态，步骤多，容易淹没「视差是什么」。本篇先钉住：差几个像素 ↔ 有多远（Z ≈ f·B / d）。摆相机、消垂直视差，放到第 2 篇。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>视差这把尺子，尺子两脚的间距就是基线。基线接近人眼瞳距时，立体感比较「真」；拉太开会夸张、也容易不舒服。下一篇看两台相机怎么摆、光轴平行还是会聚、零视差落在哪。</p>
+    <p><a href="02-baseline.html">第 2 篇 · 基线与会聚：两台相机怎么摆</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="00-one-eye.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="02-baseline.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fffdf8";
+      var PEACH = "#fde8df";
+      var MINT = "#e5f3f1";
+
+      var canvas = document.getElementById("disp-demo");
+      var ctx = canvas.getContext("2d");
+      var shiftEl = document.getElementById("shift-px");
+      var shiftOut = document.getElementById("shift-out");
+      var focalEl = document.getElementById("focal-px");
+      var focalOut = document.getElementById("focal-out");
+      var baseEl = document.getElementById("base-cm");
+      var baseOut = document.getElementById("base-out");
+      var readout = document.getElementById("disp-readout");
+
+      // 真相深度（米），几何用 d = f*B/Z
+      var OBJECTS = {
+        near: { name: "近处圆", z: 1.0, color: WAVE, shape: "circle", xLeft: 95 },
+        mid: { name: "中间方", z: 2.5, color: TEAL, shape: "square", xLeft: 190 },
+        far: { name: "远处三角", z: 6.0, color: MUTED, shape: "tri", xLeft: 285 }
+      };
+      var current = "near";
+
+      function disparity(f, bM, z) {
+        return (f * bM) / z;
+      }
+
+      function drawShape(c, shape, x, y, color, selected) {
+        c.save();
+        c.fillStyle = color;
+        c.strokeStyle = selected ? INK : color;
+        c.lineWidth = selected ? 3 : 1.5;
+        if (shape === "circle") {
+          c.beginPath();
+          c.arc(x, y, 22, 0, Math.PI * 2);
+          c.fill();
+          c.stroke();
+        } else if (shape === "square") {
+          c.fillRect(x - 18, y - 18, 36, 36);
+          c.strokeRect(x - 18, y - 18, 36, 36);
+        } else {
+          c.beginPath();
+          c.moveTo(x, y - 22);
+          c.lineTo(x + 20, y + 18);
+          c.lineTo(x - 20, y + 18);
+          c.closePath();
+          c.fill();
+          c.stroke();
+        }
+        c.restore();
+      }
+
+      function drawPanel(c, x0, y0, w, h, title, color, shift, f, bM, selKey) {
+        c.save();
+        c.beginPath();
+        c.rect(x0, y0, w, h);
+        c.clip();
+
+        // 天空 / 地面
+        c.fillStyle = "#eef4f6";
+        c.fillRect(x0, y0, w, h * 0.62);
+        c.fillStyle = "#efe6d6";
+        c.fillRect(x0, y0 + h * 0.62, w, h * 0.38);
+        c.strokeStyle = MUTED;
+        c.globalAlpha = 0.35;
+        c.beginPath();
+        c.moveTo(x0, y0 + h * 0.62);
+        c.lineTo(x0 + w, y0 + h * 0.62);
+        c.stroke();
+        c.globalAlpha = 1;
+
+        var groundY = y0 + h * 0.62;
+        Object.keys(OBJECTS).forEach(function (key) {
+          var o = OBJECTS[key];
+          var d = disparity(f, bM, o.z);
+          var x = x0 + o.xLeft - (shift ? d : 0);
+          // 远的略高、略小一点，增加层次感
+          var y = groundY - 36 - (o.z > 4 ? 18 : o.z > 2 ? 8 : 0);
+          drawShape(c, o.shape, x, y, o.color, key === selKey);
+
+          // 十字标记：只给当前选中的物体
+          if (key === selKey) {
+            c.strokeStyle = INK;
+            c.lineWidth = 1.4;
+            c.beginPath();
+            c.moveTo(x - 28, y);
+            c.lineTo(x + 28, y);
+            c.moveTo(x, y - 28);
+            c.lineTo(x, y + 28);
+            c.stroke();
+            // 虚线垂线，方便左右对齐
+            c.setLineDash([4, 4]);
+            c.strokeStyle = color;
+            c.beginPath();
+            c.moveTo(x, y0 + 8);
+            c.lineTo(x, y0 + h - 8);
+            c.stroke();
+            c.setLineDash([]);
+          }
+        });
+
+        // 边框与标题
+        c.strokeStyle = color;
+        c.lineWidth = 2.5;
+        c.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2);
+        c.fillStyle = color;
+        c.font = "600 15px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        c.fillText(title, x0 + 12, y0 + 22);
+        c.restore();
+      }
+
+      function render() {
+        var f = parseFloat(focalEl.value);
+        var bCm = parseFloat(baseEl.value);
+        var bM = bCm / 100;
+        var shift = parseFloat(shiftEl.value);
+        var o = OBJECTS[current];
+        var trueD = disparity(f, bM, o.z);
+        var zEst = shift > 0.05 ? (f * bM) / shift : Infinity;
+        var aligned = Math.abs(shift - trueD) <= 0.75;
+
+        shiftOut.textContent = shift.toFixed(1);
+        focalOut.textContent = String(f);
+        baseOut.textContent = bCm.toFixed(1);
+
+        // 偏移滑块上限随当前最大可能视差调整
+        var maxD = disparity(f, bM, 0.8);
+        var newMax = Math.min(120, Math.ceil(maxD + 5));
+        if (parseFloat(shiftEl.max) !== newMax) {
+          shiftEl.max = String(newMax);
+          if (shift > newMax) {
+            shiftEl.value = String(newMax);
+            shift = newMax;
+          }
+        }
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        var panelW = 390;
+        var panelH = 320;
+        var y0 = 48;
+        drawPanel(ctx, 20, y0, panelW, panelH, "左眼（不动）", WAVE, false, f, bM, current);
+        // 右图：物体按真实视差已经偏左；用户再整体向右拖 shift 像素来对齐
+        // 实现：先画「已含真实视差」的右图内容，再在内容上叠加用户偏移——
+        // 这里用「绘制时 x = xLeft - trueD + shift」：shift 增大时标记往右走，对齐左图。
+        drawPanelRight(ctx, 430, y0, panelW, panelH, "右眼（可偏移）", TEAL, shift, f, bM, current);
+
+        // 顶部说明
+        ctx.fillStyle = INK;
+        ctx.font = "14px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("拖偏移，让左右两条虚线对齐 → 读数就是该点的水平视差 d", 20, 28);
+
+        var msg =
+          "当前选中：" + o.name +
+          "　真相深度 Z = " + o.z.toFixed(1) + " m" +
+          "　真相视差 d = " + trueD.toFixed(2) + " px" +
+          "　你拖的偏移 = " + shift.toFixed(1) + " px";
+        if (aligned) {
+          msg += "　✓ 对齐了！";
+          if (isFinite(zEst)) {
+            msg += "　反算 Z ≈ " + zEst.toFixed(2) + " m";
+          }
+        } else if (shift > 0.05 && isFinite(zEst)) {
+          msg += "　若把偏移当 d，反算 Z ≈ " + zEst.toFixed(2) + " m（尚未对齐）";
+        } else {
+          msg += "　请把右图标记往右拖，直到与左图虚线对齐";
+        }
+        readout.textContent = msg;
+      }
+
+      function drawPanelRight(c, x0, y0, w, h, title, color, shift, f, bM, selKey) {
+        c.save();
+        c.beginPath();
+        c.rect(x0, y0, w, h);
+        c.clip();
+
+        c.fillStyle = "#eef4f6";
+        c.fillRect(x0, y0, w, h * 0.62);
+        c.fillStyle = "#efe6d6";
+        c.fillRect(x0, y0 + h * 0.62, w, h * 0.38);
+        c.strokeStyle = MUTED;
+        c.globalAlpha = 0.35;
+        c.beginPath();
+        c.moveTo(x0, y0 + h * 0.62);
+        c.lineTo(x0 + w, y0 + h * 0.62);
+        c.stroke();
+        c.globalAlpha = 1;
+
+        var groundY = y0 + h * 0.62;
+        Object.keys(OBJECTS).forEach(function (key) {
+          var o = OBJECTS[key];
+          var d = disparity(f, bM, o.z);
+          // 右图自然位置：比左图左移 d；用户偏移 shift 再往右拉回来
+          var x = x0 + o.xLeft - d + shift;
+          var y = groundY - 36 - (o.z > 4 ? 18 : o.z > 2 ? 8 : 0);
+          drawShape(c, o.shape, x, y, o.color, key === selKey);
+
+          if (key === selKey) {
+            c.strokeStyle = INK;
+            c.lineWidth = 1.4;
+            c.beginPath();
+            c.moveTo(x - 28, y);
+            c.lineTo(x + 28, y);
+            c.moveTo(x, y - 28);
+            c.lineTo(x, y + 28);
+            c.stroke();
+            c.setLineDash([4, 4]);
+            c.strokeStyle = color;
+            c.beginPath();
+            c.moveTo(x, y0 + 8);
+            c.lineTo(x, y0 + h - 8);
+            c.stroke();
+            c.setLineDash([]);
+          }
+        });
+
+        c.strokeStyle = color;
+        c.lineWidth = 2.5;
+        c.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2);
+        c.fillStyle = color;
+        c.font = "600 15px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        c.fillText(title, x0 + 12, y0 + 22);
+        c.restore();
+      }
+
+      function setObj(key) {
+        current = key;
+        document.querySelectorAll("[data-obj]").forEach(function (btn) {
+          btn.setAttribute("aria-pressed", btn.getAttribute("data-obj") === key ? "true" : "false");
+        });
+        render();
+      }
+
+      document.querySelectorAll("[data-obj]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          setObj(btn.getAttribute("data-obj"));
+        });
+      });
+      document.getElementById("btn-reset").addEventListener("click", function () {
+        shiftEl.value = "0";
+        render();
+      });
+
+      ["input", "change"].forEach(function (ev) {
+        shiftEl.addEventListener(ev, render);
+        focalEl.addEventListener(ev, render);
+        baseEl.addEventListener(ev, render);
+      });
+
+      setObj("near");
+    })();
+  </script>
+</body>
+</html>

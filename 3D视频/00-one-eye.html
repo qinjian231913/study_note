@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 0 篇 · 闭上一只眼：世界为什么变平</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        3D 视频 · 双目立体
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="index.html">上一篇</a>
+        <a href="00-one-eye.html" aria-current="page">第 0 篇</a>
+        <a href="01-disparity.html">第 1 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 0 篇 · 先建立感觉 · 约 40 分钟</p>
+    <h1>闭上一只眼：世界为什么变平</h1>
+    <p class="lede">先做一件谁都会的实验：看同一间房间，睁两只眼，再闭上一只。世界并没有真的变成一张纸，但「戳出来」的立体感会明显变弱。这一篇先分清大脑用哪些线索猜远近，再钉死一件事——立体视频主要在复制「双眼视差」这一条。</p>
+    <div class="meta">
+      <span class="pill">先读：会睁眼闭眼就行</span>
+      <span class="pill">下一篇：视差差了多少像素</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#exp">现象：闭上一只眼，世界变「平」了吗</a></li>
+        <li><a href="#cues">深度线索：大脑不止用一只尺子</a></li>
+        <li><a href="#stereo">立体视频在复制哪一条</a></li>
+        <li><a href="#formula">公式：视差 ≈ 焦距 × 基线 ÷ 深度</a></li>
+        <li><a href="#try">交互：关一只眼，看近处差多少</a></li>
+        <li><a href="#roadmap">本专题要解决的问题清单</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="exp">现象：闭上一只眼，世界变「平」了吗</h2>
+    <p>现在就试一下。盯着桌角，或盯着伸出的食指：</p>
+    <ul>
+      <li>两只眼睛都睁着：指尖和背景「不在同一张纸上」，指尖更靠前；</li>
+      <li>闭上一只眼：画面仍在，遮挡、大小、透视都还在，但那种「戳出来」的感觉变弱了，像少了一层。</li>
+    </ul>
+    <p>世界没有真的塌成一张照片。你闭上一只眼，路上的车不会突然贴到墙上。大脑还有很多别的办法猜远近。少掉的，主要是<strong>两只眼睛各看到一点点不同画面</strong>带来的那一层立体感。</p>
+    <p>用测量距离打比方。一把卷尺从你胸口拉到墙，能量出「有多远」。若只剩一根线、没有第二根线交叉，就测不准交点在哪儿。一只眼睛像只剩一根线：它能看见「有个点」，却没法单独靠交叉把距离钉死。</p>
+    <figure>
+      <img src="assets/figures/ch00_one_vs_two.png" alt="左图单眼一条视线，右图双眼两条视线在近处夹角更大">
+      <figcaption>图 0-1　左：闭上一只眼，只剩一条视线，远近要靠别的线索猜。右：两只眼睛同时看同一个近点，两条线夹角更大；看远点时夹角更小。大脑用这个差量估远近。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>先记住一句：闭一眼，世界不会变成纯白纸，但会少掉「双眼视差」这一把尺子。立体电影、VR 立体片，本质上是在给左右眼各送一张稍有差别的图，把这把尺子还回来。</p>
+    </div>
+
+    <h2 id="cues">深度线索：大脑不止用一只尺子</h2>
+    <p>大脑猜远近，常用好几条线索。下面五条最常碰到。有的一只眼就够，有的必须两只眼一起上。</p>
+    <figure>
+      <img src="assets/figures/ch00_depth_cues.png" alt="五种深度线索示意：双眼视差、运动视差、遮挡、相对大小、透视">
+      <figcaption>图 0-2　五种常见深度线索。只有最左边的「双眼视差」必须两只眼睛各看一张不同的图；其余几条在普通 2D 照片、2D 电影里本来就会出现。</figcaption>
+    </figure>
+
+    <h3>1. 双眼视差（必须两只眼）</h3>
+    <p>同一个点，落在左眼画面和右眼画面上的位置不完全一样。近处差得多，远处差得少。这个左右位置差，就叫<strong>双眼视差</strong>（常简称视差）。</p>
+    <p>生活里：把一根手指竖在眼前约 30 厘米，交替闭左眼、闭右眼，手指相对背景会左右跳。跳得越凶，说明视差越大，也通常意味着越近。</p>
+
+    <h3>2. 运动视差（一只眼也行）</h3>
+    <p>你侧身走过一排树：近处的树在视野里滑得快，远处的山几乎不动。头或镜头一动，远近物体相对速度不同，也能猜深度。这叫<strong>运动视差</strong>。</p>
+    <p>看电影里跟拍镜头、你自己平移看风景，都在用它。它不需要第二只眼睛，所以普通 2D 视频里也有。</p>
+
+    <h3>3. 遮挡</h3>
+    <p>前面的人挡住后面的桌子，前面的一定更近。一张静静的照片也能看懂。一只眼足够。</p>
+
+    <h3>4. 相对大小</h3>
+    <p>两辆同款车，画面上更大的通常更近。大脑记得「真实大小差不多」，就用成像大小倒推远近。也是一只眼就能用。</p>
+
+    <h3>5. 透视</h3>
+    <p>马路两边的路沿往远处收成一点，铁轨越远越并拢。画家用透视图制造纵深，照片和 2D 电影天天在用。同样不需要第二只眼。</p>
+
+    <div class="callout note">
+      <p>所以：闭上一只眼，遮挡、大小、透视、运动视差都还在，世界不会真的「变成纸片」。变弱的，主要是双眼视差带来的那一层立体感。</p>
+    </div>
+
+    <h2 id="stereo">立体视频在复制哪一条</h2>
+    <p>普通 2D 电影已经把遮挡、大小、透视拍进去了；镜头一动，运动视差也有。观众仍然觉得「少了点立体」，是因为缺了<strong>左右眼各看一张稍有差别的画面</strong>。</p>
+    <p>立体视频（电影院的 3D、VR 里的左右眼缓冲、左右或上下打包的立体片源）主要在做这件事：</p>
+    <ul>
+      <li>给左眼一张图，给右眼另一张图；</li>
+      <li>两张图里，同一个近处物体的左右位置差一截；</li>
+      <li>差多少，大体对应真实世界里两眼间距看那个距离时该有的视差。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch00_what_stereo_copies.png" alt="左侧列出 2D 已有线索，右侧强调立体视频主要复制双眼视差">
+      <figcaption>图 0-3　左边这些线索，2D 画面里本来就有。立体视频专门补的是右边这一条：双眼视差。没有它，再精致的 2D 也很难有「戳出来」的感觉。</figcaption>
+    </figure>
+    <p>后面各篇都围着这条线转：视差从几何上怎么来、两只相机隔多远、怎么装进一个文件、一只眼分到多少像素、怎样播才不晕。其他线索会顺带提到，但不会当成「立体片源的核心」。核心就是<strong>左右眼的那一点差别</strong>。</p>
+
+    <h2 id="formula">公式：视差 ≈ 焦距 × 基线 ÷ 深度</h2>
+    <p>这一篇先给一个好记的近似，下一篇再把它和「差几个像素」对齐练习。两只眼睛（或两台相机）水平隔开一段距离，这段距离叫<strong>基线</strong>。人眼瞳距大约 6～7 厘米，讲解时常拿 6.5 cm 当「接近真实」的锚。</p>
+    <p class="formula">d ≈ f × B / Z</p>
+    <p>白话：</p>
+    <ul>
+      <li><code>d</code>：水平视差，同一点在左右图上差了多少（像素）；</li>
+      <li><code>f</code>：焦距，暂且想成「成像有多「放大」」，单位先和像素配套；</li>
+      <li><code>B</code>：基线，两眼（或两机）间距；</li>
+      <li><code>Z</code>：物体有多远（深度）。</li>
+    </ul>
+    <p>三句人话：</p>
+    <ul>
+      <li>东西越近（Z 越小），视差 d 越大；</li>
+      <li>两眼隔得越开（B 越大），视差越大；</li>
+      <li>基线变成 0（等于闭上一只眼），视差变成 0，这把尺子没了。</li>
+    </ul>
+    <p>用课文里的一组数感受一下：基线 6.5 cm，假想焦距 800 像素，近处 1 m，远处 4 m。</p>
+    <ul>
+      <li>近：d ≈ 800 × 0.065 ÷ 1 = <strong>52</strong> 像素；</li>
+      <li>远：d ≈ 800 × 0.065 ÷ 4 = <strong>13</strong> 像素。</li>
+    </ul>
+    <p>近处大约是远处的四倍——和「近处左右跳得更凶」对得上。</p>
+    <figure>
+      <img src="assets/figures/ch00_disparity_near_far.png" alt="近 1 米与远 4 米的视差柱状对比">
+      <figcaption>图 0-4　同一基线、同一焦距下，近 1 m 的视差约 52 像素，远 4 m 约 13 像素。近处柱子明显更高。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>数字先当直觉用。真实相机还有光心、畸变、会聚角等细节，第 1、第 2 篇再拆。这里只要建立：闭一眼 ≈ 基线为 0 ≈ 视差为 0；立体片要做的，是把合适的 d 送回左右眼。</p>
+    </div>
+
+    <h2 id="try">交互：关一只眼，看近处差多少</h2>
+    <p>下面画布里有一个近处圆和一个远处圆。拖「基线」滑块，等于改变两眼间距；勾选「闭上一只眼」，基线强制为 0，左右图重合，立体差消失。</p>
+    <p>读数区会告诉你：当前近处、远处大约差多少像素（用和课文相同的近似公式）。先拖大基线，看近处圆左右错开得多厉害；再勾上「闭上一只眼」，错开瞬间消失——这就是本篇要建立的感觉。</p>
+    <div class="playground">
+      <canvas id="eye-demo" class="demo stack" width="820" height="420" aria-label="拖动基线，观察近处与远处在左右视图中的视差"></canvas>
+      <div class="actions">
+        <button type="button" id="btn-human" data-b="6.5">人眼 6.5 cm</button>
+        <button type="button" id="btn-wide" data-b="12">加宽 12 cm</button>
+        <button type="button" id="btn-mono">闭上一只眼</button>
+      </div>
+      <div class="controls">
+        <label for="baseline">基线（cm）</label>
+        <input id="baseline" type="range" min="0" max="16" step="0.5" value="6.5">
+        <output id="baseline-out" for="baseline">6.5</output>
+      </div>
+      <div class="controls">
+        <label for="mono">
+          <input id="mono" type="checkbox">
+          闭上一只眼（基线 = 0）
+        </label>
+      </div>
+      <p class="readout" id="eye-readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="roadmap">本专题要解决的问题清单</h2>
+    <p>有了「闭一眼变平 → 立体靠双眼视差」这层感觉，后面各篇可以挂在三串问题上：</p>
+    <ol>
+      <li><strong>视差从哪来？</strong>（第 1–2 篇）同一点左右差多少像素？深度怎么和视差挂钩？两台相机隔多远、往哪会聚？</li>
+      <li><strong>怎么拍、怎么包装？</strong>（第 3–5 篇）左右图怎么塞进一个文件？每一只眼分到多少分辨率？深度图 / 视差图是什么角色？</li>
+      <li><strong>怎么播才舒服？</strong>（第 6–7 篇）屏幕上视差太大为什么会晕？电影院、电视、手机、VR 各怎么把左右图送进眼睛？</li>
+    </ol>
+    <p>再往后：2D 转 3D 是在「猜」视差（第 8 篇）；编码要节省带宽还得保住左右差别（第 9 篇）；VR 全景立体要和投影模型里的窗口、分辨率口径接上（第 10 篇）；最后用计算器改数字看强度（第 11 篇）。</p>
+    <p>整条路线的第一块砖，就是本篇：<strong>立体视频主要复制双眼视差；其他深度线索 2D 里本来就有。</strong></p>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 3D视频
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch00_one_eye.py</code></pre>
+      <p>在「3D视频」文件夹里运行。会重画课文图 <code>ch00_one_vs_two.png</code>、<code>ch00_depth_cues.png</code>、<code>ch00_what_stereo_copies.png</code>、<code>ch00_disparity_near_far.png</code>，以及你的 <code>ch00_my_parallax.png</code>。结尾打印「自检通过」。</p>
+      <p>Windows PowerShell 可先设 <code>$env:MPLCONFIGDIR="d:\demo\study_note\3D视频\.mpl-cache"</code>，再用本机可用的 Python 运行同一脚本。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch00_one_eye.py"><code>code/ch00_one_eye.py</code></a>，只改文件顶部「改这里」里面的数。课文四张图不会跟着变。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_BASELINE_CM</code> 改成 <code>6.5</code>，<code>MY_NEAR_M = 1.0</code>，<code>MY_FAR_M = 4.0</code>，再运行。看 <code>ch00_my_parallax.png</code>：近处视差应约为远处的 4 倍。</li>
+        <li>把基线改成 <code>13.0</code>（翻倍）。近、远视差都应大约翻倍——隔得更开，左右差得更多。</li>
+        <li>把 <code>MY_NEAR_M</code> 改成 <code>2.0</code>。近处视差应变小（东西推远了）。</li>
+        <li>改完后把基线改回 <code>6.5</code>，近处改回 <code>1.0</code>，方便下次对照课文。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 闭上一只眼，为什么世界不会完全变成一张纸，但立体感会变弱？</summary>
+      <p>遮挡、相对大小、透视、运动视差等线索一只眼也能用，所以场景仍有纵深暗示。变弱的主要是双眼视差：左右眼不再各看一张稍有差别的图，少了一把估远近的尺子。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 立体视频主要在复制哪一条深度线索？遮挡和透视还要单独「做立体」吗？</summary>
+      <p>主要复制双眼视差：给左右眼各送一张有水平位置差的图。遮挡、透视、相对大小在普通 2D 画面里本来就有，不必当作立体片源的核心去「再造」一遍。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 公式 d ≈ f × B / Z 里，闭上一只眼对应哪个量变成 0？近处和远处谁的 d 更大？</summary>
+      <p>闭上一只眼相当于基线 B = 0，于是 d = 0。同一套 f、B 下，近处 Z 更小，所以 d 更大。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 运动视差和双眼视差有什么不同？为什么说 2D 电影里也能有运动视差？</summary>
+      <p>运动视差靠「观察者或镜头移动时，近处滑得快、远处滑得慢」来猜深度，一只眼就够。2D 电影只要镜头平移或推拉，画面里就会出现运动视差；它不需要左右两路不同的图。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 本专题后面大致要回答哪三类问题？</summary>
+      <p>视差从哪来（几何与基线）；怎么拍、怎么把左右图包装进文件；怎么播才舒服（舒适区与各类显示器）。再延伸到 2D 转 3D、编码和 VR 立体衔接。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>这一篇分清了：立体靠的是双眼视差，其他线索 2D 里本来就有。下一篇把「差多少」说清楚——同一个点在左右图里差了几个像素，以及深度和视差怎样用白话公式挂上钩。</p>
+    <p><a href="01-disparity.html">第 1 篇 · 视差：同一点在左右图里差了多少</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="index.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="01-disparity.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var PAPER = "#fffdf8";
+      var MUTED = "#5c564c";
+      var F_PX = 800;
+      var NEAR_M = 1.0;
+      var FAR_M = 4.0;
+
+      var canvas = document.getElementById("eye-demo");
+      var range = document.getElementById("baseline");
+      var out = document.getElementById("baseline-out");
+      var mono = document.getElementById("mono");
+      var readout = document.getElementById("eye-readout");
+      var btnHuman = document.getElementById("btn-human");
+      var btnWide = document.getElementById("btn-wide");
+      var btnMono = document.getElementById("btn-mono");
+
+      function disparity(baselineCm, depthM) {
+        return F_PX * (baselineCm / 100) / depthM;
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 420;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function drawPanel(ctx, x, y, w, h, title, color, nearX, farX) {
+        ctx.fillStyle = "#fffdf8";
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(title, x + w / 2, y + 18);
+
+        // horizon line
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x + 12, y + h * 0.62);
+        ctx.lineTo(x + w - 12, y + h * 0.62);
+        ctx.stroke();
+
+        // far circle (smaller)
+        var farY = y + h * 0.42;
+        ctx.beginPath();
+        ctx.fillStyle = TEAL;
+        ctx.arc(farX, farY, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = INK;
+        ctx.font = "12px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.fillText("远", farX, farY + 28);
+
+        // near circle (larger)
+        var nearY = y + h * 0.72;
+        ctx.beginPath();
+        ctx.fillStyle = WAVE;
+        ctx.arc(nearX, nearY, 28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = INK;
+        ctx.fillText("近", nearX, nearY + 40);
+      }
+
+      function draw() {
+        var b = mono.checked ? 0 : Number(range.value);
+        out.textContent = mono.checked ? "0（闭眼）" : String(b);
+        btnHuman.classList.toggle("primary", !mono.checked && Number(range.value) === 6.5);
+        btnWide.classList.toggle("primary", !mono.checked && Number(range.value) === 12);
+        btnMono.classList.toggle("primary", mono.checked);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var margin = 14;
+        var gap = 16;
+        var panelW = Math.floor((S.width - margin * 2 - gap) / 2);
+        var panelH = S.height - margin * 2 - 36;
+        var y0 = margin + 28;
+
+        var dNear = disparity(b, NEAR_M);
+        var dFar = disparity(b, FAR_M);
+        // Visual offset: map disparity px to screen shift (scale down for display)
+        var scale = 1.1;
+        var midL = margin + panelW / 2;
+        var midR = margin + panelW + gap + panelW / 2;
+        // Left eye sees object shifted rightward for positive disparity convention (simplified)
+        var nearShift = (dNear * scale) / 2;
+        var farShift = (dFar * scale) / 2;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("左眼看到的", midL, margin + 10);
+        ctx.fillText("右眼看到的", midR, margin + 10);
+
+        drawPanel(
+          ctx,
+          margin,
+          y0,
+          panelW,
+          panelH,
+          b === 0 ? "单眼 · 无错开" : "左图",
+          TEAL,
+          midL + nearShift,
+          midL + farShift
+        );
+        drawPanel(
+          ctx,
+          margin + panelW + gap,
+          y0,
+          panelW,
+          panelH,
+          b === 0 ? "与左眼相同" : "右图",
+          WAVE,
+          midR - nearShift,
+          midR - farShift
+        );
+
+        if (b === 0) {
+          readout.textContent = "现在相当于闭上一只眼：基线 = 0，近处与远处的视差都是 0。左右画面重合，双眼视差这把尺子没了。遮挡和大小线索仍在，所以你还看得出谁大谁小，但少了「戳出来」的那一层。";
+        } else {
+          readout.textContent =
+            "基线 " +
+            b.toFixed(1) +
+            " cm。近 " +
+            NEAR_M +
+            " m 视差 ≈ " +
+            dNear.toFixed(1) +
+            " 像素；远 " +
+            FAR_M +
+            " m 视差 ≈ " +
+            dFar.toFixed(1) +
+            " 像素。近处圆左右错开得更多。勾选「闭上一只眼」后错开会消失。";
+        }
+      }
+
+      range.addEventListener("input", function () {
+        if (mono.checked) mono.checked = false;
+        draw();
+      });
+      mono.addEventListener("change", draw);
+      btnHuman.addEventListener("click", function () {
+        mono.checked = false;
+        range.value = "6.5";
+        draw();
+      });
+      btnWide.addEventListener("click", function () {
+        mono.checked = false;
+        range.value = "12";
+        draw();
+      });
+      btnMono.addEventListener("click", function () {
+        mono.checked = true;
+        draw();
+      });
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

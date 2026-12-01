@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 6 篇 · 舒适区：辐辏—调节冲突与深度预算</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        3D 视频 · 双目立体
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="05-depth-map.html">上一篇</a>
+        <a href="06-comfort.html" aria-current="page">第 6 篇</a>
+        <a href="07-display.html">下一篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 6 篇 · 舒服地看 · 约 55 分钟</p>
+    <h1>舒适区：辐辏—调节冲突与深度预算</h1>
+    <p class="lede">立体画面再酷，眼睛不买账也白搭。晶状体要对焦在屏幕上，两只眼球却要对到屏前或屏后的虚像——两套机制打架，人就累、晕。这一篇把冲突说清楚，再用「屏幕宽度的百分之几」给深度定预算；近距手机和客厅电视不能共用同一套松紧。</p>
+    <div class="meta">
+      <span class="pill">先读：第 2 篇出屏 / 入屏</span>
+      <span class="pill">下一篇：显示端怎么分左右眼</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#phenomenon">现象：戴着眼镜看一会儿就累</a></li>
+        <li><a href="#vac">白话：调节 vs 辐辏</a></li>
+        <li><a href="#budget">深度预算：屏宽视差百分比</a></li>
+        <li><a href="#near-far">近距手机 ≠ 客厅电视</a></li>
+        <li><a href="#pitfalls">字幕、UI、切镜为什么易踩线</a></li>
+        <li><a href="#try">交互：拖视差，看是否出舒适区</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="phenomenon">现象：戴着眼镜看一会儿就累</h2>
+    <p>电影院 3D、客厅 3D 电视、手机上的左右分屏——有人看完只觉得「哇，跳出来了」；也有人看半小时就太阳穴发紧、想摘眼镜。</p>
+    <p>常见触发器很具体：</p>
+    <ul>
+      <li>演员的手突然「戳」到你鼻子前，画面还停很久；</li>
+      <li>字幕贴在屏幕平面上，说话的人脸却出了屏；</li>
+      <li>一镜从强出屏切到深深入屏，中间几乎没有过渡；</li>
+      <li>近距离盯手机看立体，同样「跳出来一点点」也比电视更难受。</li>
+    </ul>
+    <p>生活类比：你的眼睛像一台相机——对焦环拧在一块玻璃上（屏幕），取景器里却要求你盯着玻璃前面或后面的一只蝴蝶。对焦环和对准方向拧不到同一处，肌肉只好硬扛。扛久了就累。</p>
+    <div class="callout note">
+      <p>第 2 篇已经分清：负视差 ≈ 出屏，正视差 ≈ 入屏，零视差 ≈ 贴屏。本篇不问「有没有立体感」，只问「立体感有没有越界」——越界的尺子，用屏幕宽度的百分比来量。</p>
+    </div>
+
+    <h2 id="vac">白话：调节 vs 辐辏</h2>
+    <p>人眼看立体时，至少有两套独立机制在干活：</p>
+    <ul>
+      <li><strong>调节（accommodation）</strong>：晶状体变厚变薄，让视网膜上的像清晰。看屏幕时，调节几乎一直钉在<strong>屏幕距离</strong>上——因为光子真的是从那块玻璃发出来的。</li>
+      <li><strong>辐辏（vergence）</strong>：两只眼球向内或向外转，让左右视线交在你想「对到」的点。立体片靠左右图的水平错位，骗辐辏去对<strong>虚像</strong>——可能在屏前，也可能在屏后。</li>
+    </ul>
+    <p>真实世界里，这两套机制通常对准<strong>同一个</strong>距离：你看杯子，对焦在杯子，两眼也对到杯子。立体屏打破了这个默契：</p>
+    <p class="formula">调节距离 ≈ 观看距离（屏幕）　　辐辏距离 ≈ 虚像深度（由视差决定）</p>
+    <p>白话：对焦盯着屏，眼球却盯着「假位置」。两者差距越大，冲突越凶——业界常叫它<strong>辐辏—调节冲突</strong>（Vergence–Accommodation Conflict，简称 VAC）。</p>
+    <figure>
+      <img src="assets/figures/ch06_vac.png" alt="左：自然世界调节与辐辏一致；右：立体屏上调节盯屏、辐辏盯虚像">
+      <figcaption>图 6-1　左：真实物体上，调节与辐辏一致，轻松。右：立体屏上，调节钉在屏幕，辐辏被视差拉到虚像——差距一大就累、晕。</figcaption>
+    </figure>
+    <p>出屏（负视差）特别「贵」：虚像往你脸上靠，辐辏要猛对眼，调节却仍钉在更远的屏上。入屏（正视差）相对宽容，但也有上限——正视差大到两眼几乎要「外八字」分开时，融合也会崩（后面用百分比钉死上限）。</p>
+
+    <h2 id="budget">深度预算：屏宽视差百分比</h2>
+    <p>像素视差 <code>d</code> 单独拿出来不够谈舒适：同一 30 像素，在 720 宽的单眼画面上很夸张，在 3840 宽上却可能刚好。所以行业习惯换一把相对尺子：</p>
+    <p class="formula">p% = (d<sub>px</sub> / W<sub>px</sub>) × 100</p>
+    <p>白话：水平视差占了<strong>单眼画面宽度</strong>的百分之几。这就是本专题说的<strong>屏幕视差百分比</strong>。</p>
+    <ul>
+      <li><code>d<sub>px</sub></code>：相对零视差（屏幕平面）的水平视差，单位像素。本专题约定：负 = 出屏，正 = 入屏。</li>
+      <li><code>W<sub>px</sub></code>：单眼画面宽度（左右包装拆开之后，一只眼那张图有多宽）。</li>
+      <li><code>p% = 0</code>：贴在屏上；<code>p% &lt; 0</code>：出屏；<code>p% &gt; 0</code>：入屏。</li>
+    </ul>
+    <p>例：单眼宽 1920 px，相对视差 −19.2 px → <code>p% = −1%</code>（出屏占屏宽百分之一）。同一绝对像素差，换到 960 宽的半宽 SBS 单眼图上，百分比会翻倍——包装砍分辨率时，舒适账也要跟着重算。</p>
+    <figure>
+      <img src="assets/figures/ch06_zone.png" alt="观众、屏幕与舒适区：屏前一小段、屏后稍长，两侧为过火区">
+      <figcaption>图 6-2　舒适区贴在屏幕前后一小段「深度走廊」。出屏走廊更窄，入屏稍宽。走廊外面就是过火区。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>百分比不是生理学常数，是工程上好用的相对量。不同工作室、不同院线规范数字略有出入。本专题锁定一套<strong>教学锚</strong>（下一节），方便和第 11 篇计算器对齐；实拍片请再对照你目标平台的规范。</p>
+    </div>
+
+    <h2 id="near-far">近距手机 ≠ 客厅电视</h2>
+    <p>同样是「出屏 1%」，近距和远距的<strong>角度冲突</strong>不一样。屏离眼睛越近，同样百分比对应的辐辏角度变化往往更「冲」——所以近距设备要把预算收得更紧。</p>
+    <p>本专题教学锚（可拖交互里用同一套）：</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>场景</th>
+            <th>观看距离（约）</th>
+            <th>出屏预算（负）</th>
+            <th>入屏预算（正）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>近距手机 / 平板</td>
+            <td>0.4 m</td>
+            <td>−0.5%</td>
+            <td>+1.0%</td>
+          </tr>
+          <tr>
+            <td>客厅电视</td>
+            <td>3 m</td>
+            <td>−1.0%</td>
+            <td>+2.0%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>中间距离：在两端之间<strong>线性插值</strong>。例如约 1.7 m 时，出屏大约 −0.75%，入屏大约 +1.5%。记住口令：</p>
+    <ul>
+      <li><strong>出屏永远比入屏更贵</strong>——表格里负侧数字绝对值更小；</li>
+      <li><strong>越近越紧</strong>——手机别照搬院线的「跳出来」；</li>
+      <li>零视差附近最安全：重要面孔、长时间停留的主体，优先贴屏或轻微入屏。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch06_budget.png" alt="近距手机与客厅电视的屏宽百分比舒适预算条形对比">
+      <figcaption>图 6-3　同一根「屏宽百分比」轴上，近距绿/桃色带更窄。出屏侧两边都收得比入屏更紧。</figcaption>
+    </figure>
+    <p>正视差还有一条物理直觉：左右图上同一点分开太远，两眼几乎要往外撇才能对上——超过大约瞳距在屏上的投影时，很多人直接融不成像。用百分比表达时，大屏远看时「+2%」往往已接近这条软上限附近；本专题用表格里的正侧数字兜住，不另开第三条公式。</p>
+
+    <h2 id="pitfalls">字幕、UI、切镜为什么易踩线</h2>
+    <p>内容本身可以落在预算内，叠加层却把账算穿。三类经典踩线：</p>
+    <p><strong>① 字幕</strong>：字常常画在零视差（贴屏）。若说话人正在出屏，你的辐辏要在「人脸」和「字幕」之间来回跳——字像钉在玻璃上，人却飘在前面。做法：字幕跟着说话人的深度走，或整体略入屏、避开强出屏区；绝不要让字比最近主体更靠前。</p>
+    <p><strong>② UI / 弹幕 / 角标</strong>：菜单、进度条、弹幕若随便扔在某一深度，可能一帧就戳破舒适区。控件默认贴零视差或轻入屏；全屏立体预览时，先关花哨浮层再调深度。</p>
+    <p><strong>③ 快速切镜</strong>：镜头 A 强出屏，硬切到镜头 B 深入屏——眼睛的辐辏还停在旧距离，新镜已经翻面。剪辑上给一点「回零」过渡：切之前把深度收回零视差附近，或避免相邻镜头深度符号猛翻。</p>
+    <figure>
+      <img src="assets/figures/ch06_pitfalls.png" alt="三栏：字幕与出屏角色冲突、UI弹幕乱飞、快速切镜深度翻面">
+      <figcaption>图 6-4　三种易踩线内容。① 字在屏上、人在屏前；② 控件无视预算；③ 切镜让深度瞬间翻面。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>实操优先级：先定零视差落在哪 → 再给主主体分配出/入屏预算 → 最后才加字幕和 UI。顺序反了，后期只能到处「救火式」压视差。</p>
+    </div>
+
+    <h2 id="try">交互：拖视差，看是否出舒适区</h2>
+    <p>下面画的是「深度走廊」：中间竖线是零视差（屏幕）。拖「视差百分比」或改观看距离，绿带宽度会变——近距变窄，远距变宽。读数里会写出对应的像素视差（按你设的屏宽），以及当前是否落在本专题教学预算内。</p>
+    <div class="playground">
+      <canvas id="comfort-demo" class="demo stack" width="840" height="400" aria-label="舒适区视差预算演示"></canvas>
+      <div class="controls">
+        <label for="pct-slider">屏幕视差百分比 p%</label>
+        <input id="pct-slider" type="range" min="-2.5" max="3" step="0.05" value="-0.6">
+        <output id="pct-out" for="pct-slider">-0.60</output>
+      </div>
+      <div class="controls">
+        <label for="dist-slider">观看距离（米）</label>
+        <input id="dist-slider" type="range" min="0.3" max="4" step="0.1" value="3.0">
+        <output id="dist-out" for="dist-slider">3.0</output>
+      </div>
+      <div class="controls">
+        <label for="width-slider">单眼屏宽 W（像素）</label>
+        <input id="width-slider" type="range" min="640" max="3840" step="10" value="1920">
+        <output id="width-out" for="width-slider">1920</output>
+      </div>
+      <div class="actions">
+        <button type="button" id="btn-phone">近距手机档</button>
+        <button type="button" id="btn-tv">客厅电视档</button>
+        <button type="button" id="btn-zero">零视差</button>
+        <button type="button" id="btn-reset">恢复默认</button>
+      </div>
+      <p class="readout" id="comfort-readout" aria-live="polite"></p>
+    </div>
+    <p>试一试：先按「客厅电视档」，把 p% 拖到 −1.2——应提示出区。再按「近距手机档」，同一 −0.6% 也可能出区或贴边。出屏侧永远先撞墙。</p>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 3D视频
+$env:MPLCONFIGDIR="d:\demo\study_note\3D视频\.mpl-cache"
+.\.venv\Scripts\python.exe code\ch06_comfort.py</code></pre>
+      <p>在「3D视频」文件夹里运行。会重画课文图 <code>ch06_vac.png</code>、<code>ch06_zone.png</code>、<code>ch06_budget.png</code>、<code>ch06_pitfalls.png</code>，以及你的 <code>ch06_my_budget.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch06_comfort.py"><code>code/ch06_comfort.py</code></a>，只改文件顶部「改这里」里面的三个数。课文四张图不会跟着变。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_SCREEN_W_PX = 1920</code>、<code>MY_VIEW_DIST_M = 3.0</code>，把 <code>MY_DISPARITY_PX</code> 改成 <code>-19.2</code>。则 <code>p% = −1%</code>，客厅档应刚好贴出屏预算边（仍算在区内）。看 <code>ch06_my_budget.png</code>。</li>
+        <li>改成 <code>MY_DISPARITY_PX = -30</code>。百分比约 −1.56%，远距档应显示超出预算。</li>
+        <li>把视差改回 <code>19.2</code>（+1% 入屏），把 <code>MY_VIEW_DIST_M</code> 改成 <code>0.4</code>（近距）。同一 +1% 在手机档贴入屏上限；若再加大视差就会出区——体会「越近越紧」。</li>
+        <li>改完练习后，把三个数改回默认 1920 / 19.2 / 3.0（或你喜欢的值）。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 立体屏上，调节和辐辏分别盯着什么？为什么会累？</summary>
+      <p>调节（晶状体对焦）盯着屏幕——光从屏上来。辐辏（两眼对到哪）盯着视差造出的虚像——可能在屏前或屏后。两套距离不一致就是辐辏—调节冲突；差距越大越累、越容易晕。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 屏幕视差百分比怎么算？d=−19.2 px、W=1920 px 时 p% 是多少？出屏还是入屏？</summary>
+      <p>p% = d / W × 100 = −19.2 / 1920 × 100 = −1%。负号表示出屏（负视差）。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 为什么近距手机的深度预算要比客厅电视更紧？</summary>
+      <p>同样百分比，近距离时辐辏角度变化往往更「冲」，冲突感更强。本专题锚：近距约 −0.5%～+1%，远距约 −1%～+2%；出屏两侧都比入屏更紧。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 字幕为什么特别容易让人难受？怎么改更稳？</summary>
+      <p>字幕常贴零视差，而说话人可能出屏——辐辏在「字」和「脸」之间打架。更稳的做法：字幕跟主体深度，或略入屏；不要让字比最近主体更靠前。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 快速切镜怎样踩舒适区？剪辑上可以怎么收？</summary>
+      <p>相邻镜头深度符号猛翻（强出屏硬切入屏），眼睛辐辏来不及跟上。可先把深度收回零视差附近再切，或避免深度瞬间翻面。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>预算定了，还要看显示端怎么把左右路送进两只眼睛：红蓝、快门、偏振、裸眼柱镜，以及手机分屏和 VR 头显各自的脾气。串扰和亮度损失，也会反过来逼你把立体感再收一收。</p>
+    <p><a href="07-display.html">第 7 篇 · 显示端：红蓝、快门、偏振、裸眼与头显</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="05-depth-map.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="07-display.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fffdf8";
+      var PEACH = "#fde8df";
+      var MINT = "#e5f3f1";
+
+      var NEAR_D = 0.4;
+      var FAR_D = 3.0;
+      var NEAR_NEG = -0.5;
+      var NEAR_POS = 1.0;
+      var FAR_NEG = -1.0;
+      var FAR_POS = 2.0;
+
+      var canvas = document.getElementById("comfort-demo");
+      var ctx = canvas.getContext("2d");
+      var pctEl = document.getElementById("pct-slider");
+      var pctOut = document.getElementById("pct-out");
+      var distEl = document.getElementById("dist-slider");
+      var distOut = document.getElementById("dist-out");
+      var widthEl = document.getElementById("width-slider");
+      var widthOut = document.getElementById("width-out");
+      var readout = document.getElementById("comfort-readout");
+
+      function comfortLimits(dist) {
+        var t;
+        if (dist <= NEAR_D) t = 0;
+        else if (dist >= FAR_D) t = 1;
+        else t = (dist - NEAR_D) / (FAR_D - NEAR_D);
+        return {
+          neg: NEAR_NEG + t * (FAR_NEG - NEAR_NEG),
+          pos: NEAR_POS + t * (FAR_POS - NEAR_POS)
+        };
+      }
+
+      function xOfPct(pct, x0, x1) {
+        var minP = -2.5;
+        var maxP = 3.0;
+        var t = (pct - minP) / (maxP - minP);
+        return x0 + t * (x1 - x0);
+      }
+
+      function render() {
+        var pct = parseFloat(pctEl.value);
+        var dist = parseFloat(distEl.value);
+        var W = parseFloat(widthEl.value);
+        var lim = comfortLimits(dist);
+        var dPx = (pct / 100) * W;
+        var ok = pct >= lim.neg && pct <= lim.pos;
+
+        pctOut.textContent = pct.toFixed(2);
+        distOut.textContent = dist.toFixed(1);
+        widthOut.textContent = String(Math.round(W));
+
+        var cw = canvas.width;
+        var ch = canvas.height;
+        ctx.clearRect(0, 0, cw, ch);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, cw, ch);
+
+        // 标题
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("舒适区走廊（拖 p%，改观看距离）", 28, 32);
+
+        // 主轴区域
+        var x0 = 60;
+        var x1 = 780;
+        var axisY = 210;
+
+        // 舒适带
+        var xNeg = xOfPct(lim.neg, x0, x1);
+        var xPos = xOfPct(lim.pos, x0, x1);
+        ctx.fillStyle = MINT;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(xNeg, 70, xPos - xNeg, 200, 10);
+        } else {
+          ctx.rect(xNeg, 70, xPos - xNeg, 200);
+        }
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 危险区提示色块（带外）
+        ctx.fillStyle = PEACH;
+        ctx.globalAlpha = 0.35;
+        ctx.fillRect(x0, 70, Math.max(0, xNeg - x0), 200);
+        ctx.fillRect(xPos, 70, Math.max(0, x1 - xPos), 200);
+        ctx.globalAlpha = 1;
+
+        // 零视差线（屏幕）
+        var xZero = xOfPct(0, x0, x1);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(xZero, 55);
+        ctx.lineTo(xZero, 290);
+        ctx.stroke();
+        ctx.fillStyle = INK;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("零视差（屏幕）", xZero, 48);
+
+        // 轴
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x0, axisY);
+        ctx.lineTo(x1, axisY);
+        ctx.stroke();
+
+        // 刻度
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        [-2, -1, 0, 1, 2, 3].forEach(function (p) {
+          var x = xOfPct(p, x0, x1);
+          ctx.beginPath();
+          ctx.moveTo(x, axisY - 6);
+          ctx.lineTo(x, axisY + 6);
+          ctx.stroke();
+          ctx.fillText((p > 0 ? "+" : "") + p + "%", x, axisY + 22);
+        });
+
+        // 预算端点标注
+        ctx.fillStyle = TEAL;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText(lim.neg.toFixed(2) + "%", xNeg, 295);
+        ctx.fillText("+" + lim.pos.toFixed(2) + "%", xPos, 295);
+
+        // 当前点
+        var xCur = xOfPct(pct, x0, x1);
+        ctx.fillStyle = WAVE;
+        ctx.beginPath();
+        ctx.arc(xCur, axisY, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // 当前虚像示意块
+        ctx.fillStyle = ok ? MINT : PEACH;
+        ctx.strokeStyle = ok ? TEAL : WAVE;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(xCur - 28, 100, 56, 50, 8);
+        } else {
+          ctx.rect(xCur - 28, 100, 56, 50);
+        }
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = ok ? TEAL : WAVE;
+        ctx.font = "600 12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("虚像", xCur, 130);
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("← 出屏（负）", x0, 340);
+        ctx.textAlign = "right";
+        ctx.fillText("入屏（正） →", x1, 340);
+        ctx.textAlign = "left";
+
+        // 右侧状态卡
+        ctx.fillStyle = ok ? MINT : PEACH;
+        ctx.strokeStyle = ok ? TEAL : WAVE;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(560, 318, 240, 62, 8);
+        } else {
+          ctx.rect(560, 318, 240, 62);
+        }
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = ok ? TEAL : WAVE;
+        ctx.font = "600 14px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText(ok ? "落在舒适预算内" : "超出教学预算", 575, 345);
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText(
+          "预算 [" + lim.neg.toFixed(2) + "%, +" + lim.pos.toFixed(2) + "%]",
+          575,
+          368
+        );
+
+        var side = pct < -1e-6 ? "出屏" : pct > 1e-6 ? "入屏" : "贴屏";
+        var msg =
+          "p% = " + pct.toFixed(2) + "%（" + side + "）　" +
+          "d ≈ " + dPx.toFixed(1) + " px　" +
+          "W = " + Math.round(W) + " px　" +
+          "距离 " + dist.toFixed(1) + " m　" +
+          "预算 [" + lim.neg.toFixed(2) + "%, +" + lim.pos.toFixed(2) + "%]　" +
+          (ok ? "在区内" : "出区");
+        readout.textContent = msg;
+      }
+
+      document.getElementById("btn-phone").addEventListener("click", function () {
+        distEl.value = "0.4";
+        pctEl.value = "-0.3";
+        widthEl.value = "1080";
+        render();
+      });
+      document.getElementById("btn-tv").addEventListener("click", function () {
+        distEl.value = "3.0";
+        pctEl.value = "-0.6";
+        widthEl.value = "1920";
+        render();
+      });
+      document.getElementById("btn-zero").addEventListener("click", function () {
+        pctEl.value = "0";
+        render();
+      });
+      document.getElementById("btn-reset").addEventListener("click", function () {
+        distEl.value = "3.0";
+        pctEl.value = "-0.6";
+        widthEl.value = "1920";
+        render();
+      });
+
+      ["input", "change"].forEach(function (ev) {
+        pctEl.addEventListener(ev, render);
+        distEl.addEventListener(ev, render);
+        widthEl.addEventListener(ev, render);
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

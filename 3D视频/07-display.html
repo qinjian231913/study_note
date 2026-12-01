@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 7 篇 · 显示端：红蓝、快门、偏振、裸眼与头显</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        3D 视频 · 双目立体
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="06-comfort.html">上一篇</a>
+        <a href="07-display.html" aria-current="page">第 7 篇</a>
+        <a href="08-2d-to-3d.html">下一篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 7 篇 · 左右怎么送到眼睛 · 约 50 分钟</p>
+    <h1>显示端：红蓝、快门、偏振、裸眼与头显</h1>
+    <p class="lede">拍对了、包装对了、舒适区也守住了——最后还得过「显示」这一关。屏幕上同时（或交替）亮着左右两幅图，眼睛却只能各看各的。钥匙可以是颜色、时间、偏振、空间缝隙，也可以是两块物理屏。钥匙不严就串扰，钥匙挡光就变暗。</p>
+    <div class="meta">
+      <span class="pill">先读：第 6 篇舒适区</span>
+      <span class="pill">下一篇：2D 转 3D</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#phenomenon">现象：一块屏，两只眼，怎么不串台？</a></li>
+        <li><a href="#keys">五种钥匙：光谱 / 时间 / 偏振 / 空间 / 分眼前置</a></li>
+        <li><a href="#cost">代价：串扰、串色、亮度腰斩</a></li>
+        <li><a href="#formula">公式：漏光怎么糊掉立体差</a></li>
+        <li><a href="#phone-vr">手机左右分屏 vs VR 头显双缓冲</a></li>
+        <li><a href="#pick">选型表：场景 → 更合适的显示</a></li>
+        <li><a href="#try">交互：拖串扰，看鬼影与亮度</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="phenomenon">现象：一块屏，两只眼，怎么不串台？</h2>
+    <p>立体视频到了「给人看」这一步，本质只有一句话：<strong>左眼尽量只吃左图，右眼尽量只吃右图</strong>。</p>
+    <p>电影院、客厅电视、手机纸盒、VR 头显——表面上五花八门，内核都是在找一把「钥匙」：让不该进某只眼的光进不去。钥匙可以锁颜色、锁时间片、锁偏振方向、锁观看角度，也可以干脆做成两块屏，物理上各管一只眼。</p>
+    <p>生活类比：两个人同时对着你讲话。你可以——</p>
+    <ul>
+      <li>戴红/青滤光片，只听「自己颜色」那一路（光谱）；</li>
+      <li>轮流捂住一只耳，一次只听一个人（时间）；</li>
+      <li>用偏光墨镜只放某一种振动的光（偏振）；</li>
+      <li>站到栏杆缝里，左缝只看见左边屏幕条（空间）；</li>
+      <li>干脆一人一个房间听（头显分眼前置屏）。</li>
+    </ul>
+    <p>钥匙松了，两路声音混在一起——那就是<strong>串扰</strong>（鬼影）。钥匙太厚，音量变小——那就是<strong>亮度腰斩</strong>。</p>
+    <figure>
+      <img src="assets/figures/ch07_five_methods.png" alt="五种左右隔离方式：红蓝、快门、偏振、裸眼栏栅、头显分眼">
+      <figcaption>图 7-1　五种常见「钥匙」。颜色、时间、偏振、空间缝隙、两块物理屏——目标都是隔离左右。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>本篇谈的是<strong>显示端隔离</strong>，不是片源包装。包装（第 3 篇）回答「文件里怎么摆」；这里回答「光怎么进眼睛」。两者都会砍分辨率或亮度，但砍的环节不同。</p>
+    </div>
+
+    <h2 id="keys">五种钥匙：光谱 / 时间 / 偏振 / 空间 / 分眼前置</h2>
+
+    <h3>① 光谱：红蓝（anaglyph）眼镜</h3>
+    <p>把左图主要塞进红色通道，右图塞进青绿通道（或反过来）。眼镜左片透红、右片透青——颜色本身就是钥匙。</p>
+    <p>优点：几乎任何屏幕都能播，眼镜几块钱。缺点：<strong>串色</strong>严重——滤光片做不到「只透自己的色」，肤色、字幕容易发脏；彩色保真差，今天多用于临时预览，很少当主影院方案。</p>
+
+    <h3>② 时间：主动快门眼镜</h3>
+    <p>屏幕全速交替播左帧、右帧。眼镜左右片轮流开关：左帧亮时左片开、右片关；右帧亮时反过来。钥匙是<strong>时间片</strong>。</p>
+    <p>画质可以很好（全分辨率、真彩色），但：</p>
+    <ul>
+      <li>每只眼大约只亮一半时间 → <strong>亮度常腰斩</strong>；</li>
+      <li>刷新率不够会闪、拖影；</li>
+      <li>眼镜要电池、要和屏幕同步，贵一点、重一点。</li>
+    </ul>
+
+    <h3>③ 偏振：被动偏振眼镜</h3>
+    <p>屏幕（或投影）给左图一种偏振、右图正交偏振；眼镜片只放过「自己的方向」。钥匙是<strong>光的振动方向</strong>。</p>
+    <p>电影院 RealD 一类、不少被动 3D 电视走这条路。眼镜轻、便宜、可多人。代价：屏前要贴偏振膜或用特殊投影；亮度仍会掉一截；头歪太狠时偏振对不齐，串扰上升。</p>
+
+    <h3>④ 空间：柱镜光栅 / 视差屏障（裸眼）</h3>
+    <p>屏上按列（或按更复杂图案）交错排左像素、右像素。前面加柱镜或开缝屏障，让左眼视角主要落到 L 列、右眼落到 R 列。钥匙是<strong>站位与缝隙</strong>。</p>
+    <p>免戴眼镜，适合广告机、橱窗。甜区窄：人一偏、一远，左右就串；分辨率还要在多视点之间再分，单眼更糊。设计不好，人人都说「有重影」。</p>
+
+    <h3>⑤ 分眼前置：VR / MR 头显</h3>
+    <p>左眼前一块缓冲（或半块独立屏），右眼另一块。钥匙是<strong>物理隔开</strong>——几乎不靠滤色、不靠快门漏光。</p>
+    <p>串扰可以做到很低，亮度也不必为「过滤另一眼」而腰斩（光学镜片仍有透光损失，但是另一回事）。代价在头显光学、畸变校正、渲染两路——第 10 篇会和 360 / 投影模型接力。</p>
+
+    <h2 id="cost">代价：串扰、串色、亮度腰斩</h2>
+    <p>三种坏消息经常结伴出现：</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>现象</th>
+            <th>白话</th>
+            <th>典型来源</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>串扰（crosstalk）</td>
+            <td>一只眼看见了另一只眼的图，像淡淡的鬼影</td>
+            <td>滤光不严、快门关不紧、偏振对不齐、站出裸眼甜区</td>
+          </tr>
+          <tr>
+            <td>串色</td>
+            <td>红蓝方案里颜色滤不干净，画面发脏、发粉发青</td>
+            <td>anaglyph 滤光片带宽重叠</td>
+          </tr>
+          <tr>
+            <td>亮度腰斩</td>
+            <td>入眼亮度大约只剩裸屏的一半或更少</td>
+            <td>快门「半时间开门」、偏振膜挡光、红蓝滤掉大半光谱</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <figure>
+      <img src="assets/figures/ch07_crosstalk_brightness.png" alt="左：理想与串扰鬼影对比；右：五种方案相对亮度条形图">
+      <figcaption>图 7-2　左：串扰把另一眼糊进来。右：示意相对亮度——头显最高，红蓝 / 快门 / 偏振常明显暗于裸屏。</figcaption>
+    </figure>
+    <p>串扰大时，第 6 篇辛苦守住的舒适区也会「感觉失效」：不是视差数字错了，而是<strong>两幅图叠在一起</strong>，大脑更累、立体更假。调显示、换眼镜、回到甜区，往往比继续加大片源视差更管用。</p>
+
+    <h2 id="formula">公式：漏光怎么糊掉立体差</h2>
+    <p>把「理想左图」叫 L、「理想右图」叫 R，串扰比例叫 c（另一眼漏过来的占比，0～1）。左眼实际看到的近似是：</p>
+    <p class="formula">左眼看到 ≈ (1 − c) · L + c · R</p>
+    <p>白话：大部分还是自己的图，再掺一勺对方的图。右眼同理，把 L、R 对调。</p>
+    <p>若某一像素上理想左右差是「满格」（L=1、R=0），对称串扰后，可见的立体差大约变成：</p>
+    <p class="formula">立体差保留 ≈ 1 − 2c</p>
+    <p>白话：串扰 8%（c=0.08）时，差大约只剩 84%；串扰到 50%，差被抹平——左右看起来几乎一样，立体没了，只剩糊。</p>
+    <p>亮度另记一笔：</p>
+    <p class="formula">入眼亮度 ≈ 裸屏亮度 × k</p>
+    <p>白话：k 是眼镜 / 屏障 / 光学之后还剩多少。课文示意：红蓝约 0.35、快门约 0.45、偏振约 0.42、裸眼栏栅约 0.50、头显约 0.95（相对「过滤另一眼」这一项几乎不扣）。真实产品参数会漂，这里只帮你建立数量级。</p>
+    <div class="callout note">
+      <p>公式是教学用的线性混光模型。真机还有伽马、余晖、视角、镜片镀膜……工程上要测「串扰百分比」曲线。你先记住：<strong>c 越大鬼影越重；k 越小画面越暗。</strong></p>
+    </div>
+
+    <h2 id="phone-vr">手机左右分屏 vs VR 头显双缓冲</h2>
+    <p>同一对左右图，送到眼睛的路可以差很远。</p>
+    <p><strong>手机 + 纸盒 / 简易 VR 壳</strong>：通常还是<strong>一块屏</strong>，左右并排（半宽 SBS）。透镜帮你把半幅送到每只眼，但：</p>
+    <ul>
+      <li>单眼横向像素 ≈ 屏宽 / 2（和第 3、4 篇包装砍半同一逻辑）；</li>
+      <li>中缝、透镜畸变、漏光都可能制造串扰；</li>
+      <li>隔离靠「分栏 + 透镜」，不是两块独立屏。</li>
+    </ul>
+    <p><strong>VR / MR 头显</strong>：渲染管线里常常是<strong>天生一只眼一块眼缓冲</strong>（eye buffer）——左缓冲只喂左光学、右缓冲只喂右光学。即使物理上是一块 OLED 被挡板分成左右区，管线语义仍是「两路独立画布」。串扰可以很低；清晰度、畸变、延迟变成主矛盾（留给第 10 篇）。</p>
+    <figure>
+      <img src="assets/figures/ch07_phone_vs_vr.png" alt="左：手机一块屏左右分半；右：VR 头显左右各一块缓冲">
+      <figcaption>图 7-3　手机：同屏左右分半。头显：分眼缓冲，隔离靠物理/光学隔开，而不是滤色或快门。</figcaption>
+    </figure>
+    <p>选型直觉：要「随手拿手机看一下」，分屏纸盒够用；要「长时间沉浸、少鬼影」，头显更合适。别用手机半宽分屏的清晰度预期，去要求头显级的串扰表现——也别反过来。</p>
+
+    <h2 id="pick">选型表：场景 → 更合适的显示</h2>
+    <p>没有「永远最好」的方案，只有「这个场景更合适」。</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>场景</th>
+            <th>更合适</th>
+            <th>为什么</th>
+            <th>要小心</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>客厅多人看电影</td>
+            <td>被动偏振电视 / 影院偏振</td>
+            <td>眼镜轻、可多人、彩色正常</td>
+            <td>亮度损失；头歪串扰升</td>
+          </tr>
+          <tr>
+            <td>电脑 / 投影临时 3D</td>
+            <td>主动快门；应急用红蓝</td>
+            <td>快门画质好；红蓝零门槛</td>
+            <td>快门闪与暗；红蓝串色</td>
+          </tr>
+          <tr>
+            <td>橱窗 / 广告机</td>
+            <td>裸眼柱镜或视差屏障</td>
+            <td>免戴眼镜，路过就能看</td>
+            <td>甜区窄；分辨率再分</td>
+          </tr>
+          <tr>
+            <td>通勤手机快速预览</td>
+            <td>红蓝或左右分屏纸盒</td>
+            <td>设备现成，成本低</td>
+            <td>串色 / 半宽糊，不适合主片</td>
+          </tr>
+          <tr>
+            <td>沉浸游戏、训练、观影</td>
+            <td>VR / MR 头显</td>
+            <td>分眼缓冲，串扰低</td>
+            <td>光学、舒适、内容管线更重</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <figure>
+      <img src="assets/figures/ch07_selection.png" alt="场景到显示方式的选型示意表">
+      <figcaption>图 7-4　选型一览。先问「几个人、能不能戴眼镜、能不能接受暗一点」，再选钥匙。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>片源包装（SBS / TB）和显示钥匙是两层：文件可以是半宽 SBS，显示却可以是快门电视全屏交替播——播放器先拆包，再按显示设备重排。声明错了，第 3 篇的「拆错花屏」会先于串扰出现。</p>
+    </div>
+
+    <h2 id="try">交互：拖串扰，看鬼影与亮度</h2>
+    <p>左侧两块色块代表理想左图（暖）与右图（青）。拖「串扰」滑块，看左眼实际混出的颜色——越混，中间鬼影越明显。右侧读出立体差保留 1−2c，以及眼镜/屏障后的相对亮度 k。</p>
+    <div class="playground">
+      <canvas id="display-demo" class="demo stack" width="840" height="400" aria-label="串扰与亮度演示"></canvas>
+      <div class="controls">
+        <label for="xtalk">串扰 c（%）</label>
+        <input id="xtalk" type="range" min="0" max="40" step="1" value="8">
+        <output id="xtalk-out" for="xtalk">8</output>
+      </div>
+      <div class="controls">
+        <label for="bright">相对亮度 k</label>
+        <input id="bright" type="range" min="0.15" max="1" step="0.01" value="0.45">
+        <output id="bright-out" for="bright">0.45</output>
+      </div>
+      <div class="controls">
+        <label for="mode">预设方案</label>
+        <select id="mode">
+          <option value="custom">自定义</option>
+          <option value="anaglyph">红蓝眼镜</option>
+          <option value="shutter" selected>主动快门</option>
+          <option value="polar">被动偏振</option>
+          <option value="auto">裸眼栏栅</option>
+          <option value="hmd">VR 头显</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button type="button" id="btn-clean">无串扰</button>
+        <button type="button" id="btn-bad">严重串扰 25%</button>
+        <button type="button" id="btn-reset">恢复默认</button>
+      </div>
+      <p class="readout" id="display-readout" aria-live="polite"></p>
+    </div>
+    <p>切到「VR 头显」预设：c 接近 0、k 接近 1，鬼影几乎消失、亮度条接近满格。切到「红蓝」：亮度更暗，且提示串色风险。这就是选型表背后的数量级感觉。</p>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 3D视频
+$env:MPLCONFIGDIR="d:\demo\study_note\3D视频\.mpl-cache"
+.\.venv\Scripts\python.exe code\ch07_display.py</code></pre>
+      <p>在「3D视频」文件夹里运行。会重画课文图 <code>ch07_five_methods.png</code>、<code>ch07_crosstalk_brightness.png</code>、<code>ch07_phone_vs_vr.png</code>、<code>ch07_selection.png</code>，以及你的 <code>ch07_my_tradeoff.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch07_display.py"><code>code/ch07_display.py</code></a>，只改文件顶部「改这里」里面的两个数。课文四张图不会跟着变。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_CROSSTALK_PCT</code> 改成 <code>0</code>，保持 <code>MY_BRIGHTNESS_KEEP = 0.45</code>。看 <code>ch07_my_tradeoff.png</code>：立体差保留应为 1.00，左眼实得应为 1.00。</li>
+        <li>改成 <code>MY_CROSSTALK_PCT = 8</code>。保留应约为 0.84；左眼实得约为 0.92。</li>
+        <li>改成 <code>MY_CROSSTALK_PCT = 25</code>，并把 <code>MY_BRIGHTNESS_KEEP</code> 改成 <code>0.35</code>（模拟更暗的红蓝链路）。鬼影加重、亮度条更矮——体会「又糊又暗」为什么难受。</li>
+        <li>改完练习后，把两个数改回默认 8.0 / 0.45（或你喜欢的值）。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 红蓝、快门、偏振、裸眼、头显，各自主要用什么当「钥匙」隔离左右？</summary>
+      <p>红蓝：光谱（颜色滤光）。快门：时间片（左右镜片轮流开）。偏振：光的振动方向。裸眼柱镜/屏障：空间缝隙与站位。头显：分眼前置屏（物理隔开）。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 串扰 c=0.08 时，立体差大约还剩多少？公式是什么？</summary>
+      <p>立体差保留 ≈ 1 − 2c = 1 − 0.16 = 0.84，大约还剩 84%。左眼看到 ≈ (1−c)·L + c·R。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 为什么主动快门常常「画面变暗」？和红蓝的「串色」是一回事吗？</summary>
+      <p>不是一回事。快门变暗主要因为每只眼大约只亮一半时间（亮度腰斩）。串色是红蓝滤光片颜色分不干净，画面发脏——属于光谱钥匙的毛病，不是时间钥匙的主症。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 手机左右分屏和 VR 头显在「送左右」上差在哪？</summary>
+      <p>手机通常一块屏左右分半，单眼横向约一半像素，靠透镜/纸盒拆开。头显天生（或语义上）一只眼一块缓冲，物理/光学隔开，串扰可以很低，也不靠滤色去挡另一眼。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 橱窗广告想免戴眼镜，更该选哪类？沉浸游戏呢？</summary>
+      <p>橱窗：裸眼柱镜或视差屏障（免眼镜，但要设计甜区）。沉浸游戏：VR/MR 头显（分眼缓冲，串扰低，适合长时间盯着看）。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>显示端会选了，有时手里却只有 2D 片。下一篇谈 2D 转 3D：估一张深度图，再挪出「假右眼」——假的能骗多久，运动、遮挡、字幕为什么容易穿帮。</p>
+    <p><a href="08-2d-to-3d.html">第 8 篇 · 2D 转 3D 与伪立体</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="06-comfort.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="08-2d-to-3d.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fffdf8";
+      var PEACH = "#fde8df";
+      var MINT = "#e5f3f1";
+
+      var PRESETS = {
+        anaglyph: { c: 12, k: 0.35, tip: "红蓝：串色风险高，亮度偏暗" },
+        shutter: { c: 8, k: 0.45, tip: "快门：时间隔离，亮度约腰斩" },
+        polar: { c: 6, k: 0.42, tip: "偏振：眼镜轻，头歪时串扰升" },
+        auto: { c: 15, k: 0.50, tip: "裸眼：站出甜区串扰猛涨" },
+        hmd: { c: 1, k: 0.95, tip: "头显：分眼缓冲，串扰与挡光都低" }
+      };
+
+      var canvas = document.getElementById("display-demo");
+      var ctx = canvas.getContext("2d");
+      var xtalkEl = document.getElementById("xtalk");
+      var xtalkOut = document.getElementById("xtalk-out");
+      var brightEl = document.getElementById("bright");
+      var brightOut = document.getElementById("bright-out");
+      var modeEl = document.getElementById("mode");
+      var readout = document.getElementById("display-readout");
+      var applyingPreset = false;
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function hexToRgb(hex) {
+        return {
+          r: parseInt(hex.slice(1, 3), 16),
+          g: parseInt(hex.slice(3, 5), 16),
+          b: parseInt(hex.slice(5, 7), 16)
+        };
+      }
+
+      function rgbToCss(r, g, b, a) {
+        if (a === undefined || a >= 1) {
+          return "rgb(" + Math.round(r) + "," + Math.round(g) + "," + Math.round(b) + ")";
+        }
+        return "rgba(" + Math.round(r) + "," + Math.round(g) + "," + Math.round(b) + "," + a + ")";
+      }
+
+      function mixColor(hexA, hexB, t, brightness) {
+        var a = hexToRgb(hexA);
+        var b = hexToRgb(hexB);
+        var r = lerp(a.r, b.r, t);
+        var g = lerp(a.g, b.g, t);
+        var bl = lerp(a.b, b.b, t);
+        // 混入纸色模拟亮度下降
+        var paper = hexToRgb(PAPER);
+        var dim = 1 - brightness;
+        r = lerp(r, paper.r, dim * 0.65);
+        g = lerp(g, paper.g, dim * 0.65);
+        bl = lerp(bl, paper.b, dim * 0.65);
+        return rgbToCss(r, g, bl);
+      }
+
+      function roundRect(x, y, w, h, r) {
+        if (ctx.roundRect) {
+          ctx.beginPath();
+          ctx.roundRect(x, y, w, h, r);
+          return;
+        }
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function render() {
+        var cPct = parseFloat(xtalkEl.value);
+        var c = cPct / 100;
+        var k = parseFloat(brightEl.value);
+        var retain = Math.max(0, 1 - 2 * c);
+        var leftSeen = (1 - c) * 1 + c * 0;
+        var rightSeen = (1 - c) * 0 + c * 1;
+
+        xtalkOut.textContent = String(cPct);
+        brightOut.textContent = k.toFixed(2);
+
+        var W = canvas.width;
+        var H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, W, H);
+
+        // —— 左：理想 L / R ——
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("理想左右（未进眼镜）", 28, 32);
+
+        roundRect(28, 50, 160, 120, 10);
+        ctx.fillStyle = mixColor(WAVE, WAVE, 0, 1);
+        ctx.fill();
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.font = "600 22px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("L", 108, 120);
+
+        roundRect(210, 50, 160, 120, 10);
+        ctx.fillStyle = mixColor(TEAL, TEAL, 0, 1);
+        ctx.fill();
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.fillText("R", 290, 120);
+        ctx.textAlign = "left";
+
+        // 箭头
+        ctx.strokeStyle = MUTED;
+        ctx.fillStyle = MUTED;
+        ctx.font = "13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("串扰混合 ↓", 130, 200);
+
+        // —— 左眼实得 ——
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("左眼实际看到（混入 c·R）", 28, 230);
+
+        var ghostColor = mixColor(WAVE, TEAL, c, k);
+        roundRect(28, 250, 342, 110, 10);
+        ctx.fillStyle = ghostColor;
+        ctx.fill();
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 鬼影圆
+        ctx.beginPath();
+        ctx.fillStyle = rgbToCss(194, 77, 40, 0.85 * k + 0.1);
+        ctx.arc(120, 305, 28, 0, Math.PI * 2);
+        ctx.fill();
+        if (c > 0.01) {
+          ctx.beginPath();
+          ctx.fillStyle = rgbToCss(14, 107, 102, Math.min(0.75, c * 3) * k);
+          ctx.arc(148, 305, 28, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = INK;
+        ctx.font = "14px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("实得 ≈ " + leftSeen.toFixed(2), 200, 300);
+        ctx.fillStyle = MUTED;
+        ctx.fillText(c < 0.03 ? "几乎无鬼影" : "青色淡影 = 串扰", 200, 328);
+
+        // —— 右：读数卡 ——
+        roundRect(420, 50, 390, 200, 10);
+        ctx.fillStyle = MINT;
+        ctx.fill();
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = TEAL;
+        ctx.font = "600 15px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("读数", 440, 80);
+        ctx.fillStyle = INK;
+        ctx.font = "14px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("c = " + cPct + "%　→　左眼 ≈ (1−c)·L + c·R", 440, 112);
+        ctx.fillText("立体差保留 ≈ 1 − 2c  =  " + retain.toFixed(2), 440, 144);
+        ctx.fillText("相对亮度 k  =  " + k.toFixed(2) + "（入眼 / 裸屏）", 440, 176);
+        ctx.fillStyle = MUTED;
+        ctx.fillText("右眼对称：实得 ≈ " + rightSeen.toFixed(2), 440, 208);
+        ctx.fillText("保留越接近 1，立体越「干净」", 440, 232);
+
+        // 亮度条
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("入眼亮度条", 420, 280);
+        roundRect(420, 300, 390, 36, 8);
+        ctx.fillStyle = PEACH;
+        ctx.fill();
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        var barW = Math.max(4, 390 * k);
+        roundRect(420, 300, barW, 36, 8);
+        ctx.fillStyle = mixColor(WAVE, TEAL, 0.2, 1);
+        ctx.fill();
+        // 腰斩线
+        ctx.strokeStyle = MUTED;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(420 + 390 * 0.5, 296);
+        ctx.lineTo(420 + 390 * 0.5, 340);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("虚线 = 腰斩 50%", 420, 368);
+
+        var tip = "";
+        var mode = modeEl.value;
+        if (PRESETS[mode]) tip = PRESETS[mode].tip;
+        else if (retain < 0.6) tip = "串扰偏大，鬼影会抢戏";
+        else if (k < 0.4) tip = "偏暗：客厅可能要关灯才看得清";
+        else tip = "可继续拖滑块，或切预设方案对比";
+
+        var msg =
+          "c=" + cPct + "%　保留=" + retain.toFixed(2) +
+          "　k=" + k.toFixed(2) +
+          "　左眼实得≈" + leftSeen.toFixed(2) +
+          "　" + tip;
+        readout.textContent = msg;
+      }
+
+      function applyPreset(name) {
+        var p = PRESETS[name];
+        if (!p) return;
+        applyingPreset = true;
+        xtalkEl.value = String(p.c);
+        brightEl.value = String(p.k);
+        applyingPreset = false;
+        render();
+      }
+
+      modeEl.addEventListener("change", function () {
+        if (modeEl.value === "custom") {
+          render();
+          return;
+        }
+        applyPreset(modeEl.value);
+      });
+
+      function markCustom() {
+        if (applyingPreset) return;
+        modeEl.value = "custom";
+      }
+
+      document.getElementById("btn-clean").addEventListener("click", function () {
+        modeEl.value = "custom";
+        xtalkEl.value = "0";
+        brightEl.value = "0.95";
+        render();
+      });
+      document.getElementById("btn-bad").addEventListener("click", function () {
+        modeEl.value = "custom";
+        xtalkEl.value = "25";
+        brightEl.value = "0.35";
+        render();
+      });
+      document.getElementById("btn-reset").addEventListener("click", function () {
+        modeEl.value = "shutter";
+        applyPreset("shutter");
+      });
+
+      ["input", "change"].forEach(function (ev) {
+        xtalkEl.addEventListener(ev, function () {
+          markCustom();
+          render();
+        });
+        brightEl.addEventListener(ev, function () {
+          markCustom();
+          render();
+        });
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

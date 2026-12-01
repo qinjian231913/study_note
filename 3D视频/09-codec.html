@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 9 篇 · 编码与传输：两只眼怎么分带宽</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        3D 视频 · 双目立体
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="08-2d-to-3d.html">上一篇</a>
+        <a href="09-codec.html" aria-current="page">第 9 篇</a>
+        <a href="10-vr-stereo.html">下一篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 9 篇 · 两只眼怎么分带宽 · 约 50 分钟</p>
+    <h1>编码与传输：两只眼怎么分带宽</h1>
+    <p class="lede">立体片有两路画面，带宽却常常只有「一路半」的预算。两路各编一遍最省事，也最费；MVC / 多视图让一只眼当参考、另一只眼只编「差多少」。码率切歪了，会出现一眼清一眼糊——大脑融不起来。普通播放器怎么办？常见策略是降级成 2D、只播左眼。</p>
+    <div class="meta">
+      <span class="pill">先读：第 3 篇包装、第 8 篇 2D→3D</span>
+      <span class="pill">下一篇：和 360 / VR 立体接力</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#phenomenon">现象：同样一部 3D 片，为什么有的「糊一只眼」？</a></li>
+        <li><a href="#indep">白话：两路独立编码——最简单，也最费</a></li>
+        <li><a href="#mvc">MVC / 多视图：一只眼参考，另一只眼编残差</a></li>
+        <li><a href="#formula">公式：总码率怎么拆、残差怎么省</a></li>
+        <li><a href="#imbalance">码率分配不均 → 一眼清一眼糊</a></li>
+        <li><a href="#compat">普通播放器兼容：降级 2D、只播左眼</a></li>
+        <li><a href="#try">交互：拖左右占比，看哪只眼先糊</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="phenomenon">现象：同样一部 3D 片，为什么有的「糊一只眼」？</h2>
+    <p>你戴着 3D 眼镜看直播或点播。左眼画面锐利，右眼却像蒙了一层纱——或者反过来。头一歪、再对一下焦，还是一只眼清楚、一只眼糊。立体感发虚，甚至头晕。</p>
+    <p>这不一定是显示器坏了。更常见的原因在<strong>码流怎么切带宽</strong>：</p>
+    <ul>
+      <li>左右两路<strong>各自编码</strong>，但总码率不够，有人把预算几乎全给了「主眼」；</li>
+      <li>或者用了「一只眼参考、另一只眼编残差」的多视图编码，残差预算砍太狠，非参考眼糊成片；</li>
+      <li>流媒体自适应时，某一层只更新了左眼，右眼还停在旧的低码率层。</li>
+    </ul>
+    <p>生活类比：家里只有一份网速，你同时开两路高清直播。若把带宽几乎全塞给左路，右路只剩蚊子腿——两只眼睛看到的清晰度就不对称。大脑要融视差，却发现一边是高清、一边是马赛克，融合就会罢工。</p>
+    <div class="callout note">
+      <p>第 3 篇讲「怎么装进文件」（SBS / TB / 交织），本篇讲<strong>装进去之后怎么压码、怎么传</strong>。包装决定几何；编码决定「两只眼各自有多清楚、总带宽花多少」。</p>
+    </div>
+
+    <h2 id="indep">白话：两路独立编码——最简单，也最费</h2>
+    <p><strong>独立双编</strong>：左眼当一路普通视频编，右眼再当一路普通视频编。两路互不参考、互不知情。</p>
+    <ol>
+      <li>优点：实现简单；任意一路坏了，另一路还能单独播；工具链成熟（普通 H.264 / H.265 就行）。</li>
+      <li>缺点：内容高度相似，却几乎付了<strong>两倍</strong>带宽——最费。</li>
+    </ol>
+    <p>粗算：若单路觉得「还行」要 4 Mbps，独立双编往往要接近 8 Mbps。流媒体、广播、手机流量都会立刻感到压力。</p>
+    <figure>
+      <img src="assets/figures/ch09_indep_vs_mvc.png" alt="左：独立双编两路各编一遍总约2倍；右：MVC左全右残差总约1.35倍">
+      <figcaption>图 9-1　左：独立双编——左、右各编一整路，总码率约 2× 单路。右：MVC / 多视图——左眼整路当参考，右眼只编「和预测差多少」，总码率示意可落到约 1.3～1.5×。</figcaption>
+    </figure>
+    <p>什么时候还是用独立双编？原型验证、后期各做各的、或者下游播放器<strong>根本不懂</strong>多视图语法——先保证能播，再谈省。</p>
+
+    <h2 id="mvc">MVC / 多视图：一只眼参考，另一只眼编残差</h2>
+    <p><strong>MVC</strong>（Multiview Video Coding，多视图视频编码）一类思路：先完整编好<strong>参考眼</strong>（常见是左眼），再编另一只眼时，不只看时间上的上一帧，还看「参考眼里同一时刻的画面」——两眼很像，差的那一点点叫<strong>残差</strong>。</p>
+    <p>白话四步：</p>
+    <ol>
+      <li>左眼：整路编码（和普通 2D 一样）；</li>
+      <li>预测：根据左眼（再加运动等信息）猜右眼长什么样；</li>
+      <li>相减：真右眼 − 预测 ≈ <strong>残差</strong>；</li>
+      <li>只把残差压进码流。解码时：预测 + 残差 → 右眼。</li>
+    </ol>
+    <p>两眼越像（基线不大、场景不太乱），残差越小，越省带宽。两眼差很多（大基线、大量遮挡翻面），残差膨胀，省得就少——极端时几乎退回「再编一整路」。</p>
+    <figure>
+      <img src="assets/figures/ch09_savings_curve.png" alt="横轴两眼相似度，纵轴相对单路码率倍数；独立恒为2，MVC随相似度下降">
+      <figcaption>图 9-2　示意曲线：独立双编几乎钉在 2×；MVC 总码率 = 1×（左）+ 残差。相似度越高，残差越小，省下的带宽（阴影）越大。这不是某一款编码器的实测曲线，是帮你建立数量级直觉。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>名字会变：MVC、MV-HEVC、3D-HEVC、以及各种「主视图 + 深度 / 视差附属轨」。抓住同一句话：<strong>一只眼全给，另一只眼只传差多少</strong>。细节语法留给规格书；本篇只钉带宽直觉。</p>
+    </div>
+
+    <h2 id="formula">公式：总码率怎么拆、残差怎么省</h2>
+    <p>独立双编，总码率按比例切开（左右互不借用对方的「已编码信息」）：</p>
+    <p class="formula">R<sub>L</sub> = α · R<sub>总</sub>，　R<sub>R</sub> = (1 − α) · R<sub>总</sub></p>
+    <p>白话：α 是左眼分到的比例（0～1）。α=0.5 均分；α=0.8 就是左拿八成、右拿两成。</p>
+    <p>均分时的「单眼预算」常写成：</p>
+    <p class="formula">R<sub>单眼均分</sub> = R<sub>总</sub> / 2</p>
+    <p>MVC 示意（课文固定残差系数 ρ，本篇脚本默认 ρ=0.35）：</p>
+    <p class="formula">R<sub>总,MVC</sub> ≈ R<sub>基</sub> + ρ · R<sub>基</sub> = (1 + ρ) · R<sub>基</sub></p>
+    <p>白话：左眼花 R<sub>基</sub>，右眼残差大约再花 ρ 倍的 R<sub>基</sub>。ρ 越小越省；ρ→1 就接近又编了一整路。</p>
+    <p>用课文数试算：</p>
+    <ul>
+      <li>独立：R<sub>总</sub>=8 Mbps，α=0.5 → 左右各 4 Mbps；</li>
+      <li>独立偏左：α=0.75 → 左 6 Mbps、右 2 Mbps；</li>
+      <li>MVC：R<sub>基</sub>=5 Mbps，ρ=0.35 → 残差 1.75，总 ≈ 6.75 Mbps（对比独立两路各 5 要 10 Mbps）。</li>
+    </ul>
+    <p>清晰度没有唯一公式。本篇脚本用一条<strong>饱和示意</strong>（码率翻倍，观感不会翻倍）画「一眼清一眼糊」——目的是看趋势，不是替真实 QP / VMAF 做判决。</p>
+
+    <h2 id="imbalance">码率分配不均 → 一眼清一眼糊</h2>
+    <p>立体靠<strong>两只眼睛同时够清楚</strong>。一只眼 4K 级锐利、另一只眼糊成毛玻璃，视差边缘对不齐，融合区会发飘、发胀，甚至诱发不适（和第 6 篇舒适区是同一家人：几何舒服不够，还要「信号质量对称」）。</p>
+    <figure>
+      <img src="assets/figures/ch09_bitrate_imbalance.png" alt="三栏：50/50平衡、75/25略偏、90/10一眼糊">
+      <figcaption>图 9-3　同一总码率 8 Mbps。左栏 50/50：两边都还行。中栏 75/25：右眼开始虚。右栏 90/10：一眼清一眼糊——立体最难受。读图看 |ΔQ|（左右清晰度差）。</figcaption>
+    </figure>
+    <p>流媒体常见坑（记现象，不必背协议名）：</p>
+    <ul>
+      <li><strong>主眼优先</strong>：为了 2D 兼容，把码率预算几乎全给左眼轨，右眼「意思一下」；</li>
+      <li><strong>层切换不同步</strong>：自适应码率只抬了左眼层级，右眼还停在低层；</li>
+      <li><strong>SBS 当一张图硬压</strong>：整幅左右半幅一起量化，边缘与交界被当成普通纹理狠砍，解包后两眼都伤，且不对称。</li>
+    </ul>
+    <div class="callout note">
+      <p>实操习惯：总预算紧时，宁可<strong>两边一起略降</strong>，也不要「保一只眼到顶、另一只眼破产」。立体观感更吃「对称的够用」，而不是「单眼天花板」。</p>
+    </div>
+
+    <h2 id="compat">普通播放器兼容：降级 2D、只播左眼</h2>
+    <p>世界上大部分播放器、机顶盒、网页播放器<strong>不懂</strong>立体第二视图。片源怎么封装，决定了它们是「优雅降级」还是「花屏 / 左右粘在一张图上」。</p>
+    <p>常见兼容策略：</p>
+    <ol>
+      <li><strong>主轨 = 可单独观看的左眼（或 2D 兼容视图）</strong>：普通播放器只解主轨 → 得到正常 2D；</li>
+      <li><strong>右眼放增强轨 / 附属轨</strong>：懂立体的播放器再去解；不懂的直接忽略；</li>
+      <li><strong>降级口令</strong>：播不出立体时，明确「只播左眼」，不要把 SBS 整幅当一张超宽海报拉伸。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch09_compat_fallback.png" alt="立体片源分叉：懂立体则双目播出，普通播放器降级只播左眼成2D">
+      <figcaption>图 9-4　片源一分二。上：懂立体 → 左+右进 3D 显示。下：普通播放器 → 降级策略「只播左眼 → 2D」。口诀：主轨保证能单独看；右眼别挡路。</figcaption>
+    </figure>
+    <p>和独立双编、MVC 的关系：独立双编最容易做成「两路轨，丢一路还活着」；MVC / 多视图若把兼容视图设计成基视图，普通设备也能只解基视图当 2D。设计目标都是：<strong>立体是增强，不是唯一能播的形态</strong>。</p>
+
+    <h2 id="try">交互：拖左右占比，看哪只眼先糊</h2>
+    <p>下面总码率固定（可改）。滑块 α 是左眼占比。画布左右两格用「格子粗细」示意清晰度；读数给出 R<sub>L</sub>、R<sub>R</sub> 与 |ΔQ|。再对比同一总码率下「若改用 MVC 示意」能省多少。</p>
+    <div class="playground">
+      <canvas id="codec-demo" class="demo stack" width="840" height="360" aria-label="码率分配与一眼糊演示"></canvas>
+      <div class="controls">
+        <label for="total-br">总码率 R总（Mbps）</label>
+        <input id="total-br" type="range" min="3" max="16" step="0.5" value="8">
+        <output id="total-out" for="total-br">8.0</output>
+      </div>
+      <div class="controls">
+        <label for="left-share">左眼占比 α</label>
+        <input id="left-share" type="range" min="0.2" max="0.9" step="0.01" value="0.5">
+        <output id="share-out" for="left-share">0.50</output>
+      </div>
+      <div class="controls">
+        <label for="rho">MVC 残差系数 ρ（示意）</label>
+        <input id="rho" type="range" min="0.15" max="0.9" step="0.05" value="0.35">
+        <output id="rho-out" for="rho">0.35</output>
+      </div>
+      <div class="actions">
+        <button type="button" id="btn-balance">均分 50/50</button>
+        <button type="button" id="btn-bias">偏左 75/25</button>
+        <button type="button" id="btn-extreme">极偏 90/10</button>
+        <button type="button" id="btn-reset">恢复默认</button>
+      </div>
+      <p class="readout" id="codec-readout" aria-live="polite"></p>
+    </div>
+    <p>试三步：① 点「均分」，看 |ΔQ|≈0；② 拉到 0.85+，右眼格子变粗、提示「一眼糊」；③ 调小 ρ，看 MVC 总码率相对独立双编省下多少——两眼越「该像」，ρ 才配设得小。</p>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 3D视频
+$env:MPLCONFIGDIR="d:\demo\study_note\3D视频\.mpl-cache"
+.\.venv\Scripts\python.exe code\ch09_codec.py</code></pre>
+      <p>在「3D视频」文件夹里运行。会重画课文图 <code>ch09_indep_vs_mvc.png</code>、<code>ch09_bitrate_imbalance.png</code>、<code>ch09_compat_fallback.png</code>、<code>ch09_savings_curve.png</code>，以及你的 <code>ch09_my_bitrate.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch09_codec.py"><code>code/ch09_codec.py</code></a>，只改文件顶部「改这里」里面的两个数。课文四张图不会跟着变。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_TOTAL_MBPS = 8.0</code>，把 <code>MY_LEFT_SHARE</code> 改成 <code>0.5</code> 再运行。看 <code>ch09_my_bitrate.png</code>：左右清晰度应接近，|ΔQ| 很小。</li>
+        <li>改成 <code>MY_LEFT_SHARE = 0.8</code>。左眼更清、右眼更糊，|ΔQ| 明显变大——这就是「一眼清一眼糊」。</li>
+        <li>把占比改回 <code>0.5</code>，把 <code>MY_TOTAL_MBPS</code> 改成 <code>4.0</code>（总预算砍半）。两边都会变糊，但若仍均分，|ΔQ| 仍应接近 0——说明「紧预算」和「不对称」是两件事。</li>
+        <li>改完练习后，把两个数改回默认 8.0 / 0.70（或你喜欢的值）。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 独立双编为什么「最简单也最费」？粗算总码率大约几倍单路？</summary>
+      <p>左、右各当一路普通视频编码，互不参考，工具链简单、一路坏了另一路还能播。内容很像却几乎付两遍钱，总码率大约接近 2× 单路。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. MVC / 多视图在白话里做了哪四步？残差什么时候小？</summary>
+      <p>① 编好参考眼（常左眼）；② 用参考眼预测另一眼；③ 真画面减预测得残差；④ 只压残差。两眼越像（基线不大、遮挡不太狠），残差越小，越省带宽。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 总码率 8 Mbps、α=0.75 时，左右大约各多少？为什么不均会伤立体？</summary>
+      <p>左 6 Mbps、右 2 Mbps。一只眼清、一只眼糊时，视差边缘对不齐，双眼融合发虚甚至不适——立体更吃「对称的够用」，不是单眼拉满。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 普通播放器怎么兼容立体片？主轨通常放什么？</summary>
+      <p>主轨放可单独看的左眼（或 2D 兼容视图）；右眼放增强/附属轨。不懂立体的设备只播左眼 → 降级成 2D；不要把 SBS 整幅当一张超宽图硬播。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 预算紧时，该「保一只眼到顶」还是「两边一起略降」？为什么？</summary>
+      <p>宁可两边一起略降。保一只眼到顶、另一只眼破产，会造成一眼清一眼糊，立体观感往往比「两边都略糊但对称」更差。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>带宽怎么分清楚了。下一篇把双目立体接到 360 / VR：片源包装、单眼分辨率和投影模型专题怎么对齐，头显里左右缓冲各看什么。</p>
+    <p><a href="10-vr-stereo.html">第 10 篇 · 和 360 / VR 立体怎么接力</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="08-2d-to-3d.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="10-vr-stereo.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fffdf8";
+      var PEACH = "#fde8df";
+      var MINT = "#e5f3f1";
+      var SOFT = "#e8e2d6";
+
+      var canvas = document.getElementById("codec-demo");
+      var ctx = canvas.getContext("2d");
+      var totalEl = document.getElementById("total-br");
+      var totalOut = document.getElementById("total-out");
+      var shareEl = document.getElementById("left-share");
+      var shareOut = document.getElementById("share-out");
+      var rhoEl = document.getElementById("rho");
+      var rhoOut = document.getElementById("rho-out");
+      var readout = document.getElementById("codec-readout");
+
+      function qualityScore(bitrate, ref) {
+        var r = Math.max(bitrate, 1e-6) / ref;
+        var q = 0.15 + 0.85 * (Math.log(1 + 3 * r) / Math.log(1 + 3));
+        return Math.max(0.15, Math.min(1, q));
+      }
+
+      function drawEye(x, y, w, h, q, color, label, mbps) {
+        ctx.fillStyle = PAPER;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x, y, w, h, 8);
+        else ctx.rect(x, y, w, h);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        ctx.font = "600 14px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText(label, x + 12, y + 24);
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText(mbps.toFixed(2) + " Mbps", x + 12, y + 44);
+
+        var n = Math.round(3 + 9 * q);
+        n = Math.max(3, Math.min(12, n));
+        var pad = 14;
+        var top = y + 56;
+        var gridW = w - pad * 2;
+        var gridH = h - 80;
+        var cell = Math.min(gridW, gridH) / n;
+        var ox = x + pad + (gridW - cell * n) / 2;
+        var oy = top + (gridH - cell * n) / 2;
+        var alpha = 0.3 + 0.6 * q;
+        for (var i = 0; i < n; i++) {
+          for (var j = 0; j < n; j++) {
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = (i + j) % 2 === 0 ? WAVE : TEAL;
+            ctx.fillRect(ox + i * cell, oy + j * cell, cell * 0.9, cell * 0.9);
+          }
+        }
+        ctx.globalAlpha = 1;
+        var note = q >= 0.7 ? "清" : q >= 0.45 ? "还行" : "糊";
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("Q≈" + Math.round(q * 100) + "% · " + note, x + 12, y + h - 14);
+      }
+
+      function render() {
+        var total = parseFloat(totalEl.value);
+        var alpha = parseFloat(shareEl.value);
+        var rho = parseFloat(rhoEl.value);
+        totalOut.textContent = total.toFixed(1);
+        shareOut.textContent = alpha.toFixed(2);
+        rhoOut.textContent = rho.toFixed(2);
+
+        var leftB = total * alpha;
+        var rightB = total * (1 - alpha);
+        var ref = total / 2;
+        var qL = qualityScore(leftB, ref);
+        var qR = qualityScore(rightB, ref);
+        var dQ = Math.abs(qL - qR);
+
+        var base = total / (1 + rho);
+        var res = base * rho;
+        var mvcTotal = base + res;
+        var saved = total - mvcTotal; // 同「独立总预算」对比：若独立花 total，MVC 用 (1+ρ) 缩放后同总量时的结构；这里展示「若把 total 当独立预算，MVC 同左眼质量可用更少」
+        // 更直观：独立要 2*base 才有左眼 base；MVC 只要 (1+ρ)*base
+        var indepForSameBase = 2 * base;
+        var mvcForSameBase = (1 + rho) * base;
+        var savePct = ((indepForSameBase - mvcForSameBase) / indepForSameBase) * 100;
+
+        var W = canvas.width;
+        var H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, W, H);
+
+        drawEye(28, 36, 250, 250, qL, WAVE, "左眼", leftB);
+        drawEye(300, 36, 250, 250, qR, TEAL, "右眼", rightB);
+
+        // 读数卡
+        var cx = 580;
+        var cy = 36;
+        ctx.fillStyle = MINT;
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(cx, cy, 230, 250, 8);
+        else ctx.rect(cx, cy, 230, 250);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = TEAL;
+        ctx.font = "600 14px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("读数", cx + 16, cy + 28);
+        ctx.fillStyle = INK;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("R总 = " + total.toFixed(1) + " Mbps", cx + 16, cy + 56);
+        ctx.fillText("α = " + alpha.toFixed(2) + " → 右 " + (1 - alpha).toFixed(2), cx + 16, cy + 80);
+        ctx.fillText("RL = " + leftB.toFixed(2) + "  RR = " + rightB.toFixed(2), cx + 16, cy + 104);
+        ctx.fillText("|ΔQ| ≈ " + dQ.toFixed(2), cx + 16, cy + 128);
+        ctx.fillStyle = MUTED;
+        ctx.fillText("同左眼质量下：", cx + 16, cy + 160);
+        ctx.fillText("独立 ≈ " + indepForSameBase.toFixed(2) + " Mbps", cx + 16, cy + 182);
+        ctx.fillText("MVC ≈ " + mvcForSameBase.toFixed(2) + " (ρ=" + rho.toFixed(2) + ")", cx + 16, cy + 204);
+        ctx.fillStyle = dQ >= 0.2 ? WAVE : TEAL;
+        var tip = dQ < 0.12 ? "平衡，融合舒服" : dQ < 0.3 ? "略偏，立体发虚" : "一眼糊，立体难受";
+        ctx.fillText(tip, cx + 16, cy + 232);
+        ctx.fillStyle = MUTED;
+        ctx.fillText("MVC 约省 " + savePct.toFixed(0) + "%", cx + 16, cy + 252);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("格子越细越清 · 拖 α 看哪只眼先糊 · ρ 只影响右侧 MVC 对照", 28, 330);
+
+        var msg =
+          "α=" + alpha.toFixed(2) +
+          "　左 " + leftB.toFixed(2) + " / 右 " + rightB.toFixed(2) + " Mbps" +
+          "　|ΔQ|≈" + dQ.toFixed(2) +
+          "　MVC同基≈" + mvcForSameBase.toFixed(2) + " vs 独立 " + indepForSameBase.toFixed(2);
+        if (dQ >= 0.3) msg += "　⚠ 一眼糊风险高";
+        if (alpha > 0.8) msg += "　⚠ 右眼预算过薄";
+        if (alpha < 0.3) msg += "　⚠ 左眼预算过薄";
+        readout.textContent = msg;
+      }
+
+      document.getElementById("btn-balance").addEventListener("click", function () {
+        shareEl.value = "0.5";
+        render();
+      });
+      document.getElementById("btn-bias").addEventListener("click", function () {
+        shareEl.value = "0.75";
+        render();
+      });
+      document.getElementById("btn-extreme").addEventListener("click", function () {
+        shareEl.value = "0.9";
+        render();
+      });
+      document.getElementById("btn-reset").addEventListener("click", function () {
+        totalEl.value = "8";
+        shareEl.value = "0.5";
+        rhoEl.value = "0.35";
+        render();
+      });
+
+      ["input", "change"].forEach(function (ev) {
+        totalEl.addEventListener(ev, render);
+        shareEl.addEventListener(ev, render);
+        rhoEl.addEventListener(ev, render);
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

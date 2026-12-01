@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D 视频 · 双目立体从拍到播</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        3D 视频 · 双目立体
+      </a>
+      <nav>
+        <a href="../index.html">总目录</a>
+        <a href="index.html" aria-current="page">目录</a>
+      </nav>
+    </header>
+
+    <p class="kicker">全 12 篇 · 可以按顺序读</p>
+    <h1>3D 视频：两只眼睛一起看的那条片</h1>
+    <p class="lede">投影模型专题已经回答「360 全景怎么采进 VR 一只眼睛」。这一套换一个问题：为什么左右眼画面差一点就能看出远近？双目立体片怎么拍、怎么装进一条文件、怎么播才舒服，一只眼又分到多少像素。</p>
+
+    <div class="callout note">
+      <p>当前状态：第 0–11 篇都已写完，可以从第 0 篇读起。</p>
+    </div>
+
+    <h2>这套笔记要算清的事</h2>
+    <p>平面视频只给一只「假眼睛」看。立体视频至少准备两路几乎同时、角度略偏的画面：左眼一路、右眼一路。大脑拿两幅图上的位置差（视差）当尺子，估出远近。</p>
+    <ul>
+      <li><strong>视差</strong>：同一个点在左图和右图里差了多少像素。近处差得多，远处差得少。</li>
+      <li><strong>基线</strong>：左右镜头相隔多远。隔得太开，立体感夸张，还容易不舒服；太近，几乎看不出远近。</li>
+      <li><strong>包装</strong>：左右并排、上下叠放、逐行交错、两条独立轨……文件写法不同，解码后都要拆回两只眼。</li>
+      <li><strong>舒适区</strong>：眼睛对焦在屏幕上，却要「对到」屏幕前或后的虚像。差得太大就会累、晕。深度要有预算。</li>
+    </ul>
+    <div class="callout try">
+      <p>和「投影模型」怎么分工：投影模型管 360 片源怎么采到眼缓冲、FOV 和像素/度；本专题管双目从哪来、视差怎么形成、片怎么装、播怎么舒服。第 4 篇和第 10 篇会接到投影模型里「左右/上下把密度砍半」那句话，不再另起一套分辨率公式。</p>
+    </div>
+
+    <h2>四条主线</h2>
+    <ol>
+      <li><strong>两只眼睛怎么看出远近</strong>（第 0–2 篇）：闭一眼变平、视差、基线与会聚。</li>
+      <li><strong>拍摄与片源包装</strong>（第 3–5 篇）：怎么装进文件、一只眼分多少像素、深度/视差图。</li>
+      <li><strong>舒服地看与假立体</strong>（第 6–8 篇）：舒适区、各类显示器、2D 转 3D。</li>
+      <li><strong>编码、VR 接力与动手算</strong>（第 9–11 篇）：带宽怎么分、和 360 立体怎么接、改数字看强度。</li>
+    </ol>
+
+    <h2>章节卡片</h2>
+    <div class="cards">
+      <a class="card" href="00-one-eye.html">
+        <span class="pill">第 0 篇 · 约 40 分钟 · 已写</span>
+        <h2>闭上一只眼：世界为什么变平</h2>
+        <p>先做实验：单眼与双眼看同一场景。分清双眼视差、运动视差、遮挡、透视——谁是立体视频真正在用的那一把尺子。</p>
+      </a>
+      <a class="card" href="01-disparity.html">
+        <span class="pill">第 1 篇 · 约 45 分钟 · 已写</span>
+        <h2>视差：同一点在左右图里差了多少</h2>
+        <p>用可拖的左右图看「近处差得多」。写出视差与深度的白话关系，不急着上复杂标定。</p>
+      </a>
+      <a class="card" href="02-baseline.html">
+        <span class="pill">第 2 篇 · 约 50 分钟 · 已写</span>
+        <h2>基线与会聚：两台相机怎么摆</h2>
+        <p>镜头间距像两眼间距；光轴平行还是对向一点，画面里零视差落在哪。摆错了会出现垂直视差和「穿屏过头」。</p>
+      </a>
+      <a class="card" href="03-packing.html">
+        <span class="pill">第 3 篇 · 约 50 分钟 · 已写</span>
+        <h2>片源包装：左右、上下、交错、双轨</h2>
+        <p>Side-by-Side、Top-Bottom、行交错、独立左右轨、帧封装。播放器怎么拆，拆错会左右反、糊成一团。</p>
+      </a>
+      <a class="card" href="04-per-eye-res.html">
+        <span class="pill">第 4 篇 · 约 50 分钟 · 已写</span>
+        <h2>一只眼分到多少像素</h2>
+        <p>文件写 3840 宽，左右包装后一只眼只有一半。和投影模型的像素/度口径对齐：立体先砍分辨率，再谈清晰。</p>
+      </a>
+      <a class="card" href="05-depth-map.html">
+        <span class="pill">第 5 篇 · 约 55 分钟 · 已写</span>
+        <h2>深度图与视差图</h2>
+        <p>多出来的那张「远近表」。视差图、深度图谁更贴渲染；缺块、飞点从哪来；后面做移位合成时怎么用。</p>
+      </a>
+      <a class="card" href="06-comfort.html">
+        <span class="pill">第 6 篇 · 约 55 分钟 · 已写</span>
+        <h2>舒适区：辐辏—调节冲突与深度预算</h2>
+        <p>眼睛对焦在屏上，却要对到屏前/屏后。深度预算、屏幕视差百分比、什么时候该收着点立体感。</p>
+      </a>
+      <a class="card" href="07-display.html">
+        <span class="pill">第 7 篇 · 约 50 分钟 · 已写</span>
+        <h2>显示端：红蓝、快门、偏振、裸眼与头显</h2>
+        <p>眼镜和屏幕怎么把左右路分开。串扰、亮度损失、观看距离。手机与 VR 头显各自怎么送左右眼。</p>
+      </a>
+      <a class="card" href="08-2d-to-3d.html">
+        <span class="pill">第 8 篇 · 约 50 分钟 · 已写</span>
+        <h2>2D 转 3D 与伪立体</h2>
+        <p>单路视频估深度再合成右眼。假的能骗多久；运动、遮挡、文字字幕为什么容易穿帮。</p>
+      </a>
+      <a class="card" href="09-codec.html">
+        <span class="pill">第 9 篇 · 约 50 分钟 · 已写</span>
+        <h2>编码与传输：两只眼怎么分带宽</h2>
+        <p>独立双编、MVC / 多视图、左全右残差。码率怎么分才不左右一边糊；流媒体常见坑。</p>
+      </a>
+      <a class="card" href="10-vr-stereo.html">
+        <span class="pill">第 10 篇 · 约 45 分钟 · 已写</span>
+        <h2>和 360 / VR 立体怎么接力</h2>
+        <p>全景立体 = 投影模型 + 本专题。左右/上下全景立体时密度腰斩；头显里还有眼缓冲和光学 FOV。</p>
+      </a>
+      <a class="card" href="11-calculator.html">
+        <span class="pill">第 11 篇 · 约 50 分钟 · 已写</span>
+        <h2>自己算：改基线与屏距看立体强度</h2>
+        <p>页面滑块加 Python 脚本。输入基线、观看距离、屏幕宽、目标深度，输出视差像素和是否落在舒适区。</p>
+      </a>
+    </div>
+
+    <h2>建议阅读顺序</h2>
+    <ol>
+      <li>第 0–2 篇先建立「视差从哪来」，再看包装与分辨率。</li>
+      <li>只想先搞清片源格式：第 3、第 4 篇；只想少晕一点：第 6、第 7 篇。</li>
+      <li>已经读过投影模型、要接 VR 立体：第 4 篇后直接看第 10 篇。</li>
+    </ol>
+
+    <h2>整套路线与章节简介</h2>
+    <ol class="route">
+      <li id="ch00">
+        <span class="no">第 0 篇</span>
+        <span>
+          <strong><a href="00-one-eye.html">闭上一只眼：世界为什么变平</a></strong>
+          <span class="goal">对照单眼与双眼。列出深度线索：双眼视差、运动视差、遮挡、相对大小、透视。说明立体视频主要在复制「双眼视差」这一条；其他线索在 2D 里本来就有。建立本专题要解决的问题清单。</span>
+        </span>
+      </li>
+      <li id="ch01">
+        <span class="no">第 1 篇</span>
+        <span>
+          <strong><a href="01-disparity.html">视差：同一点在左右图里差了多少</a></strong>
+          <span class="goal">定义水平视差（像素）。近大远小的视差曲线，用交互左右图对齐同一个点。白话公式：深度约与（焦距 × 基线 / 视差）成正比。暂不展开完整双目标定，只把「差几个像素」和「有多远」钉住。</span>
+        </span>
+      </li>
+      <li id="ch02">
+        <span class="no">第 2 篇</span>
+        <span>
+          <strong><a href="02-baseline.html">基线与会聚：两台相机怎么摆</a></strong>
+          <span class="goal">基线约等于人眼瞳距（约 6～7 cm）时立体感接近真实。平行光轴 vs 会聚光轴：零视差平面落在哪里，负视差（出屏）与正视差（入屏）。垂直视差从哪来、为什么必须先消掉。拍摄时同步、曝光、白平衡也要成对一致。</span>
+        </span>
+      </li>
+      <li id="ch03">
+        <span class="no">第 3 篇</span>
+        <span>
+          <strong><a href="03-packing.html">片源包装：左右、上下、交错、双轨</a></strong>
+          <span class="goal">Side-by-Side（半宽或全宽）、Top-Bottom、行/列交错、frame packing、两路独立文件或双轨。容器与元数据怎么声明「这是立体」。播放器拆错时的典型花屏：左右反、半边糊、半帧错位。</span>
+        </span>
+      </li>
+      <li id="ch04">
+        <span class="no">第 4 篇</span>
+        <span>
+          <strong><a href="04-per-eye-res.html">一只眼分到多少像素</a></strong>
+          <span class="goal">半宽 SBS / 半高 TB 会把单眼分辨率腰斩。和投影模型第 10、11 篇同一口径：左右砍横向像素/度，上下砍纵向。全宽双目（两路各满分辨率）不砍空间、砍带宽或帧率。给出「片源标称分辨率 ≠ 单眼有效分辨率」对照表。</span>
+        </span>
+      </li>
+      <li id="ch05">
+        <span class="no">第 5 篇</span>
+        <span>
+          <strong><a href="05-depth-map.html">深度图与视差图</a></strong>
+          <span class="goal">视差图（像素差）与深度图（米或归一化远近）怎么互转。稠密匹配常见洞与飞点。下游用途：移位画右眼、景深渲染、遮挡填补。本篇以「读懂图、会用图」为主，不展开最新网络结构细节。</span>
+        </span>
+      </li>
+      <li id="ch06">
+        <span class="no">第 6 篇</span>
+        <span>
+          <strong><a href="06-comfort.html">舒适区：辐辏—调节冲突与深度预算</a></strong>
+          <span class="goal">调节盯着屏幕，辐辏盯着虚像，两套机制打架就会累。用「屏幕宽度的百分之几」谈视差预算；近距手机与客厅电视预算不同。字幕、UI、快速切镜为什么特别容易踩线。给出可拖的舒适区示意。</span>
+        </span>
+      </li>
+      <li id="ch07">
+        <span class="no">第 7 篇</span>
+        <span>
+          <strong><a href="07-display.html">显示端：红蓝、快门、偏振、裸眼与头显</a></strong>
+          <span class="goal">每种方案如何隔离左右路：光谱、时间、偏振、柱镜/视差屏障、分眼前置屏。串扰、串色、亮度腰斩。手机左右分屏与 VR 头显「天生一只眼一块缓冲」的差别。选型表：场景 → 更合适的显示方式。</span>
+        </span>
+      </li>
+      <li id="ch08">
+        <span class="no">第 8 篇</span>
+        <span>
+          <strong><a href="08-2d-to-3d.html">2D 转 3D 与伪立体</a></strong>
+          <span class="goal">单目估深度 → 按视差挪像素生成另一眼（DIBR 白话版）。空洞、边缘拖影、人脸与字幕穿帮。运动视差假装立体为什么转头就露馅。适用：片库补立体、预览；不适用：要经得住盯着看的主片。</span>
+        </span>
+      </li>
+      <li id="ch09">
+        <span class="no">第 9 篇</span>
+        <span>
+          <strong><a href="09-codec.html">编码与传输：两只眼怎么分带宽</a></strong>
+          <span class="goal">两路独立编码最简单也最费。MVC / 多视图：一只眼当参考，另一只眼编残差。码率分配不均会导致「一眼清一眼糊」。封装进普通播放器时的兼容策略：降级成 2D、只播左眼。</span>
+        </span>
+      </li>
+      <li id="ch10">
+        <span class="no">第 10 篇</span>
+        <span>
+          <strong><a href="10-vr-stereo.html">和 360 / VR 立体怎么接力</a></strong>
+          <span class="goal">先回顾投影模型：像素/度、眼缓冲、光学 FOV。再叠本专题：全景左右/上下立体后单眼密度减半；头显里每只眼各有缓冲。什么时候该提高片源、什么时候加大眼缓冲也救不了。指向投影模型计算器加「立体」开关。</span>
+        </span>
+      </li>
+      <li id="ch11">
+        <span class="no">第 11 篇</span>
+        <span>
+          <strong><a href="11-calculator.html">自己算：改基线与屏距看立体强度</a></strong>
+          <span class="goal">交互页：基线、焦距（或视场）、目标深度、屏幕宽与观看距离 → 视差像素、屏幕视差百分比、是否落在舒适区。脚本同一套公式出图。可切换「平行光轴 / 会聚到某距离」两种拍摄假设。</span>
+        </span>
+      </li>
+    </ol>
+
+    <footer class="site-foot">
+      <p>第 0–11 篇都可以读。从第 0 篇开始，或直接打开第 4、第 6、第 11 篇算配置与舒适区。</p>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 10 篇 · 和 360 / VR 立体怎么接力</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        3D 视频 · 双目立体
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="09-codec.html">上一篇</a>
+        <a href="10-vr-stereo.html" aria-current="page">第 10 篇</a>
+        <a href="11-calculator.html">下一篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 10 篇 · 与投影模型接力 · 约 55 分钟</p>
+    <h1>和 360 / VR 立体怎么接力</h1>
+    <p class="lede">本专题会砍半，投影模型会量每度像素。戴上头显播 360 立体时，两套账叠在一起：片源左右/上下把单眼密度腰斩；头显每只眼再各画一张眼缓冲，光学 FOV 对齐镜片。糊了先问「货不够」还是「中间纸开太大」——提高片源能补货，加大眼缓冲常常救不了。</p>
+    <div class="meta">
+      <span class="pill">先读：第 4 篇单眼分辨率</span>
+      <span class="pill">对照：投影模型第 10、11 篇</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#phenomenon">现象：8K 立体进头显，怎么还糊？</a></li>
+        <li><a href="#review">回顾投影模型：像素/度、眼缓冲、光学 FOV</a></li>
+        <li><a href="#stack">叠本专题：砍半 + 每眼缓冲</a></li>
+        <li><a href="#two-ledgers">两层账：谁管清晰、谁管渲染</a></li>
+        <li><a href="#when">何时提高片源，何时加大眼缓冲也救不了</a></li>
+        <li><a href="#formula">公式：同一把尺子</a></li>
+        <li><a href="#calc">去投影模型计算器拧「立体」开关</a></li>
+        <li><a href="#try">交互：改立体与片源宽，看比值</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="phenomenon">现象：8K 立体进头显，怎么还糊？</h2>
+    <p>你买了一条「8K 360 立体」片源。文件写着 7680×3840。戴上 VR 头显，左右转头——细字发虚，电线发软。明明比客厅电视还「高清」，怎么糊？</p>
+    <p>常见真相有两层，叠在一起：</p>
+    <ul>
+      <li><strong>包装砍半</strong>（本专题第 3、4 篇）：左右立体时，每只眼只拿到一半宽。7680 变成单眼 3840。赤道上横向从约 21.3 像素/度掉到约 10.7。</li>
+      <li><strong>头显窗口</strong>（投影模型）：你每次只看见球面上一小块。这一块要铺满镜片张开的角度。屏幕中心大约 16.8 像素/度时，10.7 的糖不够 16.8 个位子——只能拉大，所以糊。</li>
+    </ul>
+    <p>生活类比：两个人分一张饼（立体砍半），再把半张饼摊到一张大盘子上（头显窗口）。饼不够盘，边缘是摊出来的面糊，不是新馅料。</p>
+    <figure>
+      <img src="assets/figures/ch10_relay.png" alt="四步接力：全景片源 → 单眼密度砍半 → 每眼缓冲 → 光学 FOV">
+      <figcaption>图 10-1　接力流水线。本专题管「怎么砍半」；投影模型管「像素/度、眼缓冲、FOV」。同一把尺子，不要各算各的。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>本篇<strong>不另造</strong>像素/度公式。左右：参与横向宽度 = 片源宽 / 2；上下：参与纵向高度 = 片源高 / 2。和投影模型第 10、11 篇、本专题第 4 篇同一口径。</p>
+    </div>
+
+    <h2 id="review">回顾投影模型：像素/度、眼缓冲、光学 FOV</h2>
+    <p>若你还没读过「投影模型」，先抓住三句话。读过的人当复习。</p>
+
+    <h3>像素/度</h3>
+    <p>全景不能整张拍到屏幕上。要比的不是「7680 对 1920」，而是：<strong>这一度里，片源有几颗糖，屏幕有几个位子</strong>。</p>
+    <p>锁定例子：7680×3840 等距柱状，盖住 360°×180°。</p>
+    <p class="formula">单目横向像素/度 = 7680 ÷ 360 ≈ 21.333</p>
+    <p>白话：360 个小朋友分 7680 颗糖，每人约 21 又 1/3 颗。这就是投影模型反复用的 21.3。</p>
+    <p>屏幕锁死：宽 1920，透视，光学视场 90°，只看中心。半宽 960，半角 45°，tan 45° = 1，焦距 f = 960。</p>
+    <p class="formula">屏幕中心像素/度 = 960 × π / 180 ≈ 16.755</p>
+    <p>白话：正中间那 1°，大约摊到 16.8 个屏幕像素。口头说 16.8，脚本锁住 16.755。</p>
+    <p>比值 = 片源横向像素/度 ÷ 屏幕中心像素/度。切口与投影模型相同：小于 1 放大（糊）；1～1.3 对齐；大于 1.3 缩小浪费。</p>
+
+    <h3>眼缓冲</h3>
+    <p>眼缓冲是夹在片源和面板中间的那张图。播放器常叫「画面分辨率」「渲染分辨率」「Eye Buffer」。</p>
+    <p>相对屏幕，合适余量大约 <strong>1.0～1.3 倍</strong>。屏幕 1920 时，上限约 2496。<strong>不要开到 2560</strong>（刚过 1.3）。片源已经比屏幕稀时，眼缓冲仍建议 1920——再画大也变不出细节。</p>
+
+    <h3>光学 FOV</h3>
+    <p>头显镜片张开的角度大体是定死的。软件视场应对齐镜片。为了「更清晰」把软件 FOV 拧窄，等于把已经画好的画再拉大去填镜片——世界比例错，而且更糊。清晰度看两边的像素/度，不看你把 FOV 拧多小。</p>
+
+    <h2 id="stack">叠本专题：砍半 + 每眼缓冲</h2>
+    <p>把第 4 篇的包装砍半，接到上面这把尺子上。</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th></th>
+            <th>每只眼宽×高</th>
+            <th>横向像素/度</th>
+            <th>纵向像素/度</th>
+            <th>与 16.755 的横向比值</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>单目</td>
+            <td>7680×3840</td>
+            <td>21.333…</td>
+            <td>21.333…</td>
+            <td>≈ 1.273（对齐）</td>
+          </tr>
+          <tr>
+            <td>左右 SBS</td>
+            <td>3840×3840</td>
+            <td>10.666…</td>
+            <td>21.333…（不动）</td>
+            <td>2/π ≈ 0.637（放大）</td>
+          </tr>
+          <tr>
+            <td>上下 TB</td>
+            <td>7680×1920</td>
+            <td>21.333…（不动）</td>
+            <td>10.666…</td>
+            <td>≈ 1.273（对齐）</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>10.666… 出现两次，位置不同。左右放在横向；上下放在纵向。判糊不糊时常拿<strong>横向</strong>去跟屏幕比——所以左右会改判语，上下改的是抬头那一边的稀密。</p>
+    <figure>
+      <img src="assets/figures/ch10_ppd_compare.png" alt="三根柱对比单目、左右、上下的横向像素每度，虚线为屏幕中心">
+      <figcaption>图 10-2　同一文件 7680×3840。左右把横向砍到 10.667，矮过屏幕虚线，判放大。上下横向仍 21.333；它砍的是纵向 10.667。</figcaption>
+    </figure>
+    <p>头显这边还有一层：<strong>每只眼各有一张眼缓冲</strong>。左眼前画一张，右眼前画一张。这和「片源里左右各占一半」不是同一件事——前者是渲染中间纸有多大，后者是文件里糖怎么分。</p>
+    <figure>
+      <img src="assets/figures/ch10_dual_buffer.png" alt="片源左右各 3840 接到左眼缓冲与右眼缓冲各 1920">
+      <figcaption>图 10-3　两层账。① 片源包装砍半（本专题）。② 每眼各画一张缓冲（投影模型）。加大②救不了①不够。</figcaption>
+    </figure>
+
+    <h2 id="two-ledgers">两层账：谁管清晰、谁管渲染</h2>
+    <p>把两层账分开记，就不容易拧错旋钮。</p>
+    <ul>
+      <li><strong>片源密度账</strong>：包装决定单眼拿多少宽/高，再除覆盖角 → 像素/度。货不够，窗口里真实像素就少。7680 左右时，按中心密度折算，真实宽大约只有 <strong>1222</strong>（1920 × 2/π），却要去填 1920 个屏幕位子。</li>
+      <li><strong>眼缓冲账</strong>：中间那张纸画多大。停在屏幕的 1.0～1.3 倍。它管的是「别多画插值、别少画被放大」；它<strong>变不出</strong>片源窗口里没有的细节。</li>
+      <li><strong>光学 FOV 账</strong>：对齐镜片。不要为了让比值好看去拧窄软件视场。</li>
+    </ul>
+    <div class="callout note">
+      <p>口误提醒：看见「立体糊了」就去开 2560 眼缓冲，或把软件 FOV 拧到 70°。前者多出来的是插值；后者把糊再放大一遍。先查片源包装和单眼像素/度。</p>
+    </div>
+
+    <h2 id="when">何时提高片源，何时加大眼缓冲也救不了</h2>
+    <p>拿锁定场景：7680 左右立体、屏幕 1920、光学 90°。横向 10.667，比值约 0.64，判放大。</p>
+    <p><strong>提高片源能救。</strong>左右之后参与宽度仍是「总宽 / 2」。想让横向爬回屏幕线附近，总宽大约要到单目对齐时的两倍量级——例如整帧约 15360 宽的左右立体，单眼宽 7680，横向又回到约 21.333，比值回到约 1.27。货变多了，糖才够。</p>
+    <p><strong>加大眼缓冲救不了。</strong>窗口真实宽卡在约 1222。你把眼缓冲从 1920 开到 2496、再到 2560，真实宽那一根柱子纹丝不动。多出来的格子是算出来的颜色，不是摄像机拍到的新细节。</p>
+    <figure>
+      <img src="assets/figures/ch10_when_help.png" alt="左图提高片源横向密度上升；右图加大眼缓冲真实宽不变">
+      <figcaption>图 10-4　左：提高片源，左右立体也能爬过屏幕虚线。右：加大眼缓冲，真实宽卡住 ≈1222——多出来的是插值。</figcaption>
+    </figure>
+    <p>决策口诀：</p>
+    <ul>
+      <li>比值 &lt; 1（片源稀）→ 先提高片源或换全宽双目/更高码率包装；眼缓冲停在 1920 附近。</li>
+      <li>比值在 1～1.3 → 对齐；眼缓冲 1920，最多到 1.3×。</li>
+      <li>比值 &gt; 1.3 → 片源有富余；仍不要把眼缓冲开到 2560 去「吃掉」富余——屏幕装不下。</li>
+      <li>任何时候：不要用拧窄软件 FOV 来假装变清楚。</li>
+    </ul>
+
+    <h2 id="formula">公式：同一把尺子</h2>
+    <p class="formula">左右立体：参与横向的宽度 = 片源宽 / 2</p>
+    <p>白话：两只眼分一张横图。比清晰度时用一半宽，不是文件上印的总宽。</p>
+    <p class="formula">上下立体：参与纵向的高度 = 片源高 / 2</p>
+    <p>白话：两只眼分一张竖图。纵向先砍半；横向宽度还在。</p>
+    <p class="formula">横向像素/度 = 参与宽度 ÷ 横向覆盖角</p>
+    <p class="formula">纵向像素/度 = 参与高度 ÷ 纵向覆盖角</p>
+    <p>白话：覆盖角没变，变的是分子。7680÷360≈21.333；左右后再÷ → 10.667。</p>
+    <p class="formula">比值 = 横向像素/度 ÷ 屏幕中心像素/度</p>
+    <p>白话：糖 ÷ 位子。左右 10.667÷16.755 = 2/π ≈ 0.637。</p>
+    <p class="formula">窗口真实宽 ≈ 屏幕宽 × 比值</p>
+    <p>白话：1920 × 2/π ≈ 1222。这一眼真正有货的横向格子大约这么多。</p>
+    <p class="formula">建议眼缓冲宽度 ≈ 屏幕宽（上限约 1.3×）</p>
+    <p>白话：中间纸跟屏幕差不多大就行。片源稀时加大也变不出 1222 之外的细节。</p>
+
+    <h2 id="calc">去投影模型计算器拧「立体」开关</h2>
+    <p>投影模型第 11 篇把同一套公式收进了计算器。页面上有「单目 / 左右 / 上下」三个按钮，还有「7680 左右」预设。</p>
+    <p>建议你打开后做这三下（默认就是 7680×3840、360°×180°、屏幕 1920、FOV 90°）：</p>
+    <ol>
+      <li>停在单目：横向约 21.333，比值约 1.27，对齐，建议眼缓冲 1920。</li>
+      <li>点「左右」或预设「7680 左右」：横向约 10.667，比值约 0.64，放大，真实宽约 1222。眼缓冲建议仍是 1920。</li>
+      <li>点「上下」：横向比值回到约 1.27；变稀的是纵向。</li>
+    </ol>
+    <p><a href="../投影模型/11-calculator.html">打开投影模型 · 第 11 篇计算器（含立体开关）</a></p>
+    <div class="callout note">
+      <p>计算器改的是投影模型那一套读数。本专题下一篇（第 11 篇）是另一台计算器：基线、深度、屏距 → 视差与舒适区。两台不要混——一台量「每度密不密」，一台量「鼓出来舒不舒服」。</p>
+    </div>
+
+    <h2 id="try">交互：改立体与片源宽，看比值</h2>
+    <p>默认 7680 宽、左右立体、屏幕 1920、光学 90°。画布画出片源怎么切、两根柱（片源横向 vs 屏幕中心），读数给出像素/度、比值、判语、窗口真实宽、建议眼缓冲。</p>
+    <p>打开页面先别动。应读到横向约 <strong>10.667</strong>，比值约 <strong>0.637</strong>，判放大，真实宽约 <strong>1222</strong>，建议眼缓冲 <strong>1920</strong>。</p>
+    <div class="playground">
+      <div class="actions" aria-label="立体">
+        <button type="button" id="st-mono" data-stereo="mono">单目</button>
+        <button type="button" id="st-lr" class="primary" data-stereo="lr">左右</button>
+        <button type="button" id="st-tb" data-stereo="tb">上下</button>
+      </div>
+      <canvas id="relay-demo" class="demo stack" width="820" height="440" aria-label="立体包装与像素每度对比"></canvas>
+      <div class="controls">
+        <label for="src-w">片源宽</label>
+        <input id="src-w" type="range" min="3840" max="15360" step="480" value="7680">
+        <output id="src-w-out" for="src-w">7680</output>
+
+        <label for="eye-buf">眼缓冲宽</label>
+        <input id="eye-buf" type="range" min="1440" max="2880" step="48" value="1920">
+        <output id="eye-buf-out" for="eye-buf">1920</output>
+      </div>
+      <p class="readout" id="relay-readout" aria-live="polite">拖滑块或点立体后，这里给出像素/度、比值、判语与眼缓冲建议。</p>
+    </div>
+    <p>建议自己试这几下：</p>
+    <ul>
+      <li>点「单目」：横向 21.333，比值约 1.27，对齐。这是投影模型默认那一行。</li>
+      <li>回到「左右」，把片源宽拖到 15360：单眼宽 7680，横向又约 21.333，回到对齐——提高片源生效。</li>
+      <li>片源停在 7680 左右，只把眼缓冲拖到 2560：真实宽仍约 1222，读数会提醒「多出来的是插值」。</li>
+      <li>点「上下」：横向判语跟单目一样；纵向变成约 10.667。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 3D视频
+MPLCONFIGDIR=.mpl-cache .venv/Scripts/python code/ch10_vr_stereo.py</code></pre>
+      <p>会重画 <code>ch10_relay.png</code>、<code>ch10_ppd_compare.png</code>、<code>ch10_when_help.png</code>、<code>ch10_dual_buffer.png</code>，以及你的 <code>ch10_my_relay.png</code>。结尾打印左右比值约 0.637、建议眼缓冲 1920，再打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch10_vr_stereo.py"><code>code/ch10_vr_stereo.py</code></a>，只改文件顶部「改这里」里的量。立体填 <code>mono</code>、<code>lr</code> 或 <code>tb</code>。课文那四张对照图用写死的参数，不跟这些值走。</p>
+    <figure>
+      <img src="assets/figures/ch10_my_relay.png" alt="默认左右立体：横向 10.667，比值 0.637，判放大，建议眼缓冲 1920">
+      <figcaption>图 10-5　改这里的默认：左右 SBS，7680×3840。横向 10.667，比值约 0.637，判放大，窗口真实宽 ≈1222，建议眼缓冲 1920。改成立体或片源宽再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_STEREO = "lr"</code>，先跑一次。横向约 10.667，比值约 0.637，判放大。对照 2/π 与窗口约 1222。</li>
+        <li>改成 <code>"mono"</code>。横向、纵向都约 21.333，比值约 1.27，回到对齐。</li>
+        <li>改成 <code>"tb"</code>。横向仍约 21.333，纵向约 10.667。横向判语仍是对齐。</li>
+        <li>改回 <code>"lr"</code>，把 <code>MY_SRC_W</code> 改成 15360。单眼宽 7680，横向约 21.333，对齐——这就是「提高片源」。</li>
+        <li>把 <code>MY_EYE_BUF</code> 改成 2560，片源仍 7680 左右。读数应提醒超过 1.3× 或「加大也救不了」。建议仍是 1920。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 7680×3840 等距柱状、左右立体后，横向与纵向像素/度各是多少？和屏幕 16.755 比，判什么？</summary>
+      <p>每只眼 3840×3840。横向 3840÷360=10.666…，纵向仍 3840÷180=21.333…。10.666…÷16.755=2/π≈0.637，小于 1，判放大（会糊）。眼缓冲仍建议 1920。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 同一条片子改成上下立体，横向像素/度会砍半吗？横向判语跟左右一样吗？</summary>
+      <p>不会砍半。上下拆的是高度：每只眼 7680×1920。横向仍 21.333…，比值仍约 1.27，判对齐。左右才把横向砍到 10.667。两种拆法不要混。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 左右立体已经糊了，把眼缓冲从 1920 开到 2560，能变清晰吗？为什么？</summary>
+      <p>不能。窗口里真实横向大约只有 1222 个像素（1920×2/π）。加大眼缓冲只是把插值画得更大，变不出片源没有的细节。2560 还超过了屏幕的 1.3 倍（2496），更亏。应提高片源，或换不砍横向的包装。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 软件视场拧得比镜片窄，能让立体 360「看起来更清楚」吗？</summary>
+      <p>不能当真。镜片张开的角度没变。软件 FOV 改窄，等于把已经画好的画面放大去填镜片。世界比例会错，而且更糊。视场用来对齐镜片；清晰度看两边的像素/度。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 「两层账」分别指什么？加大哪一层救不了哪一层不够？</summary>
+      <p>① 片源包装砍半（本专题）决定单眼有多少货。② 每眼眼缓冲（投影模型）决定中间纸画多大。加大②救不了①不够——货不够时，纸再大也只是摊得更开。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>清晰度的尺子接到头显上了。下一篇回到本专题自己的计算器：改基线、目标深度、屏宽与观看距离，看视差像素和舒适区——量的是「鼓出来舒不舒服」，不是「每度密不密」。</p>
+    <p><a href="11-calculator.html">第 11 篇 · 自己算：改基线与屏距看立体强度</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="09-codec.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="11-calculator.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fffdf8";
+
+      var SRC_H = 3840;
+      var COVER_H = 360;
+      var COVER_V = 180;
+      var SCREEN_W = 1920;
+      var FOV = 90;
+      var SCREEN_PPD = (SCREEN_W / 2) * Math.PI / 180;
+
+      var canvas = document.getElementById("relay-demo");
+      var readout = document.getElementById("relay-readout");
+      var srcW = document.getElementById("src-w");
+      var srcWOut = document.getElementById("src-w-out");
+      var eyeBuf = document.getElementById("eye-buf");
+      var eyeBufOut = document.getElementById("eye-buf-out");
+      var btns = {
+        mono: document.getElementById("st-mono"),
+        lr: document.getElementById("st-lr"),
+        tb: document.getElementById("st-tb")
+      };
+      var stereo = "lr";
+
+      function participate(w, h, s) {
+        if (s === "lr") return { ew: w / 2, eh: h, cut: "横向腰斩" };
+        if (s === "tb") return { ew: w, eh: h / 2, cut: "纵向腰斩" };
+        return { ew: w, eh: h, cut: "不砍空间" };
+      }
+
+      function stereoName(s) {
+        return { mono: "单目", lr: "左右 SBS", tb: "上下 TB" }[s];
+      }
+
+      function verdict(r) {
+        if (r < 1) return "放大（会糊）";
+        if (r <= 1.3) return "对齐";
+        return "缩小浪费";
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 440;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function setActive() {
+        Object.keys(btns).forEach(function (k) {
+          if (k === stereo) btns[k].classList.add("primary");
+          else btns[k].classList.remove("primary");
+        });
+      }
+
+      function draw() {
+        var w = parseFloat(srcW.value);
+        var buf = parseFloat(eyeBuf.value);
+        srcWOut.textContent = String(Math.round(w));
+        eyeBufOut.textContent = String(Math.round(buf));
+        var p = participate(w, SRC_H, stereo);
+        var hPpd = p.ew / COVER_H;
+        var vPpd = p.eh / COVER_V;
+        var ratio = hPpd / SCREEN_PPD;
+        var verd = verdict(ratio);
+        var trueW = SCREEN_W * ratio;
+        var sug = SCREEN_W;
+        var cap = Math.round(SCREEN_W * 1.3);
+
+        var tip;
+        if (ratio < 1 && buf > sug) {
+          tip = "片源已稀：加大眼缓冲也救不了，应提高片源";
+        } else if (buf > cap) {
+          tip = "眼缓冲超过 1.3×屏（" + cap + "），多出来的是插值";
+        } else {
+          tip = "建议眼缓冲 " + sug + "（上限 " + cap + "）";
+        }
+
+        readout.textContent =
+          stereoName(stereo) +
+          " · 单眼 " +
+          Math.round(p.ew) +
+          "×" +
+          Math.round(p.eh) +
+          "（" +
+          p.cut +
+          "）｜横向 " +
+          hPpd.toFixed(3) +
+          " · 纵向 " +
+          vPpd.toFixed(3) +
+          " 像素/度｜屏幕中心 " +
+          SCREEN_PPD.toFixed(3) +
+          "｜比值 " +
+          ratio.toFixed(3) +
+          " → " +
+          verd +
+          "｜窗口真实宽 ≈ " +
+          trueW.toFixed(0) +
+          "｜你的眼缓冲 " +
+          Math.round(buf) +
+          "。" +
+          tip;
+
+        var s = surface(canvas);
+        var ctx = s.ctx;
+        var W = s.width;
+        var H = s.height;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(
+          stereoName(stereo) + " · 片源 " + Math.round(w) + "×" + SRC_H,
+          24,
+          28
+        );
+
+        // 左：切法示意
+        var boxX = 28;
+        var boxY = 48;
+        var boxW = W * 0.42;
+        var boxH = H - 100;
+        roundRect(ctx, boxX, boxY, boxW, boxH, 10);
+        ctx.fillStyle = PAPER;
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        if (stereo === "lr") {
+          ctx.fillStyle = "rgba(194,77,40,0.45)";
+          ctx.fillRect(boxX, boxY, boxW / 2, boxH);
+          ctx.fillStyle = "rgba(14,107,102,0.28)";
+          ctx.fillRect(boxX + boxW / 2, boxY, boxW / 2, boxH);
+          ctx.beginPath();
+          ctx.moveTo(boxX + boxW / 2, boxY);
+          ctx.lineTo(boxX + boxW / 2, boxY + boxH);
+          ctx.strokeStyle = INK;
+          ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.font = "600 13px Microsoft YaHei, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("左 " + Math.round(p.ew), boxX + boxW / 4, boxY + boxH / 2);
+          ctx.fillText("右 " + Math.round(p.ew), boxX + (3 * boxW) / 4, boxY + boxH / 2);
+        } else if (stereo === "tb") {
+          ctx.fillStyle = "rgba(194,77,40,0.45)";
+          ctx.fillRect(boxX, boxY, boxW, boxH / 2);
+          ctx.fillStyle = "rgba(14,107,102,0.28)";
+          ctx.fillRect(boxX, boxY + boxH / 2, boxW, boxH / 2);
+          ctx.beginPath();
+          ctx.moveTo(boxX, boxY + boxH / 2);
+          ctx.lineTo(boxX + boxW, boxY + boxH / 2);
+          ctx.strokeStyle = INK;
+          ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.font = "600 13px Microsoft YaHei, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("上 " + Math.round(p.eh), boxX + boxW / 2, boxY + boxH / 4);
+          ctx.fillText("下 " + Math.round(p.eh), boxX + boxW / 2, boxY + (3 * boxH) / 4);
+        } else {
+          ctx.fillStyle = "rgba(14,107,102,0.22)";
+          ctx.fillRect(boxX + 8, boxY + 8, boxW - 16, boxH - 16);
+          ctx.fillStyle = INK;
+          ctx.font = "600 14px Microsoft YaHei, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("整帧给一只眼", boxX + boxW / 2, boxY + boxH / 2 - 8);
+          ctx.font = "12px Microsoft YaHei, sans-serif";
+          ctx.fillStyle = MUTED;
+          ctx.fillText(Math.round(p.ew) + "×" + Math.round(p.eh), boxX + boxW / 2, boxY + boxH / 2 + 14);
+        }
+
+        // 右：两根柱
+        var chartX = boxX + boxW + 36;
+        var chartW = W - chartX - 28;
+        var chartY = 56;
+        var chartH = H - 120;
+        var maxP = Math.max(hPpd, SCREEN_PPD, 22) * 1.15;
+        var barW = Math.min(70, chartW * 0.28);
+        var gap = 36;
+        var baseY = chartY + chartH;
+        var x0 = chartX + chartW * 0.22;
+        var x1 = x0 + barW + gap;
+
+        function bar(x, val, color, label) {
+          var bh = (val / maxP) * chartH;
+          ctx.fillStyle = color;
+          ctx.fillRect(x, baseY - bh, barW, bh);
+          ctx.fillStyle = INK;
+          ctx.font = "600 12px Microsoft YaHei, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(val.toFixed(2), x + barW / 2, baseY - bh - 8);
+          ctx.fillStyle = MUTED;
+          ctx.font = "12px Microsoft YaHei, sans-serif";
+          ctx.fillText(label, x + barW / 2, baseY + 18);
+        }
+
+        bar(x0, hPpd, WAVE, "片源横向");
+        bar(x1, SCREEN_PPD, TEAL, "屏幕中心");
+
+        // 屏幕线（与片源柱同坐标系，已是屏幕 ppd 高度）
+        var lineY = baseY - (SCREEN_PPD / maxP) * chartH;
+        ctx.strokeStyle = TEAL;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(chartX, lineY);
+        ctx.lineTo(chartX + chartW, lineY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px Microsoft YaHei, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(
+          "比值 " + ratio.toFixed(3) + " · " + verd + " · 真实宽 ≈ " + trueW.toFixed(0),
+          chartX,
+          H - 18
+        );
+      }
+
+      Object.keys(btns).forEach(function (k) {
+        btns[k].addEventListener("click", function () {
+          stereo = k;
+          setActive();
+          draw();
+        });
+      });
+      srcW.addEventListener("input", draw);
+      eyeBuf.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      setActive();
+      draw();
+    })();
+  </script>
+</body>
+</html>

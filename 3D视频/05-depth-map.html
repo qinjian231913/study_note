@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 5 篇 · 深度图与视差图</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        3D 视频 · 双目立体
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="04-per-eye-res.html">上一篇</a>
+        <a href="05-depth-map.html" aria-current="page">第 5 篇</a>
+        <a href="06-comfort.html">下一篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 5 篇 · 读懂图、会用图 · 约 50 分钟</p>
+    <h1>深度图与视差图</h1>
+    <p class="lede">第 1 篇钉住了「一个点差几个像素」；这一篇把整幅图铺开——每个像素一张远近票。票可以写成视差（像素差），也可以写成深度（米或 0～1）。会互转、认得洞和飞点、知道下游拿图干什么，就够用了。最新网络长什么样，本篇不展开。</p>
+    <div class="meta">
+      <span class="pill">先读：第 1 篇视差公式</span>
+      <span class="pill">下一篇：舒适区与深度预算</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#phenomenon">现象：同一场景，两张灰图「反着亮」</a></li>
+        <li><a href="#define">白话：视差图 vs 深度图</a></li>
+        <li><a href="#convert">互转：Z ≈ f·B / d</a></li>
+        <li><a href="#normalize">归一化深度：0～1 在说什么</a></li>
+        <li><a href="#holes">稠密匹配：洞与飞点</a></li>
+        <li><a href="#downstream">下游：移位、景深、填补</a></li>
+        <li><a href="#try">交互：拖视差，看深度怎么变</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="phenomenon">现象：同一场景，两张灰图「反着亮」</h2>
+    <p>打开一份立体片源的配套数据，常常会看到一张「灰茫茫」的图，每个像素一个数。有人叫它深度图，有人叫它视差图——名字混着喊，数值却不是一回事。</p>
+    <p>把同一场景用第 1 篇的几何算一遍，可以画出两张图：</p>
+    <ul>
+      <li><strong>视差图</strong>：每个像素存「左右差了几个像素」。近处数字大，远处数字小。若用暖色表示大视差，前景会「亮」出来。</li>
+      <li><strong>深度图</strong>：每个像素存「离相机多少米」（或压到 0～1）。近处数字小，远处数字大。同一套伪彩色若按「远亮」上色，看起来就和视差图反着来。</li>
+    </ul>
+    <p>生活类比：一张是「跳了几格」的尺子读数，一张是「走了几米」的卷尺读数。尺子和卷尺量的是同一条路，刻度不同，读数自然对不上——但可以换算。</p>
+    <figure>
+      <img src="assets/figures/ch05_two_maps.png" alt="并排的视差图与深度图：同一合成场景，近处方块、中景圆、远景墙">
+      <figcaption>图 5-1　同一合成场景。左：视差图，前景方块最「亮」（d 大）；右：深度图，背景墙最「亮」（Z 大）。几何完全一样，颜色含义相反。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>看到一张灰图，先问两句：单位是像素差还是米？近处是亮还是暗？搞不清约定，就把近处演员当成远山去移位——立体会当场穿帮。</p>
+    </div>
+
+    <h2 id="define">白话：视差图 vs 深度图</h2>
+    <p><strong>视差图（disparity map）</strong>：和立体几何贴得最近。第 1 篇的 <code>d = x<sub>L</sub> − x<sub>R</sub></code>，现在变成「每个像素一份」。稠密立体匹配、许多经典双目算法，直接输出的就是视差图。</p>
+    <p><strong>深度图（depth map）</strong>：更贴近「真实世界有多远」。ToF、结构光、激光雷达，以及不少单目估深度网络，习惯输出米制深度，或压到 0～1 的归一化深度。</p>
+    <p>对照记：</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>叫法</th>
+            <th>每个像素存什么</th>
+            <th>近处数值</th>
+            <th>常见来源</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>视差图</td>
+            <td>水平差 d（像素）</td>
+            <td>大</td>
+            <td>双目稠密匹配</td>
+          </tr>
+          <tr>
+            <td>深度图（米）</td>
+            <td>距离 Z（米）</td>
+            <td>小</td>
+            <td>深度相机、部分网络</td>
+          </tr>
+          <tr>
+            <td>归一化深度</td>
+            <td>n ∈ [0, 1]</td>
+            <td>常取接近 0</td>
+            <td>学习式单目深度</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>本篇约定：归一化时<strong>近 → 0、远 → 1</strong>（和「越远越大」的米制一致）。有的数据集会反过来（近 1 远 0），打开别人的图一定要看 README。</p>
+
+    <h2 id="convert">互转：Z ≈ f·B / d</h2>
+    <p>第 1 篇已经钉死的公式，整幅图照用不误——只是对每个有效像素各算一次：</p>
+    <p class="formula">Z ≈ f · B / d</p>
+    <p>白话：深度（米）≈ 焦距（像素）× 基线（米）÷ 视差（像素）。</p>
+    <p>反过来，手里是深度图、要做移位或对左右图，就用：</p>
+    <p class="formula">d ≈ f · B / Z</p>
+    <p>白话：视差（像素）≈ 同一套 f、B，再除以深度。</p>
+    <p>用本专题锁定的数（与第 1 篇相同）：</p>
+    <ul>
+      <li><code>f = 700</code> 像素，<code>B = 0.065</code> 米（6.5 cm）；</li>
+      <li><code>d = 45.5</code> → <code>Z ≈ 1.0</code> 米；</li>
+      <li><code>d = 22.75</code> → <code>Z ≈ 2.0</code> 米；</li>
+      <li><code>d</code> 减半，<code>Z</code> 大约翻倍。</li>
+    </ul>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>深度 Z</th>
+            <th class="num">视差 d（像素）</th>
+            <th>互转直觉</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1 m</td>
+            <td class="num">45.5</td>
+            <td>近：d 大、Z 小</td>
+          </tr>
+          <tr>
+            <td>2 m</td>
+            <td class="num">22.75</td>
+            <td>对半分</td>
+          </tr>
+          <tr>
+            <td>4 m</td>
+            <td class="num">11.375</td>
+            <td>再远一点</td>
+          </tr>
+          <tr>
+            <td>8 m</td>
+            <td class="num">5.6875</td>
+            <td>远：d 小、Z 大</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <figure>
+      <img src="assets/figures/ch05_convert_curve.png" alt="左：视差与深度互转曲线；右：归一化深度 0 到 1 示意条与样点">
+      <figcaption>图 5-2　左：米制互转曲线，橙点对应上表。右：把 1～8 m 压到 n∈[0,1] 的示意；网络常吐 n，要移位画右眼还得先变回 d 或米。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>单位仍要配对：<code>B</code>、<code>Z</code> 用米；<code>f</code>、<code>d</code> 用像素。缺了 f 或 B（例如只有「相对深度」），你只能谈远近顺序，不能谈「真实几米」或「该挪几个像素」。</p>
+    </div>
+
+    <h2 id="normalize">归一化深度：0～1 在说什么</h2>
+    <p>机器学习流水线里，深度常被压到 <code>[0, 1]</code>，方便训练稳定。本篇用最简单的线性压法（近端 <code>Z<sub>near</sub></code>、远端 <code>Z<sub>far</sub></code>）：</p>
+    <p class="formula">n = (Z − Z<sub>near</sub>) / (Z<sub>far</sub> − Z<sub>near</sub>)</p>
+    <p>白话：在「最近」和「最远」之间，你站在百分之几的位置。站在最近处 n=0，站在最远处 n=1，正中间 n=0.5。</p>
+    <p>例：<code>Z<sub>near</sub>=1</code> m、<code>Z<sub>far</sub>=8</code> m 时，<code>Z=4.5</code> m → <code>n=0.5</code>。反过来：</p>
+    <p class="formula">Z = Z<sub>near</sub> + n · (Z<sub>far</sub> − Z<sub>near</sub>)</p>
+    <p>拿到 n 之后，若还要画右眼，继续用 <code>d ≈ f·B / Z</code> 变成视差像素。跳过这一步，直接把 n 当成「挪多少像素」，单位就错了。</p>
+
+    <h2 id="holes">稠密匹配：洞与飞点</h2>
+    <p>「稠密」的意思是：尽量给每个像素一个视差/深度。真实算法很少完美铺满，常见两类毛病：</p>
+    <p><strong>洞（无效区）</strong>：这个像素没有可靠匹配，图上常被标成黑、白、或 mask 掉。</p>
+    <ul>
+      <li><strong>遮挡</strong>：左眼看得见、右眼被前景挡住。左右对不上号，匹配器只好放弃——洞常贴在前景物体的一侧边缘。</li>
+      <li><strong>弱纹理 / 重复纹理</strong>：白墙、天空、栅栏。左右窗口看起来都差不多，算法左右摇摆，干脆标无效。</li>
+    </ul>
+    <p><strong>飞点（离谱值）</strong>：像素有数，但数错得离谱——背景里突然冒出一个「超级近」的尖刺，或前景里嵌一块「超级远」。剖面图上像一根刺；渲染时会变成闪烁碎点、错误的出屏钉子。</p>
+    <figure>
+      <img src="assets/figures/ch05_holes_flyers.png" alt="理想视差、带洞与飞点的脏图、以及一行剖面对比">
+      <figcaption>图 5-3　左：理想稠密视差。中：遮挡洞、弱纹理洞、飞点。右：横切一刀——洞是曲线断掉，飞点是往上戳的刺。</figcaption>
+    </figure>
+    <p>读图时的实用习惯：</p>
+    <ul>
+      <li>先看边缘：物体轮廓是否「糊成一条毛边」？毛边常把前景深度涂到背景上。</li>
+      <li>再看平坦区：墙、地面是否大片空洞或随机噪声？</li>
+      <li>最后找飞点：孤立的极值，移位或景深时优先滤掉或中值抹平。</li>
+    </ul>
+    <div class="callout note">
+      <p>本篇只教你<strong>认</strong>这些瑕疵。具体用哪家网络、哪套后处理去修，留给专题外的工程课；立体片下游只要知道——洞要填、飞点要掐，否则右眼和景深都会穿帮。</p>
+    </div>
+
+    <h2 id="downstream">下游：移位、景深、填补</h2>
+    <p>读懂图，是为了会用图。立体与合成里，深度/视差图最常喂给三件事：</p>
+    <p><strong>① 移位画右眼（DIBR 的白话版）</strong>：有左图 + 每像素视差，就把像素按 d 水平挪到右眼该在的位置。近处挪得多，远处几乎不动。挪开之后，原来被挡住、现在露出来的缝，就是<strong>空洞</strong>——下一篇之外的第 8 篇还会再碰到。</p>
+    <p><strong>② 景深渲染</strong>：选定一个「对焦深度」Z<sub>focus</sub>，每个像素按 <code>|Z − Z<sub>focus</sub>|</code> 决定模糊半径。深度图变成一张「虚实旋钮」：对焦面清晰，前后虚化。电影感浅景深、人像模式，都靠它。</p>
+    <p><strong>③ 遮挡填补</strong>：移位留下的洞里没有颜色。常用邻域背景纹理去补，或从另一视角借像素。深度不准时，填补会糊边、拖影——垃圾进、垃圾出。</p>
+    <figure>
+      <img src="assets/figures/ch05_downstream.png" alt="三栏示意：移位画右眼出现空洞、景深虚化前后景、遮挡洞用邻域填补">
+      <figcaption>图 5-4　下游三件套。① 按 d 挪出右眼，缝里是洞；② 用深度决定虚实；③ 洞要从邻域或另一视角借纹理。</figcaption>
+    </figure>
+    <p>记住优先级：先确认图的单位与朝向 → 用公式互转 → 处理洞和飞点 → 再交给移位 / 景深 / 填补。顺序反了，修图会越修越花。</p>
+
+    <h2 id="try">交互：拖视差，看深度怎么变</h2>
+    <p>下面左侧是一张「假想视差条」：滑块改的是当前点的视差 d。右侧读出米制深度 Z，以及相对 1～8 m 的归一化 n。改焦距或基线，同一 d 对应的 Z 会变——因为分母分子里的 f、B 动了。</p>
+    <p>再拖「对焦深度」：条上会标出景深虚实——离对焦点越远的区段越淡，模拟「深度图驱动景深」的直觉（不是完整光学模糊，只帮你建立感觉）。</p>
+    <div class="playground">
+      <canvas id="depth-demo" class="demo stack" width="840" height="380" aria-label="视差与深度互转演示"></canvas>
+      <div class="controls">
+        <label for="disp-px">视差 d（像素）</label>
+        <input id="disp-px" type="range" min="3" max="80" step="0.25" value="22.75">
+        <output id="disp-out" for="disp-px">22.75</output>
+      </div>
+      <div class="controls">
+        <label for="focal-px">焦距 f（像素）</label>
+        <input id="focal-px" type="range" min="400" max="1000" step="10" value="700">
+        <output id="focal-out" for="focal-px">700</output>
+      </div>
+      <div class="controls">
+        <label for="base-cm">基线 B（厘米）</label>
+        <input id="base-cm" type="range" min="3" max="12" step="0.5" value="6.5">
+        <output id="base-out" for="base-cm">6.5</output>
+      </div>
+      <div class="controls">
+        <label for="focus-m">对焦深度 Z<sub>focus</sub>（米）</label>
+        <input id="focus-m" type="range" min="0.8" max="10" step="0.1" value="2.0">
+        <output id="focus-out" for="focus-m">2.0</output>
+      </div>
+      <div class="actions">
+        <button type="button" id="btn-preset-near">近：d=45.5</button>
+        <button type="button" id="btn-preset-mid">中：d=22.75</button>
+        <button type="button" id="btn-preset-far">远：d=5.6875</button>
+        <button type="button" id="btn-reset">恢复默认</button>
+      </div>
+      <p class="readout" id="depth-readout" aria-live="polite"></p>
+    </div>
+    <p>预设按钮对应课文表：1 m / 2 m / 8 m。对齐后看读数——Z 应分别回到约 1、2、8 米；n 在 1～8 m 窗口里大约是 0、约 0.14、1。</p>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 3D视频
+$env:MPLCONFIGDIR="d:\demo\study_note\3D视频\.mpl-cache"
+.\.venv\Scripts\python.exe code\ch05_depth_map.py</code></pre>
+      <p>在「3D视频」文件夹里运行。会重画课文图 <code>ch05_two_maps.png</code>、<code>ch05_convert_curve.png</code>、<code>ch05_holes_flyers.png</code>、<code>ch05_downstream.png</code>，以及你的 <code>ch05_my_convert.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch05_depth_map.py"><code>code/ch05_depth_map.py</code></a>，只改文件顶部「改这里」里面的三个数。课文四张图不会跟着变。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_FOCAL_PX = 700</code>、<code>MY_BASELINE_M = 0.065</code>，把 <code>MY_DISPARITY_PX</code> 改成 <code>45.5</code> 再运行。看 <code>ch05_my_convert.png</code>：反算深度应接近 1.0 米。</li>
+        <li>改成 <code>MY_DISPARITY_PX = 11.375</code>。深度应接近 4.0 米；归一化 n（相对 1～8 m）大约 0.43。</li>
+        <li>把视差改回 <code>22.75</code>，把 <code>MY_BASELINE_M</code> 改成 <code>0.13</code>（基线翻倍）。同一视差对应的深度会翻倍——因为 Z = f·B / d，分子变大了。想一想：若场景真实深度没变，基线翻倍时视差本该跟着翻倍；这里是「固定 d、改 B」的反推练习。</li>
+        <li>改完练习后，把三个数改回默认 700 / 0.065 / 22.75（或你喜欢的值）。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 视差图和深度图每个像素分别存什么？近处谁的数值更大？</summary>
+      <p>视差图存水平差 d（像素），近处 d 更大；深度图存距离 Z（米或归一化），近处 Z（或 n）更小。同一场景上色时，常常「反着亮」——所以先问清单位和朝向。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 已知 f=700 px、B=0.065 m、某点 d=22.75 px，深度大约多少？</summary>
+      <p>Z ≈ f·B / d = 700 × 0.065 / 22.75 = 2.0 米。d 再减半到约 11.375，Z 大约翻倍到 4 米。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 稠密匹配里的「洞」和「飞点」各是什么？举一个洞的成因。</summary>
+      <p>洞：该像素没有可靠值（常被 mask）。常见成因：遮挡（一眼看见、另一眼被挡）、弱纹理墙面。飞点：有值但离谱，像背景里突然冒出的「假近处」刺，剖面上一根尖峰。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 为什么单目网络吐出的归一化深度 n，不能直接当成「挪几个像素」？</summary>
+      <p>n 只是相对远近（0～1），没有像素单位。要移位画右眼，需先用 Z<sub>near</sub>、Z<sub>far</sub> 还原成米，再用 d ≈ f·B / Z 得到视差像素。跳过换算，单位错了，立体必穿帮。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 深度/视差图常见的三种下游用途是什么？</summary>
+      <p>① 按视差移位生成另一眼；② 按 |Z−Z<sub>focus</sub>| 做景深虚化；③ 给移位后的遮挡空洞做纹理填补。图不准时，三件事都会跟着错。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>图读懂了，下一步要管「人眼舒不舒服」。调节盯着屏幕，辐辏盯着虚像，两套机制打架就会累。下一篇谈舒适区、视差预算，以及字幕和 UI 为什么特别容易踩线。</p>
+    <p><a href="06-comfort.html">第 6 篇 · 舒适区：辐辏—调节冲突与深度预算</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="04-per-eye-res.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="06-comfort.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fffdf8";
+      var PEACH = "#fde8df";
+      var MINT = "#e5f3f1";
+      var Z_NEAR = 1.0;
+      var Z_FAR = 8.0;
+
+      var canvas = document.getElementById("depth-demo");
+      var ctx = canvas.getContext("2d");
+      var dispEl = document.getElementById("disp-px");
+      var dispOut = document.getElementById("disp-out");
+      var focalEl = document.getElementById("focal-px");
+      var focalOut = document.getElementById("focal-out");
+      var baseEl = document.getElementById("base-cm");
+      var baseOut = document.getElementById("base-out");
+      var focusEl = document.getElementById("focus-m");
+      var focusOut = document.getElementById("focus-out");
+      var readout = document.getElementById("depth-readout");
+
+      function depthFromD(f, bM, d) {
+        if (d < 1e-6) return Infinity;
+        return (f * bM) / d;
+      }
+
+      function disparityFromZ(f, bM, z) {
+        if (z < 1e-6) return Infinity;
+        return (f * bM) / z;
+      }
+
+      function normalizeZ(z) {
+        return Math.max(0, Math.min(1, (z - Z_NEAR) / (Z_FAR - Z_NEAR)));
+      }
+
+      function lerpColor(a, b, t) {
+        t = Math.max(0, Math.min(1, t));
+        var ar = parseInt(a.slice(1, 3), 16);
+        var ag = parseInt(a.slice(3, 5), 16);
+        var ab = parseInt(a.slice(5, 7), 16);
+        var br = parseInt(b.slice(1, 3), 16);
+        var bg = parseInt(b.slice(3, 5), 16);
+        var bb = parseInt(b.slice(5, 7), 16);
+        var r = Math.round(ar + (br - ar) * t);
+        var g = Math.round(ag + (bg - ag) * t);
+        var bl = Math.round(ab + (bb - ab) * t);
+        return "rgb(" + r + "," + g + "," + bl + ")";
+      }
+
+      function render() {
+        var f = parseFloat(focalEl.value);
+        var bCm = parseFloat(baseEl.value);
+        var bM = bCm / 100;
+        var d = parseFloat(dispEl.value);
+        var zFocus = parseFloat(focusEl.value);
+        var z = depthFromD(f, bM, d);
+        var n = isFinite(z) ? normalizeZ(z) : 1;
+
+        // 滑块上限随 f、B 略调，保证能覆盖约 0.8 m
+        var maxD = Math.min(100, Math.ceil(disparityFromZ(f, bM, 0.8) + 2));
+        if (parseFloat(dispEl.max) !== maxD) {
+          dispEl.max = String(maxD);
+          if (d > maxD) {
+            dispEl.value = String(maxD);
+            d = maxD;
+            z = depthFromD(f, bM, d);
+            n = normalizeZ(z);
+          }
+        }
+
+        dispOut.textContent = d.toFixed(2);
+        focalOut.textContent = String(f);
+        baseOut.textContent = bCm.toFixed(1);
+        focusOut.textContent = zFocus.toFixed(1);
+
+        var W = canvas.width;
+        var H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, W, H);
+
+        // —— 左：视差条 ——
+        var leftX = 36;
+        var leftW = 360;
+        var barY = 70;
+        var barH = 56;
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("视差条（亮 / 长 ≈ 近）", leftX, 36);
+
+        ctx.fillStyle = PEACH;
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(leftX, barY, leftW, barH, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        var barMax = Math.max(40, maxD);
+        var barLen = Math.max(8, (d / barMax) * (leftW - 28));
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(leftX + 14, barY + barH / 2);
+        ctx.lineTo(leftX + 14 + barLen, barY + barH / 2);
+        ctx.stroke();
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(leftX + 14, barY + barH / 2 - 12);
+        ctx.lineTo(leftX + 14, barY + barH / 2 + 12);
+        ctx.moveTo(leftX + 14 + barLen, barY + barH / 2 - 12);
+        ctx.lineTo(leftX + 14 + barLen, barY + barH / 2 + 12);
+        ctx.stroke();
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("d = " + d.toFixed(2) + " px", leftX + 14, barY + barH + 28);
+
+        // 深度读数卡片
+        ctx.fillStyle = MINT;
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(leftX, 180, leftW, 150, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = TEAL;
+        ctx.font = "600 15px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("互转结果", leftX + 16, 208);
+        ctx.fillStyle = INK;
+        ctx.font = "14px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        var zText = isFinite(z) ? z.toFixed(3) + " m" : "∞";
+        ctx.fillText("Z ≈ f·B / d  =  " + zText, leftX + 16, 242);
+        ctx.fillText("归一化 n（1–8 m）≈  " + n.toFixed(3), leftX + 16, 272);
+        ctx.fillStyle = MUTED;
+        ctx.fillText("f=" + f + " px，B=" + bCm.toFixed(1) + " cm", leftX + 16, 304);
+
+        // —— 右：深度轴 + 景深虚实 ——
+        var rightX = 440;
+        var rightW = 360;
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("深度轴与景深虚实（示意）", rightX, 36);
+
+        var axisX0 = rightX + 40;
+        var axisX1 = rightX + rightW - 20;
+        var axisY = 200;
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(axisX0, axisY);
+        ctx.lineTo(axisX1, axisY);
+        ctx.stroke();
+
+        function xOfZ(zz) {
+          var zMin = 0.6;
+          var zMax = 10.5;
+          var t = (zz - zMin) / (zMax - zMin);
+          return axisX0 + t * (axisX1 - axisX0);
+        }
+
+        // 刻度
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.textAlign = "center";
+        [1, 2, 4, 8].forEach(function (zz) {
+          var x = xOfZ(zz);
+          ctx.beginPath();
+          ctx.moveTo(x, axisY - 6);
+          ctx.lineTo(x, axisY + 6);
+          ctx.stroke();
+          ctx.fillText(zz + " m", x, axisY + 22);
+        });
+
+        // 景深虚实带：按 |Z - Zfocus| 画半透明圆
+        for (var zi = 0.8; zi <= 10; zi += 0.35) {
+          var blur = Math.min(1, Math.abs(zi - zFocus) / 4.5);
+          var rad = 10 + blur * 22;
+          ctx.beginPath();
+          ctx.fillStyle = lerpColor("#e5f3f1", "#fde8df", blur);
+          ctx.globalAlpha = 0.22 + blur * 0.35;
+          ctx.arc(xOfZ(zi), 120, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // 对焦点
+        var xf = xOfZ(zFocus);
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(xf, 55);
+        ctx.lineTo(xf, axisY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = TEAL;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("对焦 " + zFocus.toFixed(1) + " m", xf, 48);
+
+        // 当前点
+        if (isFinite(z)) {
+          var xz = xOfZ(Math.max(0.6, Math.min(10.5, z)));
+          ctx.fillStyle = WAVE;
+          ctx.beginPath();
+          ctx.arc(xz, axisY, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.fillStyle = WAVE;
+          ctx.font = "600 13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+          ctx.fillText("当前 Z", xz, axisY - 16);
+        }
+        ctx.textAlign = "left";
+
+        // 底部提示
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText("圆越大越淡 ≈ 离对焦点越远（景深示意）", rightX, 340);
+
+        var msg =
+          "d = " + d.toFixed(2) + " px　→　Z ≈ " + (isFinite(z) ? z.toFixed(3) + " m" : "∞") +
+          "　n ≈ " + n.toFixed(3) +
+          "　|Z − Z_focus| ≈ " + (isFinite(z) ? Math.abs(z - zFocus).toFixed(2) + " m" : "—");
+        if (isFinite(z) && Math.abs(z - zFocus) < 0.15) {
+          msg += "　✓ 接近对焦面，这一带应最清晰";
+        }
+        readout.textContent = msg;
+      }
+
+      function setDisp(v) {
+        dispEl.value = String(v);
+        render();
+      }
+
+      document.getElementById("btn-preset-near").addEventListener("click", function () {
+        setDisp(45.5);
+      });
+      document.getElementById("btn-preset-mid").addEventListener("click", function () {
+        setDisp(22.75);
+      });
+      document.getElementById("btn-preset-far").addEventListener("click", function () {
+        setDisp(5.6875);
+      });
+      document.getElementById("btn-reset").addEventListener("click", function () {
+        focalEl.value = "700";
+        baseEl.value = "6.5";
+        focusEl.value = "2.0";
+        setDisp(22.75);
+      });
+
+      ["input", "change"].forEach(function (ev) {
+        dispEl.addEventListener(ev, render);
+        focalEl.addEventListener(ev, render);
+        baseEl.addEventListener(ev, render);
+        focusEl.addEventListener(ev, render);
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

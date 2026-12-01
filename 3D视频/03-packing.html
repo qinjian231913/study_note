@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 3 篇 · 片源包装：左右、上下、交错、双轨</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        3D 视频 · 双目立体
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="02-baseline.html">上一篇</a>
+        <a href="03-packing.html" aria-current="page">第 3 篇</a>
+        <a href="04-per-eye-res.html">下一篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 3 篇 · 两路画面怎么装进文件 · 约 50 分钟</p>
+    <h1>片源包装：左右、上下、交错、双轨</h1>
+    <p class="lede">相机摆对了，左右两路还要装进文件。并排、上下、逐行织在一起，或干脆各走各的轨——写法不同，解码后都要拆回两只眼。声明错了、拆错了：左右反、半边糊、中缝串味，立体立刻翻车。</p>
+    <div class="meta">
+      <span class="pill">先读：第 2 篇基线与会聚</span>
+      <span class="pill">下一篇：一只眼分到多少像素</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#phenomenon">现象：同一对左右眼，装法五花八门</a></li>
+        <li><a href="#sbs">Side-by-Side：半宽与全宽</a></li>
+        <li><a href="#tb">Top-Bottom：上下叠</a></li>
+        <li><a href="#interlace">行/列交错与 frame packing</a></li>
+        <li><a href="#dual">双轨与独立文件</a></li>
+        <li><a href="#meta">容器与元数据：怎么声明「这是立体」</a></li>
+        <li><a href="#formula">公式：包装尺寸与单眼有效像素</a></li>
+        <li><a href="#wrong">拆错会怎样：左右反、半边糊、半帧错位</a></li>
+        <li><a href="#try">交互：切换包装，看拆包对不对</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="phenomenon">现象：同一对左右眼，装法五花八门</h2>
+    <p>立体片源的本质很简单：<strong>同一时刻</strong>，左眼一幅图、右眼一幅图。麻烦在「怎么塞进一个（或两个）视频文件里」。</p>
+    <p>生活类比：你拍了两张几乎同时的合影，要寄给朋友。你可以——</p>
+    <ul>
+      <li>把两张横着拼成一张长图（左右并排）；</li>
+      <li>竖着叠成一张高图（上下叠放）；</li>
+      <li>把两张纸撕成一条条，隔行粘成一张（交错）；</li>
+      <li>干脆寄两封信，信封上写清楚「左眼」「右眼」（双轨 / 独立文件）。</li>
+    </ul>
+    <p>收件人（播放器）必须按约定拆开。约定写在<strong>元数据</strong>里，或靠文件名、播放器菜单手选。约定丢了，朋友就会把两张图糊在一张脸上——那就是花屏。</p>
+    <figure>
+      <img src="assets/figures/ch03_formats.png" alt="半宽 SBS、Top-Bottom、行交错、双轨四种包装示意">
+      <figcaption>图 3-1　同一对左右眼，四种常见装法。橙是左眼近景，青是右眼近景；半宽与半高会把圆压扁，双轨则各留满分辨率。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>本篇只谈「怎么装、怎么拆、拆错长什么样」。单眼清晰度被砍一半之后，和像素/度怎么算——留给第 4 篇，并与投影模型同一口径。</p>
+    </div>
+
+    <h2 id="sbs">Side-by-Side：半宽与全宽</h2>
+    <p><strong>Side-by-Side（SBS，左右并排）</strong>最常见：一帧画面里，左边一半给左眼，右边一半给右眼。</p>
+    <p><strong>半宽 SBS</strong>：整帧宽高仍按「普通 1080p / 4K」来写，但左右各只占一半宽度。等于把每只眼的图<strong>横向压成一半</strong>再塞进去。播放时再横向拉伸回正常比例——横向细节已经丢了一半，拉伸后容易「半边糊」感。</p>
+    <p><strong>全宽 SBS</strong>：整帧宽度写成「两只眼并排」那么宽，例如单眼 1920 宽 → 包装约 3840 宽。每只眼横向像素不砍，代价是文件更胖，或帧率/码率要让步。</p>
+    <figure>
+      <img src="assets/figures/ch03_sbs_half_full.png" alt="半宽 SBS 与全宽 SBS 包装及拆包对比">
+      <figcaption>图 3-2　上：半宽 SBS，拆回后要横向拉伸，细节变糊。下：全宽 SBS，拆回后横向像素不丢，但包装帧宽翻倍。</figcaption>
+    </figure>
+    <p>口令：文件标称「4K 宽」，若是半宽 SBS，<strong>一只眼只有大约一半横向像素</strong>。别把「片源分辨率」直接当成「单眼清晰度」——第 4 篇会钉这张对照表。</p>
+
+    <h2 id="tb">Top-Bottom：上下叠</h2>
+    <p><strong>Top-Bottom（TB，也称 Over-Under）</strong>：上半帧左眼，下半帧右眼（少数片源约定相反，以元数据为准）。</p>
+    <p>常见是<strong>半高</strong>写法：整帧高度仍像普通片，每只眼纵向只留一半像素，播放时再纵向拉伸。砍的是<strong>纵向</strong>分辨率，和半宽 SBS 砍横向是对称的两种「省空间」手段。</p>
+    <p>为什么有人用 TB 而不是 SBS？有的编码/传输链路对「高度翻倍」或「宽度翻倍」支持不同；有的头显、播放器默认认某一种。没有绝对优劣，关键是<strong>声明清楚、拆的时候配对</strong>。</p>
+
+    <h2 id="interlace">行/列交错与 frame packing</h2>
+    <p><strong>行交错</strong>（line interleaved）：偶数行给一只眼，奇数行给另一只眼，织在同一幅图里。老式被动偏振立体电视常用「隔行给左右眼镜」这类思路。</p>
+    <p><strong>列交错</strong>（column interleaved）：偶数列一只眼、奇数列另一只眼。有些栏栅/柱镜显示器按列分左右，片源会按列织。</p>
+    <p><strong>Frame packing</strong>：更「正规」的一帧布局描述——在一个传输帧里划出左眼有效区、右眼有效区，中间可能还有填充行/列；再用标志位告诉解码器「左眼从哪行哪列开始、多宽多高」。HDMI 立体、部分蓝光立体规范里会见到这类说法。可以把它想成：不是随便拼图，而是<strong>带说明书的拼图</strong>。</p>
+    <figure>
+      <img src="assets/figures/ch03_interlace.png" alt="行交错、列交错与 frame packing 布局示意">
+      <figcaption>图 3-3　左：行交错把两眼隔行织在一起。中：列交错隔列织。右：frame packing 在一帧里划出两眼有效区，靠元数据定位。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>交错看起来「分辨率没砍一半框」，其实每只眼仍然只拿到隔行/隔列的样本，有效像素照样少。别被「整幅画布还在」骗了。</p>
+    </div>
+
+    <h2 id="dual">双轨与独立文件</h2>
+    <p>还有一类最干净：<strong>两路各满分辨率</strong>。</p>
+    <ul>
+      <li><strong>双轨</strong>：同一个容器（如 MKV）里两条视频轨，一条左、一条右；或主视频 + 辅助视轨。</li>
+      <li><strong>独立文件</strong>：<code>clip_L.mp4</code> 与 <code>clip_R.mp4</code> 成对；剪辑软件、VR 管线里很常见。</li>
+    </ul>
+    <p>优点：单眼空间分辨率不砍。代价：体积大约翻倍，同步更挑（时间戳要对齐），播放器必须读懂「谁是左、谁是右」。少了元数据，人眼还能猜；机器只会瞎拆。</p>
+
+    <h2 id="meta">容器与元数据：怎么声明「这是立体」</h2>
+    <p>包装只是像素怎么摆。播放器还要知道三件事：</p>
+    <ol>
+      <li><strong>这是不是立体？</strong>（别当普通 2D 全幅拉伸）</li>
+      <li><strong>哪种布局？</strong>（SBS / TB / 交错 / frame packing / 多轨）</li>
+      <li><strong>哪边是左眼？</strong>（左右是否对调）</li>
+    </ol>
+    <p>声明可以写在：</p>
+    <ul>
+      <li><strong>容器标签</strong>：MP4/MOV 的立体相关 box、Matroska 的立体模式旗标、蓝光播放列表里的 3D 标志等；</li>
+      <li><strong>码流侧信息</strong>：部分编码标准带 SEI / 补充增强信息，描述 frame packing 类型；</li>
+      <li><strong>外挂或文件名约定</strong>：<code>_SBS</code>、<code>_TB</code>、<code>_L</code>/<code>_R</code>——脆弱，但实操里到处是；</li>
+      <li><strong>播放器手动选择</strong>：PotPlayer、VR 播放器菜单里「半宽左右 / 上下」——等于你自己当元数据。</li>
+    </ul>
+    <p>元数据丢了或写错了，最常见后果不是「不能播」，而是<strong>当 2D 播</strong>或<strong>按错布局拆</strong>——下一节的三种花屏。</p>
+
+    <h2 id="formula">公式：包装尺寸与单眼有效像素</h2>
+    <p>设单眼原始宽高为 <code>W × H</code>。常见包装下，可以先记：</p>
+    <p class="formula">半宽 SBS：包装 ≈ W × H，单眼有效 ≈ (W/2) × H</p>
+    <p>白话：整帧看起来还是「普通分辨率」，但左右各吃一半宽；每只眼横向只剩约一半像素。</p>
+    <p class="formula">全宽 SBS：包装 ≈ (2W) × H，单眼有效 ≈ W × H</p>
+    <p>白话：宽度翻倍装两只眼，单眼横向不砍；带宽或存储大约也跟着涨。</p>
+    <p class="formula">半高 TB：包装 ≈ W × H，单眼有效 ≈ W × (H/2)</p>
+    <p>白话：和半宽对称，砍的是高度方向。</p>
+    <p class="formula">行交错：包装 ≈ W × H，单眼有效行数 ≈ H/2</p>
+    <p>白话：画布还在，但每只眼只拿到隔行样本。</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>包装</th>
+            <th>包装帧大概</th>
+            <th>单眼有效</th>
+            <th>主要代价</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>半宽 SBS</td>
+            <td>W × H</td>
+            <td>(W/2) × H</td>
+            <td>砍横向清晰度</td>
+          </tr>
+          <tr>
+            <td>全宽 SBS</td>
+            <td>2W × H</td>
+            <td>W × H</td>
+            <td>占带宽 / 存储</td>
+          </tr>
+          <tr>
+            <td>半高 TB</td>
+            <td>W × H</td>
+            <td>W × (H/2)</td>
+            <td>砍纵向清晰度</td>
+          </tr>
+          <tr>
+            <td>行/列交错</td>
+            <td>W × H</td>
+            <td>约一半样本</td>
+            <td>隔行/隔列丢细节</td>
+          </tr>
+          <tr>
+            <td>双轨 / 双文件</td>
+            <td>两路各 W × H</td>
+            <td>W × H</td>
+            <td>体积与同步</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="wrong">拆错会怎样：左右反、半边糊、半帧错位</h2>
+    <p>播放器（或你手选的模式）一旦和片源不一致，花屏有固定套路：</p>
+    <ul>
+      <li><strong>左右反</strong>：左眼看到了右图。视差符号翻面——该出屏的变入屏，深度「假立体 / 翻面」。人眼有时还能忍几秒，但远近关系是错的。</li>
+      <li><strong>半边糊 / 当 2D 播</strong>：整幅 SBS 被当成一张普通图拉伸，一只眼里同时看见瘦巴巴的左右两半；或只认对了半边布局却拉伸方式不对，一侧糊成一片。</li>
+      <li><strong>半帧错位</strong>：中缝切偏了几个像素，左眼画面右边缘串进右眼内容（TB 则是上下缝串味）。融像时边缘闪、重影。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch03_wrong_unpack.png" alt="正确拆包与三种错误：左右反、当2D播、半帧错位">
+      <figcaption>图 3-4　上排是正确左右。下排三种错：① 左右反（深度翻面）；② 当 2D 播，一只眼里塞俩人；③ 中缝切偏，边缘串味。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>排查顺序：先确认「是不是立体、哪种布局」，再确认「左右有没有反」，最后才查中缝是否切准。元数据对了，花屏少一半。</p>
+    </div>
+
+    <h2 id="try">交互：切换包装，看拆包对不对</h2>
+    <p>左边是包装帧，右边是拆给左眼 / 右眼的画面。切换包装模式；打开「左右对调」模拟拆反；打开「当 2D 播」看半边糊。读数里会写出包装尺寸和单眼有效像素。</p>
+    <div class="playground">
+      <canvas id="pack-demo" class="demo stack" width="820" height="360" aria-label="切换立体包装并观察拆包结果"></canvas>
+      <div class="actions">
+        <button type="button" data-mode="sbs_half">半宽 SBS</button>
+        <button type="button" data-mode="sbs_full">全宽 SBS</button>
+        <button type="button" data-mode="tb">Top-Bottom</button>
+        <button type="button" data-mode="row">行交错</button>
+        <button type="button" data-mode="dual">双轨</button>
+      </div>
+      <div class="controls">
+        <label for="swap">左右对调（拆反）</label>
+        <input id="swap" type="range" min="0" max="1" step="1" value="0">
+        <output id="swap-out" for="swap">关</output>
+      </div>
+      <div class="controls">
+        <label for="as2d">当 2D 整幅播</label>
+        <input id="as2d" type="range" min="0" max="1" step="1" value="0">
+        <output id="as2d-out" for="as2d">关</output>
+      </div>
+      <div class="controls">
+        <label for="shift">中缝偏移（px）</label>
+        <input id="shift" type="range" min="0" max="20" step="1" value="0">
+        <output id="shift-out" for="shift">0</output>
+      </div>
+      <p class="readout" id="pack-readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 3D视频
+$env:MPLCONFIGDIR="d:\demo\study_note\3D视频\.mpl-cache"
+.venv\Scripts\python code\ch03_packing.py</code></pre>
+      <p>在「3D视频」文件夹里运行。会重画课文图 <code>ch03_formats.png</code>、<code>ch03_sbs_half_full.png</code>、<code>ch03_interlace.png</code>、<code>ch03_wrong_unpack.png</code>，以及你的 <code>ch03_my_pack.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch03_packing.py"><code>code/ch03_packing.py</code></a>，只改文件顶部「改这里」里面的项。课文四张对照图不会跟着变。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_PACK</code> 改成 <code>"sbs_full"</code> 再运行，看 <code>ch03_my_pack.png</code>：包装变宽，拆出的左右更清晰。</li>
+        <li>改成 <code>"tb"</code> 或 <code>"row"</code>，对比上下叠与行交错的观感。</li>
+        <li>保持某种包装，把 <code>MY_SWAP_LR = True</code>。标题会提示已左右对调——对应「深度翻面」。</li>
+        <li>半宽或半高时，把 <code>MY_HALF_SCALE = False</code>，看不拉伸时半分辨率块长什么样。</li>
+        <li>改成 <code>"dual"</code>：两路独立，靠约定区分左右。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 半宽 SBS 和全宽 SBS 差在哪？</summary>
+      <p>半宽：包装帧宽高仍像普通片，左右各占一半宽，单眼横向约砍半，播时再拉伸。全宽：包装宽约等于 2×单眼宽，单眼横向不砍，但更占带宽或存储。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. Top-Bottom 半高主要砍的是哪个方向的像素？</summary>
+      <p>纵向。上半/下半各给一只眼，单眼有效高度约 H/2，播放时再纵向拉伸。和半宽 SBS 砍横向是对称的两种省空间装法。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 容器元数据至少要说清哪三件事？</summary>
+      <p>① 是不是立体；② 哪种布局（SBS / TB / 交错 / frame packing / 多轨）；③ 哪边是左眼（有没有左右对调）。少一项，播放器就容易当 2D 播或拆反。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 左右拆反时，观众会感觉到什么？</summary>
+      <p>视差符号翻面：该出屏的变入屏，深度关系反了（假立体 / 翻面）。不是「不能看」，而是远近判反。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 「半帧错位」通常是什么意思？</summary>
+      <p>拆 SBS/TB 时中缝（或上下缝）切偏了，一只眼的边缘串进另一只眼的内容，融像时边缘闪、重影。要先确认布局，再把切点对准。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>包装一旦把分辨率腰斩，一只眼到底还剩多少像素？下一篇把「片源标称分辨率 ≠ 单眼有效分辨率」钉成表，并和投影模型的像素/度口径对齐。</p>
+    <p><a href="04-per-eye-res.html">第 4 篇 · 一只眼分到多少像素</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="02-baseline.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="04-per-eye-res.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var PAPER = "#fffdf8";
+      var MUTED = "#5c564c";
+      var GRID = "#e6dccb";
+
+      var canvas = document.getElementById("pack-demo");
+      var swapEl = document.getElementById("swap");
+      var as2dEl = document.getElementById("as2d");
+      var shiftEl = document.getElementById("shift");
+      var swapOut = document.getElementById("swap-out");
+      var as2dOut = document.getElementById("as2d-out");
+      var shiftOut = document.getElementById("shift-out");
+      var readout = document.getElementById("pack-readout");
+      var mode = "sbs_half";
+
+      var EYE_W = 160;
+      var EYE_H = 120;
+
+      document.querySelectorAll("[data-mode]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          mode = btn.getAttribute("data-mode");
+          draw();
+        });
+      });
+      swapEl.addEventListener("input", draw);
+      as2dEl.addEventListener("input", draw);
+      shiftEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+
+      function makeEye(side) {
+        var img = document.createElement("canvas");
+        img.width = EYE_W;
+        img.height = EYE_H;
+        var ctx = img.getContext("2d");
+        var g = ctx.createLinearGradient(0, 0, 0, EYE_H);
+        g.addColorStop(0, "#faf6ef");
+        g.addColorStop(1, "#ebe4d6");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, EYE_W, EYE_H);
+
+        var farShift = side === "L" ? 4 : 0;
+        ctx.fillStyle = "#8c8576";
+        ctx.fillRect(28 + farShift, 22, 22, 18);
+
+        var nearShift = side === "L" ? 18 : 0;
+        var cx = 78 + nearShift;
+        var cy = 68;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+        ctx.fillStyle = side === "L" ? WAVE : TEAL;
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 10, cy);
+        ctx.lineTo(cx + 10, cy);
+        ctx.moveTo(cx, cy - 10);
+        ctx.lineTo(cx, cy + 10);
+        ctx.stroke();
+
+        ctx.fillStyle = side === "L" ? WAVE : TEAL;
+        ctx.font = "bold 18px Microsoft YaHei, sans-serif";
+        ctx.fillText(side, 10, 24);
+        return img;
+      }
+
+      function packSize(m) {
+        if (m === "sbs_half") return { pw: EYE_W, ph: EYE_H, ew: EYE_W / 2, eh: EYE_H, cut: "砍横向" };
+        if (m === "sbs_full") return { pw: EYE_W * 2, ph: EYE_H, ew: EYE_W, eh: EYE_H, cut: "不砍空间" };
+        if (m === "tb") return { pw: EYE_W, ph: EYE_H, ew: EYE_W, eh: EYE_H / 2, cut: "砍纵向" };
+        if (m === "row") return { pw: EYE_W, ph: EYE_H, ew: EYE_W, eh: EYE_H / 2, cut: "隔行约一半" };
+        if (m === "dual") return { pw: EYE_W, ph: EYE_H, ew: EYE_W, eh: EYE_H, cut: "两路满分辨率" };
+        return { pw: EYE_W, ph: EYE_H, ew: EYE_W / 2, eh: EYE_H, cut: "—" };
+      }
+
+      function modeName(m) {
+        return {
+          sbs_half: "半宽 Side-by-Side",
+          sbs_full: "全宽 Side-by-Side",
+          tb: "Top-Bottom（半高）",
+          row: "行交错",
+          dual: "双轨 / 独立文件"
+        }[m] || m;
+      }
+
+      function drawPacked(ctx, left, right, m, x, y, scale) {
+        if (m === "sbs_half") {
+          ctx.drawImage(left, 0, 0, EYE_W, EYE_H, x, y, (EYE_W / 2) * scale, EYE_H * scale);
+          ctx.drawImage(right, 0, 0, EYE_W, EYE_H, x + (EYE_W / 2) * scale, y, (EYE_W / 2) * scale, EYE_H * scale);
+          ctx.strokeStyle = INK;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(x + (EYE_W / 2) * scale, y);
+          ctx.lineTo(x + (EYE_W / 2) * scale, y + EYE_H * scale);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          return { w: EYE_W * scale, h: EYE_H * scale };
+        }
+        if (m === "sbs_full") {
+          ctx.drawImage(left, x, y, EYE_W * scale, EYE_H * scale);
+          ctx.drawImage(right, x + EYE_W * scale, y, EYE_W * scale, EYE_H * scale);
+          ctx.strokeStyle = INK;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(x + EYE_W * scale, y);
+          ctx.lineTo(x + EYE_W * scale, y + EYE_H * scale);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          return { w: EYE_W * 2 * scale, h: EYE_H * scale };
+        }
+        if (m === "tb") {
+          ctx.drawImage(left, 0, 0, EYE_W, EYE_H, x, y, EYE_W * scale, (EYE_H / 2) * scale);
+          ctx.drawImage(right, 0, 0, EYE_W, EYE_H, x, y + (EYE_H / 2) * scale, EYE_W * scale, (EYE_H / 2) * scale);
+          ctx.strokeStyle = INK;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(x, y + (EYE_H / 2) * scale);
+          ctx.lineTo(x + EYE_W * scale, y + (EYE_H / 2) * scale);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          return { w: EYE_W * scale, h: EYE_H * scale };
+        }
+        if (m === "row") {
+          // 隔行：用小条带近似
+          var band = Math.max(1, Math.round(scale));
+          for (var row = 0; row < EYE_H; row += 2) {
+            ctx.drawImage(left, 0, row, EYE_W, 1, x, y + row * scale, EYE_W * scale, scale);
+            ctx.drawImage(right, 0, row + 1, EYE_W, 1, x, y + (row + 1) * scale, EYE_W * scale, scale);
+          }
+          return { w: EYE_W * scale, h: EYE_H * scale };
+        }
+        // dual: 两幅并排留缝
+        var gap = 8 * scale;
+        ctx.drawImage(left, x, y, EYE_W * scale, EYE_H * scale);
+        ctx.drawImage(right, x + EYE_W * scale + gap, y, EYE_W * scale, EYE_H * scale);
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px Microsoft YaHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("左轨", x + (EYE_W * scale) / 2, y - 6);
+        ctx.fillText("右轨", x + EYE_W * scale + gap + (EYE_W * scale) / 2, y - 6);
+        return { w: EYE_W * 2 * scale + gap, h: EYE_H * scale };
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 360;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function draw() {
+        var swap = parseInt(swapEl.value, 10) === 1;
+        var as2d = parseInt(as2dEl.value, 10) === 1;
+        var shift = parseInt(shiftEl.value, 10);
+        swapOut.textContent = swap ? "开" : "关";
+        as2dOut.textContent = as2d ? "开" : "关";
+        shiftOut.textContent = String(shift);
+
+        var left = makeEye("L");
+        var right = makeEye("R");
+        var showL = swap ? right : left;
+        var showR = swap ? left : right;
+
+        var s = surface(canvas);
+        var ctx = s.ctx;
+        var W = s.width;
+        var H = s.height;
+
+        // 三栏：包装 | 左眼 | 右眼
+        var scale = Math.min(1.15, (W - 80) / (EYE_W * 3.6), (H - 70) / (EYE_H + 20));
+        var packX = 24;
+        var packY = 40;
+        var eyeScale = scale;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px Microsoft YaHei, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("包装帧", packX, 22);
+
+        var packDim;
+        if (as2d && mode !== "dual") {
+          // 当 2D：整幅包装直接画进「左眼」位置，右眼空白提示
+          packDim = drawPacked(ctx, left, right, mode, packX, packY, eyeScale * 0.85);
+        } else {
+          packDim = drawPacked(ctx, left, right, mode, packX, packY, eyeScale * 0.85);
+        }
+
+        var eyeY = packY;
+        var eyeX0 = Math.max(packX + packDim.w + 28, W * 0.42);
+        var eyeGap = 16;
+
+        ctx.fillStyle = WAVE;
+        ctx.fillText("→ 左眼", eyeX0, 22);
+        ctx.fillStyle = TEAL;
+        ctx.fillText("→ 右眼", eyeX0 + EYE_W * eyeScale + eyeGap, 22);
+
+        if (as2d && mode !== "dual") {
+          // 整幅当一只眼：拉伸包装到左眼框
+          var tmp = document.createElement("canvas");
+          var sz = packSize(mode);
+          tmp.width = sz.pw;
+          tmp.height = sz.ph;
+          var tctx = tmp.getContext("2d");
+          drawPacked(tctx, left, right, mode, 0, 0, 1);
+          ctx.drawImage(tmp, eyeX0, eyeY, EYE_W * eyeScale, EYE_H * eyeScale);
+          ctx.fillStyle = MUTED;
+          ctx.font = "12px Microsoft YaHei, sans-serif";
+          ctx.fillText("（右眼无独立画面）", eyeX0 + EYE_W * eyeScale + eyeGap, eyeY + EYE_H * eyeScale / 2);
+          ctx.strokeStyle = MUTED;
+          ctx.strokeRect(eyeX0 + EYE_W * eyeScale + eyeGap, eyeY, EYE_W * eyeScale, EYE_H * eyeScale);
+        } else {
+          // 正常拆；中缝偏移只对 SBS/TB 示意
+          if ((mode === "sbs_half" || mode === "sbs_full" || mode === "tb") && shift > 0) {
+            var off = shift;
+            // 用裁切模拟切偏：左眼多吃一点右边
+            if (mode === "tb") {
+              ctx.drawImage(showL, 0, off, EYE_W, EYE_H - off, eyeX0, eyeY, EYE_W * eyeScale, EYE_H * eyeScale);
+              ctx.drawImage(showR, 0, 0, EYE_W, EYE_H - off, eyeX0 + EYE_W * eyeScale + eyeGap, eyeY, EYE_W * eyeScale, EYE_H * eyeScale);
+              // 串味条
+              ctx.globalAlpha = 0.55;
+              ctx.drawImage(showR, 0, 0, EYE_W, 8, eyeX0, eyeY + EYE_H * eyeScale - 10, EYE_W * eyeScale, 10);
+              ctx.globalAlpha = 1;
+            } else {
+              ctx.drawImage(showL, off, 0, EYE_W - off, EYE_H, eyeX0, eyeY, EYE_W * eyeScale, EYE_H * eyeScale);
+              ctx.drawImage(showR, 0, 0, EYE_W - off, EYE_H, eyeX0 + EYE_W * eyeScale + eyeGap, eyeY, EYE_W * eyeScale, EYE_H * eyeScale);
+              ctx.globalAlpha = 0.55;
+              ctx.drawImage(showR, 0, 0, 10, EYE_H, eyeX0 + EYE_W * eyeScale - 12, eyeY, 12, EYE_H * eyeScale);
+              ctx.globalAlpha = 1;
+            }
+          } else {
+            ctx.drawImage(showL, eyeX0, eyeY, EYE_W * eyeScale, EYE_H * eyeScale);
+            ctx.drawImage(showR, eyeX0 + EYE_W * eyeScale + eyeGap, eyeY, EYE_W * eyeScale, EYE_H * eyeScale);
+          }
+          ctx.strokeStyle = WAVE;
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(eyeX0, eyeY, EYE_W * eyeScale, EYE_H * eyeScale);
+          ctx.strokeStyle = TEAL;
+          ctx.strokeRect(eyeX0 + EYE_W * eyeScale + eyeGap, eyeY, EYE_W * eyeScale, EYE_H * eyeScale);
+        }
+
+        var sz = packSize(mode);
+        var warn = "";
+        if (as2d && mode !== "dual") warn = "　｜　当 2D 播：一只眼里塞进左右两半";
+        else if (swap) warn = "　｜　左右反 → 深度会翻面";
+        else if (shift > 0) warn = "　｜　中缝偏移 " + shift + " px → 半帧错位";
+
+        readout.textContent =
+          modeName(mode) +
+          "　包装约 " +
+          sz.pw +
+          "×" +
+          sz.ph +
+          "　单眼有效约 " +
+          sz.ew +
+          "×" +
+          sz.eh +
+          "（" +
+          sz.cut +
+          "）" +
+          warn;
+      }
+
+      draw();
+    })();
+  </script>
+</body>
+</html>
