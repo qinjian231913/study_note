@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 2 篇 · 空域还是时域：两把刷子</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        视频降噪 · 去沙留纹
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="01-noise-model.html">第 1 篇</a>
+        <a href="02-spatial-temporal.html" aria-current="page">第 2 篇</a>
+        <a href="03-spatial-filters.html">第 3 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 2 篇 · 两把刷子 · 约 45 分钟</p>
+    <h1>空域还是时域：两把刷子</h1>
+    <p class="lede">上一篇把噪声当成「干净画面上乱跳的沙子」。这一篇不急着讲具体滤波器名字，先认清两把刷子：一把只刷当前这一帧（空域），一把多刷前后几帧（时域）。静止时，时域往往更赚；一动起来，盲目叠帧就会拖影——后面几篇全是在给这口坑找梯子。</p>
+    <div class="meta">
+      <span class="pill">先读：第 1 篇 · 噪声模型</span>
+      <span class="pill">下一篇：空域滤波入门</span>
+      <span class="pill">空域 · 时域 · 决策树</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同样去沙，两种刷法</a></li>
+        <li><a href="#spatial">空域刷：只借本帧邻居</a></li>
+        <li><a href="#temporal">时域刷：借前后帧同一点</a></li>
+        <li><a href="#still">静止为什么时域更赚</a></li>
+        <li><a href="#motion">一动就拖影：时域的坑</a></li>
+        <li><a href="#tree">决策树：先问动不动</a></li>
+        <li><a href="#formula">公式：邻居集合与 √N</a></li>
+        <li><a href="#try">交互：拧「运动量」看拖影</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同样去沙，两种刷法</h2>
+    <p>夜景视频里，墙面、天空、暗部常常布满细沙。你想抹掉它们，手里其实有两种完全不同的「借邻居」方式：</p>
+    <ul>
+      <li><strong>只盯着这一帧</strong>：当前像素周围一圈像不像？把周围糊一糊，沙子就被抹开了。边角、睫毛也容易一起糊掉。</li>
+      <li><strong>再看前后几帧</strong>：同一位置上一秒还在、下一秒还在，噪声却在乱跳。多帧叠起来，真画面留下，乱跳被冲淡。</li>
+    </ul>
+    <p>第一种叫<strong>空域降噪</strong>（spatial）：邻居在平面上，上下左右。第二种叫<strong>时域降噪</strong>（temporal）：邻居在时间轴上，前一帧、后一帧。很多实用方法是两者掺着来，叫空时（spatio-temporal）——但入门时必须先拆开认。</p>
+    <div class="callout note">
+      <p>生活类比：墙上有灰。一把刷子左右抹（空域）；另一把把「昨天、今天、明天拍的同一面墙」叠着对光看（时域）。墙没挪，叠光很赚；墙上挂了一幅画被挪走了，硬叠就会出现「重影」。</p>
+    </div>
+    <figure>
+      <img src="assets/figures/ch02_two_brushes.png" alt="左：当前帧上九宫格邻居；右：前中后三帧同一位置叠平均">
+      <figcaption>图 2-1　左：空域刷——只在当前帧里向四周借颜色。右：时域刷——把前后帧同一位置叠起来借。两把刷子问的都是「谁能当邻居」，只是邻居住在空间里还是时间里。</figcaption>
+    </figure>
+
+    <h2 id="spatial">空域刷：只借本帧邻居</h2>
+    <p><strong>空域</strong>三个字拆开读：「空」= 画面平面，「域」= 范围。你只打开<strong>当前这一帧</strong>，在像素周围画一个小窗口（3×3、5×5……），用邻居的值去估计中心该有多亮。</p>
+    <p>最笨也最直观的做法：把窗口里所有像素<strong>取平均</strong>。噪声忽高忽低，平均后会往中间靠——沙子淡了。代价也很直白：真正的边缘是「一边亮一边暗」，平均之后变成灰带，看起来就是<strong>糊边</strong>。</p>
+    <p>所以空域刷的性格可以先记成八个字：</p>
+    <ul>
+      <li><strong>随时能用</strong>：不需要前后帧，单张照片也行；</li>
+      <li><strong>容易糊纹</strong>：邻居里混进了边缘、细毛、字迹，就会一起抹掉；</li>
+      <li><strong>不制造拖影</strong>：因为它根本没去碰别的时刻——重影问题留给时域。</li>
+    </ul>
+    <p>第 3 篇会讲怎么「保边」：双边滤波、非局部均值等，让邻居资格更挑剔。本篇只要建立：空域 = 本帧二维邻居。</p>
+
+    <h2 id="temporal">时域刷：借前后帧同一点</h2>
+    <p><strong>时域</strong>：邻居住在时间轴上。假设相机和物体都几乎没动，那么第 <em>t</em> 帧坐标 <em>(x, y)</em> 的真实亮度，跟第 <em>t−1</em>、<em>t+1</em> 帧<strong>同一坐标</strong>应该差不多；变来变去的，多半是噪声。</p>
+    <p>最简单的时域刷：把这几帧同一位置的像素<strong>取平均</strong>。教学口诀（与全专题锁定一致）：</p>
+    <p class="formula">独立噪声、N 帧平均 → 噪声标准差大约变成原来的 1/√N</p>
+    <p>白话：帧数翻到 4 倍，理想情况下沙子的「抖幅」大约减半；翻到 9 倍，大约变成三分之一。前提很苛刻——信号要对齐、噪声要大致独立。前提一破，公式就不再保你。</p>
+    <p>时域刷的性格：</p>
+    <ul>
+      <li><strong>静止时很赚</strong>：真画面几乎不变，噪声被冲淡，边缘往往比空域糊得少；</li>
+      <li><strong>运动时很坑</strong>：物体挪了，你还在同一坐标硬平均 → 拖影、鬼影、半透明残影；</li>
+      <li><strong>需要视频</strong>：只有一张图时，时域刷没东西可借。</li>
+    </ul>
+
+    <h2 id="still">静止为什么时域更赚</h2>
+    <p>把竖条固定在画面中间，每帧只加随机沙子（AWGN）。然后分别做：</p>
+    <ol>
+      <li>空域：当前帧做小方框均值；</li>
+      <li>时域：前后共 N 帧同一位置取平均（这里 N=5）。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch02_still_win.png" alt="静止场景：干净、含噪、空域糊边、时域更干净">
+      <figcaption>图 2-2　静止竖条。空域均值把边抹成灰带；时域平均在几乎不动的前提下，沙子淡下去，竖条轮廓还在。这就是「静止赚时域」的直观证据。</figcaption>
+    </figure>
+    <p>为什么边缘更能保住？因为时域平均<strong>没有横向抹邻居</strong>——它抹的是「时间上的自己」。竖条左右两侧的像素，各自跟自己的前后帧平均，不会把亮条和灰底搅在同一个窗口里。空域均值恰恰会搅。</p>
+    <div class="callout note">
+      <p>先建立直觉，别急着上复杂算法：监控里的空走廊、三脚架锁死的夜景、几乎不动的访谈背景——时域窗口往往是第一选择。细节滤波留给后面「保边」篇。</p>
+    </div>
+
+    <h2 id="motion">一动就拖影：时域的坑</h2>
+    <p>现在让竖条<strong>每帧往右挪几个像素</strong>，再做同样的时域平均（仍然在同一坐标硬叠，没有对齐）。</p>
+    <figure>
+      <img src="assets/figures/ch02_motion_ghost.png" alt="运动场景：时域平均出现拖影，空域只是糊边">
+      <figcaption>图 2-3　竖条在动。空域结果只是边糊一点；时域硬平均把「上一帧的条」和「这一帧的条」叠在一起，拖出一道鬼影。噪声是下去了，但结构错了——这比沙子更刺眼。</figcaption>
+    </figure>
+    <p>拖影从哪来？一句话：你以为在平均「同一个真实点」，其实在平均「已经错位的不同点」。亮条出现在不同的 x 上，平均后每个位置都沾一点亮——看起来就像条被拉长、发虚。</p>
+    <p>工程上常见三条出路（后面篇章展开）：</p>
+    <ol>
+      <li><strong>先对齐再平均</strong>：用光流 / 块运动把邻帧拧到当前帧（第 5 篇；光流细节见拼接防抖专题）；</li>
+      <li><strong>运动大就少用时域</strong>：降权、缩短时间窗口，甚至退回空域；</li>
+      <li><strong>空时块匹配</strong>：不只看同一坐标，还去邻帧里找相似块（第 6 篇 BM3D 家族）。</li>
+    </ol>
+    <p>本篇只要先怕这件事：<strong>未对齐的时域平均 ≈ 欢迎拖影</strong>。</p>
+
+    <h2 id="tree">决策树：先问动不动</h2>
+    <p>把选择收成一张教学用的小树。真正产品里会有更细的运动检测、置信度、遮挡判断；你入门时先握住树根那一问。</p>
+    <figure>
+      <img src="assets/figures/ch02_decision_tree.png" alt="决策树：几乎不动走时域，在动则先对齐或改空域">
+      <figcaption>图 2-4　教学决策树。根节点只问：关键物体相对帧间有没有明显位移？几乎不动 → 优先时域；在动 → 别硬平均，先对齐或先靠空域，再考虑空时方法。</figcaption>
+    </figure>
+    <p>口诀再钉一遍：</p>
+    <p class="formula">静止赚时域；一动要对齐，或改刷空域</p>
+    <p>白话：先看画面稳不稳。稳，多帧是金矿；不稳，金矿会变成拖影矿——先挖「对齐」这把镐，或者暂时只用本帧刷子。</p>
+
+    <h2 id="formula">公式：邻居集合与 √N</h2>
+    <p>观测模型沿用第 1 篇（教学默认 AWGN）：</p>
+    <p class="formula">I(x, y, t) = I<sub>0</sub>(x, y, t) + n(x, y, t)</p>
+    <p>白话：你看见的 = 干净画面 + 噪声。噪声乱跳，干净画面在短时间里可能几乎不变，也可能跟着物体走。</p>
+    <p>空域估计（示意）：在当前时刻 t，用平面邻居集合 N<sub>s</sub> 做加权或均值：</p>
+    <p class="formula">Î<sub>spatial</sub>(x, y, t) = 平均 { I(u, v, t) | (u, v) ∈ N<sub>s</sub>(x, y) }</p>
+    <p>白话：只打开这一帧，围着 (x, y) 转一圈，拿邻居投票。</p>
+    <p>时域估计（未对齐的最简版）：</p>
+    <p class="formula">Î<sub>temporal</sub>(x, y, t) = (1/N) Σ<sub>k∈K</sub> I(x, y, t+k)</p>
+    <p>白话：坐标锁死，把前后几帧同一格的亮度加起来除以 N。K 是相对时间偏移的集合，例如 {−2,−1,0,1,2}。</p>
+    <p>理想静止 + 独立同分布噪声时：</p>
+    <p class="formula">σ<sub>avg</sub> ≈ σ / √N</p>
+    <p>白话：平均帧数越多，噪声抖幅按 √N 往下掉。运动一破坏「同一格仍是同一真实点」，这条公式就不再担保画质——拖影误差会盖过噪声收益。</p>
+
+    <h2 id="try">交互：拧「运动量」看拖影</h2>
+    <p>下面画布合成一条含噪竖条。你可以拧<strong>每帧平移量</strong>和<strong>时域帧数 N</strong>，对比「空域均值」和「未对齐时域平均」。运动量 = 0 时体会时域多干净；慢慢加大，看拖影什么时候压过收益。</p>
+    <div class="playground">
+      <canvas id="st-demo" class="demo stack" width="840" height="360" aria-label="空域与时域对比交互"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="still">静止（赚时域）</button>
+        <button type="button" data-preset="mild">轻移</button>
+        <button type="button" data-preset="fast">快移（拖影）</button>
+        <button type="button" data-preset="spa">偏空域：N=1</button>
+      </div>
+      <div class="controls">
+        <label for="motion">运动（px/帧）</label>
+        <input id="motion" type="range" min="0" max="10" step="1" value="0">
+        <output id="motion-out" for="motion">0</output>
+        <label for="nframes">时域帧数 N</label>
+        <input id="nframes" type="range" min="1" max="9" step="2" value="5">
+        <output id="nframes-out" for="nframes">5</output>
+        <label for="sigma">噪声 σ</label>
+        <input id="sigma" type="range" min="0.04" max="0.22" step="0.02" value="0.12">
+        <output id="sigma-out" for="sigma">0.12</output>
+      </div>
+      <p class="readout" id="st-readout" aria-live="polite">拖动滑块，观察空域糊边与时域拖影。</p>
+    </div>
+    <p>建议顺序：</p>
+    <ul>
+      <li>点「静止」：时域条更干净，空域条边发糊。</li>
+      <li>点「轻移」：时域开始发虚，但仍可能比单帧好看一点。</li>
+      <li>点「快移」：时域拖影明显——对照决策树「在动」分支。</li>
+      <li>点「偏空域：N=1」：时域退化成单帧，只剩空域在干活。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 视频降噪
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch02_spatial_temporal.py</code></pre>
+      <p>Windows PowerShell（若本主题尚未建 .venv，可暂时借用邻主题环境）：</p>
+      <pre class="terminal"><code>cd 视频降噪
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+..\3D视频\.venv\Scripts\python.exe code\ch02_spatial_temporal.py</code></pre>
+      <p>会重画 <code>ch02_two_brushes.png</code>、<code>ch02_still_win.png</code>、<code>ch02_motion_ghost.png</code>、<code>ch02_decision_tree.png</code>，以及你的 <code>ch02_my_compare.png</code>。结尾打印静止 / 运动的误差对比，并输出「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch02_spatial_temporal.py"><code>code/ch02_spatial_temporal.py</code></a>，只改文件顶部「改这里」里的三个数。课文四张对照图按固定参数重画，不跟它们走。</p>
+    <figure>
+      <img src="assets/figures/ch02_my_compare.png" alt="改这里默认：静止五帧时域与空域对比">
+      <figcaption>图 2-5　改这里的默认：运动 0、N=5、σ=0.12。改完再运行，只有这张「我的对比」会变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认 <code>MY_MOTION = 0</code>、<code>MY_N_FRAMES = 5</code>，确认时域比空域干净、边更利。</li>
+        <li>改成 <code>MY_MOTION = 6</code>。时域应出现拖影；空域只是糊一点。</li>
+        <li>改成 <code>MY_N_FRAMES = 9</code> 且运动仍为 0。理想情况下沙子应更淡（对照 1/√N）。</li>
+        <li>再试 <code>MY_MOTION = 3</code>、<code>MY_N_FRAMES = 3</code>：缩短时间窗口，拖影会轻一些——体会「窗口越长，错位代价越大」。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 空域刷和时域刷，邻居分别住在哪里？各举一个「最简做法」。</summary>
+      <p>空域：邻居在当前帧的平面上（上下左右窗口）；最简做法是本帧局部均值。时域：邻居在时间轴上（前后帧同一坐标）；最简做法是多帧同一位置取平均。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 为什么「完全静止 + 噪声独立」时，时域平均往往比空域均值更护边缘？</summary>
+      <p>时域平均不把左右像素搅在一起，只把「同一格在不同时刻」的值平均；边缘两侧各自跟自己的时间邻居投票，不易糊成灰带。空域均值的窗口会同时吃到亮侧和暗侧，所以更容易糊边。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 物体每帧明显平移时，未对齐的时域平均会出现什么？决策树上该怎么走？</summary>
+      <p>会出现拖影 / 鬼影：不同时刻的物体位置被叠在同一坐标上。决策树走「在动」分支——不要硬平均，先对齐再融合，或暂时改刷空域，或用能找相似块的空时方法。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 口诀「σ / √N」在什么前提下才靠谱？运动破坏的是哪个前提？</summary>
+      <p>前提是：要对齐的同一真实信号、噪声大致独立同分布。运动破坏的是「同一坐标仍是同一真实点」——平均对象已经不是同一个 I₀，误差从「噪声方差」变成「结构错位」。</p>
+    </details>
+
+    <p>下一篇进入空域工具箱：为什么盒式/高斯会糊边，双边如何保边，非局部均值怎样「找相似再平均」。</p>
+    <p><a href="03-spatial-filters.html">下一篇：空域入门 · 模糊、双边、非局部均值 →</a></p>
+
+    <nav class="crumbs" aria-label="上下篇">
+      <a href="01-noise-model.html">← 第 1 篇 · 噪声模型</a>
+      <a href="index.html">目录</a>
+      <a href="03-spatial-filters.html">第 3 篇 · 空域滤波 →</a>
+    </nav>
+
+    <footer class="site-foot">
+      <p>视频降噪 · 第 2 篇 · 空域还是时域</p>
+    </footer>
+  </div>
+
+  <script>
+  (function () {
+    const WAVE = "#c24d28";
+    const TEAL = "#0e6b66";
+    const INK = "#1c1915";
+    const MUTED = "#5c564c";
+    const PAPER = "#fffdf8";
+
+    const canvas = document.getElementById("st-demo");
+    const ctx = canvas.getContext("2d");
+    const motionEl = document.getElementById("motion");
+    const nEl = document.getElementById("nframes");
+    const sigmaEl = document.getElementById("sigma");
+    const motionOut = document.getElementById("motion-out");
+    const nOut = document.getElementById("nframes-out");
+    const sigmaOut = document.getElementById("sigma-out");
+    const readout = document.getElementById("st-readout");
+
+    const W = 120;
+    const H = 80;
+    let seed = 42;
+
+    function mulberry32(a) {
+      return function () {
+        let t = (a += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function gauss(rng) {
+      // Box-Muller
+      let u = 0, v = 0;
+      while (u === 0) u = rng();
+      while (v === 0) v = rng();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function makeClean(barX) {
+      const img = new Float32Array(W * H);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let v = 0.42;
+          if (x >= barX && x < barX + 14) v = 0.88;
+          if (y === (H >> 2) || y === (H >> 1) || y === ((3 * H) >> 2)) v *= 0.85;
+          img[y * W + x] = v;
+        }
+      }
+      return img;
+    }
+
+    function addNoise(clean, sigma, rng) {
+      const out = new Float32Array(W * H);
+      for (let i = 0; i < out.length; i++) {
+        out[i] = Math.min(1, Math.max(0, clean[i] + sigma * gauss(rng)));
+      }
+      return out;
+    }
+
+    function spatialBox(img, r) {
+      const out = new Float32Array(W * H);
+      const k = 2 * r + 1;
+      const n = k * k;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let s = 0;
+          for (let dy = -r; dy <= r; dy++) {
+            for (let dx = -r; dx <= r; dx++) {
+              const yy = Math.min(H - 1, Math.max(0, y + dy));
+              const xx = Math.min(W - 1, Math.max(0, x + dx));
+              s += img[yy * W + xx];
+            }
+          }
+          out[y * W + x] = s / n;
+        }
+      }
+      return out;
+    }
+
+    function temporalMean(frames) {
+      const out = new Float32Array(W * H);
+      const n = frames.length;
+      for (let i = 0; i < out.length; i++) {
+        let s = 0;
+        for (let t = 0; t < n; t++) s += frames[t][i];
+        out[i] = s / n;
+      }
+      return out;
+    }
+
+    function toImageData(img) {
+      const data = ctx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) {
+        const g = Math.round(img[i] * 255);
+        const j = i * 4;
+        data.data[j] = g;
+        data.data[j + 1] = g;
+        data.data[j + 2] = g;
+        data.data[j + 3] = 255;
+      }
+      return data;
+    }
+
+    function drawPanel(img, dx, dy, scale, title, tip) {
+      const id = toImageData(img);
+      // offscreen upscale via temporary canvas
+      const tmp = document.createElement("canvas");
+      tmp.width = W;
+      tmp.height = H;
+      tmp.getContext("2d").putImageData(id, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(tmp, dx, dy, W * scale, H * scale);
+      ctx.strokeStyle = MUTED;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(dx + 0.5, dy + 0.5, W * scale - 1, H * scale - 1);
+      ctx.fillStyle = INK;
+      ctx.font = "13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+      ctx.fillText(title, dx, dy - 8);
+      if (tip) {
+        ctx.fillStyle = tip.color;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText(tip.text, dx, dy + H * scale + 16);
+      }
+    }
+
+    function advice(motion, n) {
+      if (motion === 0) {
+        return n >= 3
+          ? "决策：几乎不动 → 优先时域。看右边：沙子淡、边还在。"
+          : "决策：静止，但 N=1 时域没借到邻居，只剩空域在干活。";
+      }
+      if (motion <= 2) {
+        return "决策：轻移 → 时域开始发虚。可缩短 N，或准备对齐（第 5 篇）。";
+      }
+      return "决策：在动 → 别硬平均！拖影已经压过收益；改空域或先对齐。";
+    }
+
+    function render() {
+      const motion = Number(motionEl.value);
+      const n = Number(nEl.value);
+      const sigma = Number(sigmaEl.value);
+      motionOut.textContent = String(motion);
+      nOut.textContent = String(n);
+      sigmaOut.textContent = sigma.toFixed(2);
+
+      const rng = mulberry32(seed);
+      const mid = Math.floor(n / 2);
+      const baseX = Math.round(W / 2 - 7 - mid * motion);
+      const noisies = [];
+      let cleanMid = null;
+      for (let t = 0; t < n; t++) {
+        const clean = makeClean(baseX + t * motion);
+        if (t === mid) cleanMid = clean;
+        noisies.push(addNoise(clean, sigma, rng));
+      }
+      if (n === 1) cleanMid = makeClean(baseX);
+
+      const spa = spatialBox(noisies[mid], 2);
+      const tmp = temporalMean(noisies);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const scale = 2;
+      const gap = 24;
+      const panelW = W * scale;
+      const y0 = 36;
+      const x0 = 28;
+      drawPanel(cleanMid, x0, y0, scale, "干净当前帧", null);
+      drawPanel(noisies[mid], x0 + panelW + gap, y0, scale, "含噪当前帧", {
+        text: "σ = " + sigma.toFixed(2),
+        color: MUTED,
+      });
+      drawPanel(spa, x0 + 2 * (panelW + gap), y0, scale, "空域均值", {
+        text: motion === 0 ? "易糊边" : "边糊，无拖影",
+        color: TEAL,
+      });
+      drawPanel(tmp, x0 + 3 * (panelW + gap), y0, scale, "时域平均 N=" + n, {
+        text: motion === 0 ? "静止更赚" : "未对齐 → 拖影",
+        color: motion === 0 ? TEAL : WAVE,
+      });
+
+      // footer strip
+      ctx.fillStyle = INK;
+      ctx.font = "13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+      const msg = advice(motion, n);
+      readout.textContent = msg;
+      ctx.fillStyle = motion >= 3 ? WAVE : TEAL;
+      ctx.fillText("运动 " + motion + " px/帧  ·  " + (motion === 0 ? "静止" : "有位移"), 28, 330);
+    }
+
+    motionEl.addEventListener("input", render);
+    nEl.addEventListener("input", render);
+    sigmaEl.addEventListener("input", render);
+
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = btn.getAttribute("data-preset");
+        if (p === "still") {
+          motionEl.value = "0";
+          nEl.value = "5";
+          sigmaEl.value = "0.12";
+        } else if (p === "mild") {
+          motionEl.value = "2";
+          nEl.value = "5";
+          sigmaEl.value = "0.12";
+        } else if (p === "fast") {
+          motionEl.value = "7";
+          nEl.value = "5";
+          sigmaEl.value = "0.12";
+        } else if (p === "spa") {
+          motionEl.value = "0";
+          nEl.value = "1";
+          sigmaEl.value = "0.12";
+        }
+        seed = (seed + 17) % 100000;
+        render();
+      });
+    });
+
+    render();
+  })();
+  </script>
+</body>
+</html>

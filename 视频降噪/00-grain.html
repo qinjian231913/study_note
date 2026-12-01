@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 0 篇 · 沙子、雪花、色斑：视频噪声长什么样</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        视频降噪 · 去沙留纹
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="index.html">上一篇</a>
+        <a href="00-grain.html" aria-current="page">第 0 篇</a>
+        <a href="01-noise-model.html">第 1 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 0 篇 · 先认长相 · 约 40 分钟</p>
+    <h1>沙子、雪花、色斑：视频噪声长什么样</h1>
+    <p class="lede">夜景一开高 ISO，画面像撒了一层细沙；暗角发花，偶尔还冒红青小点；再经压缩，有时整块整块地脏。你想抹掉沙子，又怕把睫毛、窗格、布料纹理一起抹成粥。这一篇先不算 σ、也不进滤波器。先把噪声的<strong>长相</strong>认熟，把「想抹沙、怕抹纹」钉成肌肉记忆。</p>
+    <div class="meta">
+      <span class="pill">先读：会打开网页就行</span>
+      <span class="pill">下一篇：噪声模型与 σ</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#phenomenon">现象：夜景、暗部、压缩后的脏</a></li>
+        <li><a href="#names">白话：沙子、雪花、色斑、块噪</a></li>
+        <li><a href="#figures">三张图：长相、暗部、取舍</a></li>
+        <li><a href="#formula">极简一句话：看见的 ≈ 真东西 + 乱跳</a></li>
+        <li><a href="#try">交互：拧沙子，再拧「糊掉式降噪」</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="phenomenon">现象：夜景、暗部、压缩后的脏</h2>
+    <p>先回忆几件几乎人人都撞过的小事。不用专业相机，手机夜景或监控回放就够。</p>
+    <ul>
+      <li>走廊灯很暗，你把 ISO 拧高（或手机自动拉高感光度）。人脸能看清了，墙和地面却像撒了一层细沙，还在画面里微微乱跳。</li>
+      <li>同一帧里，路灯附近相对干净；阴影里的树、墙角却「发花」——不是颜色调坏了，是暗处信号弱，随机扰动相对更扎眼。</li>
+      <li>录像传到网上，或反复转码。有时脏不再是细沙，而变成一块一块的：方格边界发糊、发灰，像马赛克边缘没洗干净——这往往是<strong>压缩</strong>留下的块状痕迹，和传感器噪声叠在一起更难看。</li>
+      <li>你打开「降噪」滑块往右拧。沙子确实少了，可是头发丝、字幕边缘、砖缝也一起软了；再狠一点，整幅像蒙了一层塑料膜，还可能一闪一闪地「呼吸」。</li>
+    </ul>
+    <p>所以降噪从第一天就不是「越平滑越好」。你真正要的是：<strong>沙子下去，纹还在</strong>。本专题后面所有空域、时域、块匹配，都在围着这句打转。</p>
+    <div class="callout note">
+      <p>本篇还不讲高斯公式、也不讲双边滤波。先只建立感觉：噪声有几种常见长相；暗部往往更脏；用力抹沙容易伤纹。下一篇才把「观测 = 干净 + 噪声」写成尺子。</p>
+    </div>
+
+    <h2 id="names">白话：沙子、雪花、色斑、块噪</h2>
+    <p>生活里我们说「画面好噪」，其实常常把好几样东西揉在一个词里。先拆开叫名字，后面才好对症。</p>
+    <ul>
+      <li><strong>沙子（亮度噪 / 颗粒）</strong>：灰度上上下下乱跳，像旧胶片或沙滩。亮暗都可能有，但高 ISO、暗部常常更明显。教学里后面会用「加性高斯白噪声」当尺子来模拟它——本篇你只要认得「像沙」。</li>
+      <li><strong>雪花 / 色斑（色度噪）</strong>：不只是灰沙，还会冒出红、青、紫的小点，尤其在暗角。像彩色的雪花落在画面上。人眼对这类色脏往往更烦。</li>
+      <li><strong>块状噪（压缩相关）</strong>：不是均匀细沙，而是按方块变脏、边界发硬或发糊。码率拧太低、多次转码时常见。它和技术上的「传感器噪声」不是同一种来源，但观众眼里都叫「脏」。</li>
+    </ul>
+    <p>再用一个类比钉住。<strong>真细节</strong>像墙上的砖缝、睫毛、窗格——它们有形状、有规律，前后帧往往还对得上。<strong>噪声</strong>像风吹来的沙——没有固定形状，这一帧和下一帧乱跳的位置还不一样。降噪想吹走沙，又怕把砖缝的泥灰一起刮掉。</p>
+    <p>视频比单张照片多一根时间轴：沙子会「闪」。有时单帧看还好，一播放就觉得整幅在沸腾。这既是难受之处，也是后面时域方法的机会——因为真纹往往更稳，沙更爱乱跳。本篇先认长相，第 2、4 篇再讲怎么借时间轴。</p>
+
+    <h2 id="figures">三张图：长相、暗部、取舍</h2>
+    <p>先并排看三种常见「脏法」。左是细沙，中是暗部色斑，右是块状脏。它们可以同时出现在真实片子里；这里拆开，方便认脸。</p>
+    <figure>
+      <img src="assets/figures/ch00_three_looks.png" alt="三种噪声示意：亮度沙、色度斑、压缩块噪">
+      <figcaption>图 0-1　左：沙子般的亮度噪。中：暗部红青色斑（雪花感）。右：按块变脏的压缩痕迹。都是教学合成，用来练眼，不是某一台相机的实测。</figcaption>
+    </figure>
+    <p>再看夜景高 ISO 的典型分布：不是整幅均匀撒沙，往往是<strong>暗侧先发花</strong>，亮侧相对干净。</p>
+    <figure>
+      <img src="assets/figures/ch00_dark_bloom.png" alt="左暗右亮：暗部噪声更明显的对比">
+      <figcaption>图 0-2　左：理想干净渐变。右：同样纹理加上「越暗 σ 越大」的示意噪声。路灯侧还算干净，阴影侧先糊成花——这就是你夜景里常骂的「暗部发花」。</figcaption>
+    </figure>
+    <p>最后钉住本专题的核心矛盾：去沙 vs 留纹。</p>
+    <figure>
+      <img src="assets/figures/ch00_sand_vs_edge.png" alt="干净、有噪、糊掉式降噪三列对比">
+      <figcaption>图 0-3　左：干净参考，竖条纹清楚。中：加了沙子。右：用「使劲糊」假装降噪——沙少了，竖条（像睫毛 / 窗格）也糊了。后面篇章要学的，就是少付这种代价。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>先记住三句。噪声有多种长相：沙、色斑、块。暗部常常更脏。降噪旋钮往右，沙和纹可能一起少——好方法要尽量只动沙。</p>
+    </div>
+
+    <h2 id="formula">极简一句话：看见的 ≈ 真东西 + 乱跳</h2>
+    <p>本篇几乎不推公式。只留一句好记的话，好让你后面接第 1 篇不慌。</p>
+    <p class="formula">你看见的 ≈ 真实细节 + 随机乱跳</p>
+    <p>白话：屏幕上每个像素，不完全等于「世界本来的样子」。上面还叠了一层东摇西晃的扰动。扰动强，你就觉得沙多；扰动弱，就干净。</p>
+    <p>若硬要写成符号预习（可先跳过）：</p>
+    <p class="formula">观测 ≈ 干净信号 + 噪声</p>
+    <p>白话：下一篇会把「噪声」用 σ 量有多大，并默认用高斯白噪声当教学尺子。今天你只要会说：脏 = 真东西上面多了一层不听话的沙。</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>你看见的词</th>
+            <th>大概指什么</th>
+            <th>先怎么记</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>沙子 / 颗粒</td>
+            <td>亮度乱跳</td>
+            <td>像撒了细沙，高 ISO 常见</td>
+          </tr>
+          <tr>
+            <td>雪花 / 色斑</td>
+            <td>彩色小点</td>
+            <td>暗部红青紫，更刺眼</td>
+          </tr>
+          <tr>
+            <td>块噪</td>
+            <td>按方块脏</td>
+            <td>压缩拧太狠时常见</td>
+          </tr>
+          <tr>
+            <td>发花</td>
+            <td>暗部细节被沙淹没</td>
+            <td>不是调色坏了，是信噪差</td>
+          </tr>
+          <tr>
+            <td>糊成粥</td>
+            <td>降噪过猛伤纹</td>
+            <td>沙没了，睫毛也没了</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="try">交互：拧沙子，再拧「糊掉式降噪」</h2>
+    <p>下面画布左边是「干净示意」（渐变 + 竖条纹理），右边是「加噪之后」，可选再叠一层极简模糊，假装「糊掉式降噪」。</p>
+    <p>先把「噪声强度」往右拖：看沙子怎么爬上来，竖条还在不在。再把「糊掉半径」往右拖：沙会变少，但竖条也会软——这就是图 0-3 的动手版。读数区会用白话告诉你，现在沙多不多、纹糊不糊。</p>
+    <div class="playground">
+      <canvas id="grain-demo" class="demo stack" width="820" height="400" aria-label="拖动噪声强度与模糊半径，观察去沙与留纹的取舍"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="clean" id="btn-clean">几乎干净</button>
+        <button type="button" data-preset="night" id="btn-night">夜景高 ISO</button>
+        <button type="button" data-preset="over" id="btn-over">降噪过猛</button>
+      </div>
+      <div class="controls">
+        <label for="sigma-range">噪声强度 σ</label>
+        <input id="sigma-range" type="range" min="0" max="25" step="1" value="8">
+        <output id="sigma-out" for="sigma-range">0.08</output>
+      </div>
+      <div class="controls">
+        <label for="blur-range">糊掉半径</label>
+        <input id="blur-range" type="range" min="0" max="6" step="1" value="0">
+        <output id="blur-out" for="blur-range">0</output>
+      </div>
+      <div class="controls">
+        <label for="dark-boost">暗部更脏</label>
+        <input id="dark-boost" type="range" min="0" max="100" step="5" value="60">
+        <output id="dark-out" for="dark-boost">60%</output>
+      </div>
+      <p class="readout" id="grain-readout" aria-live="polite"></p>
+    </div>
+    <p>提醒：网页里的「糊」只是盒式平均，故意很笨，用来演示代价，不是好的降噪算法。真正保边的方法从第 3 篇开始学。你的显示器亮度、缩放也会改变观感——以「相对差别」为准即可。</p>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 视频降噪
+set MPLCONFIGDIR=%TEMP%\mpl-cache
+python code/ch00_grain.py</code></pre>
+      <p>在「视频降噪」文件夹里运行。会重画课文图 <code>ch00_three_looks.png</code>、<code>ch00_dark_bloom.png</code>、<code>ch00_sand_vs_edge.png</code>，以及你的 <code>ch00_my_noise.png</code>。结尾打印「自检通过」。若本机有主题内 <code>.venv</code>，把上面的 <code>python</code> 换成 <code>.venv\Scripts\python</code> 即可。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch00_grain.py"><code>code/ch00_grain.py</code></a>，只改文件顶部「改这里」里面的数。课文三张图不会跟着变。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_BLUR = 0</code>，把 <code>MY_SIGMA</code> 改成 <code>0.03</code> 再运行，看 <code>ch00_my_noise.png</code>：沙子应变轻。再改成 <code>0.15</code>，沙子应明显变狠。</li>
+        <li>把 <code>MY_SIGMA = 0.10</code>，<code>MY_BLUR</code> 依次改成 <code>0</code>、<code>1</code>、<code>3</code>。对比右图：半径越大，沙越少，竖条越糊——亲自体会「想抹沙怕抹纹」。</li>
+        <li>试 <code>MY_SIGMA = 0</code>、<code>MY_BLUR = 2</code>。没有沙还去糊，纹会被无伤——说明「降噪」旋钮不是无条件往右拧。</li>
+        <li>改完练习后，把顶部参数恢复成你喜欢的默认值，避免下次打开时一头雾水。</li>
+      </ol>
+      <p>脚本里的 σ 和网页滑块是同一套直觉：相对 0～1 亮度的噪声强度。模糊半径对应「糊掉式」示意，不是后面篇章的双边 / BM3D。</p>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 夜景把 ISO 拉高之后，画面「像撒了沙子」，主要在说哪种脏？</summary>
+      <p>多半是亮度上的随机颗粒（亮度噪）。整幅明暗在微微乱跳，暗处往往更明显。若再冒出红青小点，那是色度噪叠上来了。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 为什么同一帧里，路灯旁边相对干净，墙角阴影却「发花」？</summary>
+      <p>暗部信号弱，随机扰动相对更扎眼（也可以想成「越暗等效噪声越大」的示意）。不是调色把墙角涂花了，而是信噪条件更差。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 压缩很狠时，脏有时变成「一块一块」的，和细沙有什么不同？</summary>
+      <p>细沙是几乎逐像素乱跳；块状脏按方块偏亮偏暗、边界发硬或发糊，常和低码率 / 多次转码有关。来源不同，观感都叫「噪」，处理时要分清。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 「想抹沙、怕抹纹」是什么意思？</summary>
+      <p>降噪想去掉随机沙子，但简单糊掉会把真正的边缘和纹理（睫毛、窗格、砖缝）一起抹软。好方法要尽量只动沙、少动纹。本专题后面都在学怎么少付这种代价。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 本篇那句「你看见的 ≈ 真实细节 + 随机乱跳」想强调什么？</summary>
+      <p>屏幕像素不等于世界本身，上面还叠了扰动。扰动就是噪声。下一篇会用「观测 ≈ 干净 + 噪声」和 σ 把这句话变成可拧的尺子。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>这一篇把噪声的长相和「去沙怕抹纹」钉住了。可是「沙子有多大」怎么说？教学里默认的高斯白噪声是什么意思？下一篇把噪声模型当成尺子拿出来，公式仍然尽量少、旁边必有人话。</p>
+    <p><a href="01-noise-model.html">第 1 篇 · 噪声模型：高斯白噪声先当尺子</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="index.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="01-noise-model.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var PAPER = "#fffdf8";
+      var MUTED = "#5c564c";
+      var GRID = "#e6dccb";
+
+      var canvas = document.getElementById("grain-demo");
+      var sigmaRange = document.getElementById("sigma-range");
+      var blurRange = document.getElementById("blur-range");
+      var darkBoost = document.getElementById("dark-boost");
+      var sigmaOut = document.getElementById("sigma-out");
+      var blurOut = document.getElementById("blur-out");
+      var darkOut = document.getElementById("dark-out");
+      var readout = document.getElementById("grain-readout");
+      var presets = Array.prototype.slice.call(document.querySelectorAll("[data-preset]"));
+
+      var W = 120;
+      var H = 90;
+      var clean = null;
+      var noiseField = null;
+
+      function buildClean() {
+        var arr = new Float32Array(W * H);
+        var x, y, i, v, bars, lamp;
+        for (y = 0; y < H; y++) {
+          for (x = 0; x < W; x++) {
+            i = y * W + x;
+            v = 0.12 + 0.55 * (x / (W - 1));
+            bars = 0.05 * Math.sin(x * 0.55);
+            lamp = 0.35 * Math.exp(-((x - W * 0.78) * (x - W * 0.78) / (2 * 14 * 14) + (y - H * 0.28) * (y - H * 0.28) / (2 * 10 * 10)));
+            arr[i] = Math.max(0, Math.min(1, v + bars + lamp));
+          }
+        }
+        return arr;
+      }
+
+      function buildNoise() {
+        var arr = new Float32Array(W * H);
+        for (var i = 0; i < arr.length; i++) {
+          // Box-Muller
+          var u = Math.max(1e-9, Math.random());
+          var v = Math.random();
+          arr[i] = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+        }
+        return arr;
+      }
+
+      function boxBlur(src, radius) {
+        var r = radius | 0;
+        if (r <= 0) return src;
+        var out = new Float32Array(W * H);
+        var x, y, dx, dy, sx, sy, sum, count, i;
+        for (y = 0; y < H; y++) {
+          for (x = 0; x < W; x++) {
+            sum = 0;
+            count = 0;
+            for (dy = -r; dy <= r; dy++) {
+              sy = y + dy;
+              if (sy < 0 || sy >= H) continue;
+              for (dx = -r; dx <= r; dx++) {
+                sx = x + dx;
+                if (sx < 0 || sx >= W) continue;
+                sum += src[sy * W + sx];
+                count += 1;
+              }
+            }
+            out[y * W + x] = sum / count;
+          }
+        }
+        return out;
+      }
+
+      function gray(v) {
+        var g = Math.round(Math.max(0, Math.min(1, v)) * 255);
+        return "rgb(" + g + "," + g + "," + g + ")";
+      }
+
+      presets.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var key = btn.getAttribute("data-preset");
+          if (key === "clean") {
+            sigmaRange.value = "2";
+            blurRange.value = "0";
+            darkBoost.value = "20";
+          } else if (key === "night") {
+            sigmaRange.value = "10";
+            blurRange.value = "0";
+            darkBoost.value = "70";
+          } else {
+            sigmaRange.value = "12";
+            blurRange.value = "4";
+            darkBoost.value = "50";
+          }
+          draw();
+        });
+      });
+
+      sigmaRange.addEventListener("input", draw);
+      blurRange.addEventListener("input", draw);
+      darkBoost.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 400;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        var radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      function drawPanel(ctx, x0, y0, pw, ph, data, title, stroke) {
+        roundRect(ctx, x0, y0, pw, ph, 12);
+        ctx.fillStyle = PAPER;
+        ctx.fill();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        var pad = 14;
+        var top = 34;
+        var bottom = 28;
+        var plotX = x0 + pad;
+        var plotY = y0 + top;
+        var plotW = pw - pad * 2;
+        var plotH = ph - top - bottom;
+        var cellW = plotW / W;
+        var cellH = plotH / H;
+        var x, y, v;
+        for (y = 0; y < H; y++) {
+          for (x = 0; x < W; x++) {
+            v = data[y * W + x];
+            ctx.fillStyle = gray(v);
+            ctx.fillRect(plotX + x * cellW, plotY + y * cellH, cellW + 0.5, cellH + 0.5);
+          }
+        }
+        ctx.strokeStyle = GRID;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(plotX, plotY, plotW, plotH);
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText(title, x0 + pw / 2, y0 + 10);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.fillText("暗 ← → 亮，竖条是「纹」", x0 + pw / 2, y0 + ph - 18);
+      }
+
+      function draw() {
+        if (!clean) clean = buildClean();
+        if (!noiseField) noiseField = buildNoise();
+
+        var sigma = Number(sigmaRange.value) / 100;
+        var blur = Number(blurRange.value);
+        var darkAmt = Number(darkBoost.value) / 100;
+        sigmaOut.textContent = sigma.toFixed(2);
+        blurOut.textContent = String(blur);
+        darkOut.textContent = Math.round(darkAmt * 100) + "%";
+
+        presets.forEach(function (btn) {
+          var key = btn.getAttribute("data-preset");
+          var active =
+            (key === "clean" && Number(sigmaRange.value) === 2 && blur === 0 && Number(darkBoost.value) === 20) ||
+            (key === "night" && Number(sigmaRange.value) === 10 && blur === 0 && Number(darkBoost.value) === 70) ||
+            (key === "over" && Number(sigmaRange.value) === 12 && blur === 4 && Number(darkBoost.value) === 50);
+          btn.classList.toggle("primary", active);
+        });
+
+        var noisy = new Float32Array(W * H);
+        var i, base, localSigma, v;
+        for (i = 0; i < clean.length; i++) {
+          base = clean[i];
+          localSigma = sigma * (1 + darkAmt * (1 - base) * 1.8);
+          v = base + noiseField[i] * localSigma;
+          noisy[i] = Math.max(0, Math.min(1, v));
+        }
+        var shown = boxBlur(noisy, blur);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var margin = 12;
+        var gap = 14;
+        var panelW = Math.floor((S.width - margin * 2 - gap) / 2);
+        var panelH = S.height - margin * 2;
+
+        drawPanel(ctx, margin, margin, panelW, panelH, clean, "干净示意", TEAL);
+        drawPanel(
+          ctx,
+          margin + panelW + gap,
+          margin,
+          panelW,
+          panelH,
+          shown,
+          blur > 0 ? "加噪后再糊" : "加噪之后",
+          WAVE
+        );
+
+        var sand = 0;
+        var edgeClean = 0;
+        var edgeShown = 0;
+        var count = 0;
+        for (var y = 0; y < H; y++) {
+          for (var x = 1; x < W; x++) {
+            i = y * W + x;
+            sand += Math.abs(noisy[i] - clean[i]);
+            edgeClean += Math.abs(clean[i] - clean[i - 1]);
+            edgeShown += Math.abs(shown[i] - shown[i - 1]);
+            count += 1;
+          }
+        }
+        sand /= count;
+        var edgeKeep = edgeClean > 1e-6 ? edgeShown / edgeClean : 1;
+
+        var msg = "σ≈" + sigma.toFixed(2) + "，糊掉半径 " + blur + "。";
+        if (sigma < 0.03 && blur === 0) {
+          msg += "几乎干净：右边应接近左边，竖条清楚。";
+        } else if (blur === 0) {
+          msg +=
+            "平均绝对沙量约 " +
+            sand.toFixed(3) +
+            "。暗部更脏=" +
+            Math.round(darkAmt * 100) +
+            "% 时，左侧阴影应比右侧亮处更躁。";
+        } else {
+          msg +=
+            "糊完后边缘能量大约剩原来的 " +
+            Math.round(edgeKeep * 100) +
+            "%。数字越小，纹被抹得越狠——沙少了，睫毛也可能少了。";
+        }
+        readout.textContent = msg;
+      }
+
+      draw();
+    })();
+  </script>
+</body>
+</html>

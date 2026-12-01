@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 3 篇 · 空域入门：模糊、双边、非局部均值</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        视频降噪 · 去沙留纹
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="02-spatial-temporal.html">第 2 篇</a>
+        <a href="03-spatial-filters.html" aria-current="page">第 3 篇</a>
+        <a href="04-temporal-avg.html">第 4 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 3 篇 · 空域工具箱 · 约 50 分钟</p>
+    <h1>空域入门：模糊、双边、非局部均值</h1>
+    <p class="lede">上一篇认清了「空域刷」：只在当前这一帧里向邻居借颜色。这一篇打开工具箱——均值和高斯会糊边；双边加一道「亮度像不像」的门，能保边；非局部均值更进一步，到整张图里找相似小块再平均。这三步，正是后面 BM3D「分组 → 联合滤波」的直觉地基。</p>
+    <div class="meta">
+      <span class="pill">先读：第 2 篇 · 两把刷子</span>
+      <span class="pill">下一篇：时域平均</span>
+      <span class="pill">均值 · 双边 · 非局部</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：抹沙时，边也跟着跑</a></li>
+        <li><a href="#mean">均值与高斯：一律平均</a></li>
+        <li><a href="#bilateral">双边：近且像，才有投票权</a></li>
+        <li><a href="#nlm">非局部均值：找相似再平均</a></li>
+        <li><a href="#ladder">台阶：从邻域走到 BM3D</a></li>
+        <li><a href="#formula">公式（配人话）</a></li>
+        <li><a href="#try">交互：四种刷子同台</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：抹沙时，边也跟着跑</h2>
+    <p>夜景一帧里，墙面是「差不多一样亮」的大片区域，沙子在上面乱跳；门框、文字、睫毛却是<strong>亮度突然一跳</strong>的地方。噪声和边缘，在频率感觉上都偏「尖」、偏「碎」——如果你手里只有一把「把周围糊一糊」的刷子，沙子下去了，边缘也一起被抹成灰带。</p>
+    <p>生活类比：白板上用粉笔写了细字，又落了一层粉笔灰。你拿湿抹布横着一抹：灰没了，字也糊了。想「去灰留字」，抹布就得更聪明——只擦灰，别把笔画两侧搅在一起。</p>
+    <div class="callout note">
+      <p>本篇只谈<strong>空域</strong>（单帧）。时域平均、对齐融合留给第 4–5 篇；BM3D 完整三步留给第 6 篇。这里先把「谁有资格当邻居」讲透。</p>
+    </div>
+
+    <h2 id="mean">均值与高斯：一律平均</h2>
+    <p><strong>均值滤波</strong>（也叫盒式滤波）：在中心像素周围画一个正方形窗口（3×3、5×5、9×9……），把窗口里所有像素的亮度<strong>加起来除以个数</strong>，当作新的中心值。</p>
+    <p>噪声忽高忽低，平均后往中间靠——沙子淡了。可是竖边两侧一边暗、一边亮，窗口一旦跨过边界，暗和亮被搅成灰——这就是<strong>糊边</strong>。</p>
+    <p><strong>高斯滤波</strong>稍客气一点：离中心越近的邻居，权重越大；远处权重变小。过渡更圆滑，看起来「自然」一点。但它仍然<strong>只看距离、不看像不像</strong>——跨边的亮像素照样有投票权，边还是会被抹。</p>
+    <figure>
+      <img src="assets/figures/ch03_blur_smear.png" alt="干净、含噪、均值糊边、高斯糊边四联图">
+      <figcaption>图 3-1　同一张合成图。均值与高斯都能去沙，但竖边都糊成灰带，左下角小棋盘也糊掉了。口诀：朴素平滑 = 去沙容易，护边很难。</figcaption>
+    </figure>
+    <p>先记住它们的性格：</p>
+    <ul>
+      <li><strong>快、好懂</strong>：工程上常当预览或粗处理；</li>
+      <li><strong>核越大，沙越少，边越糊</strong>：旋钮只有「糊多少」；</li>
+      <li><strong>不会造拖影</strong>：因为没碰前后帧——但会造「粥」。</li>
+    </ul>
+
+    <h2 id="bilateral">双边：近且像，才有投票权</h2>
+    <p>双边滤波（bilateral）给邻居设了<strong>两道门</strong>：</p>
+    <ol>
+      <li><strong>空间门</strong>：离中心太远？权重变小（和普通高斯一样）；</li>
+      <li><strong>光度门</strong>：亮度和中心差太多？权重也变小——哪怕它就在旁边。</li>
+    </ol>
+    <p>站在竖边的暗侧：同侧邻居「近又像」→ 可以一起平均去沙；跨过边界的亮邻居「近但不像」→ 投票权被压掉。于是平坦区沙子被抹，边缘两侧互不搅——这就是<strong>保边</strong>。</p>
+    <figure>
+      <img src="assets/figures/ch03_bilateral_idea.png" alt="双边两道门示意，以及均值糊边与双边保边对照">
+      <figcaption>图 3-2　左：两道门——近 + 像才过。右上均值把边抹灰；右下双边在相近强度下边还利。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>类比：班级投票选班长。普通均值 = 周围一圈人不论认不认识都算一票。双边 = 既要坐得近，又要「立场像你」——对面阵营即使邻座，也不给你乱投票。</p>
+    </div>
+    <p>旋钮直觉（不必背公式符号）：</p>
+    <ul>
+      <li>空间 σ / 直径变大 → 愿意看更远的邻居；</li>
+      <li>光度 σ 变大 → 「像不像」更宽容，保边变弱，开始有点像普通模糊；</li>
+      <li>光度 σ 太小 → 几乎谁都不像，降噪变弱，沙子还在。</li>
+    </ul>
+
+    <h2 id="nlm">非局部均值：找相似再平均</h2>
+    <p>双边还是「<strong>局部</strong>」的：邻居必须住在附近。可是墙上的砖纹、布料的织纹，往往在画面别的角落也重复出现——那些<strong>长得像的小块</strong>，其实是更好的去沙伙伴。</p>
+    <p><strong>非局部均值</strong>（Non-Local Means，NLM）的想法：</p>
+    <ol>
+      <li>以当前小块为「参考块」；</li>
+      <li>在更大的搜索窗（甚至整张图）里找其他小块；</li>
+      <li>块与块越像，权重越大；</li>
+      <li>按权重把这些块的中心像素平均起来。</li>
+    </ol>
+    <p>「非局部」不是说完全不管远近，而是说：<strong>资格首先看像不像，不强迫必须紧挨着</strong>。重复纹理可以互相帮忙；平坦区也能找到很多「差不多的灰」一起冲淡噪声。</p>
+    <figure>
+      <img src="assets/figures/ch03_nlm_search.png" alt="非局部在整图找相似块的示意与结果">
+      <figcaption>图 3-3　左：参考块向远处相似块借票；不像的块权重≈0。右：滤波后平坦更净，重复小纹理有机会被保住。</figcaption>
+    </figure>
+    <p>OpenCV 里常用参数 <code>h</code>（相对 0–255 灰度）。经验口感：</p>
+    <ul>
+      <li><code>h</code> 太小：几乎谁都不够像，图几乎不动；</li>
+      <li><code>h</code> 合适：沙下去，边和重复纹还在；</li>
+      <li><code>h</code> 太大：不像的也被拉进来，细纹开始糊——又回到「抹布太湿」。</li>
+    </ul>
+    <p>对本专题默认 σ≈0.12（约 30 灰阶），脚本里 <code>h</code> 常先试 <strong>20–30</strong>。以你眼睛为准，数字只是起点。</p>
+    <figure>
+      <img src="assets/figures/ch03_four_way.png" alt="含噪、均值、双边、非局部四联对比带读数">
+      <figcaption>图 3-4　同一张含噪图。看两个粗指标：平坦区 σ 越小沙越少；边峰越大边越利。均值平坦最干净但边峰崩掉；双边护边；非局部往往两边都更讨喜。</figcaption>
+    </figure>
+
+    <h2 id="ladder">台阶：从邻域走到 BM3D</h2>
+    <p>把本篇三把刷子排成台阶，你会看见第 6 篇的入口：</p>
+    <figure>
+      <img src="assets/figures/ch03_to_bm3d.png" alt="均值到双边到非局部再到BM3D的台阶图">
+      <figcaption>图 3-5　均值 / 高斯 → 双边 → 非局部 → BM3D 家族。每一步都在重新回答：「谁有资格当邻居？」</figcaption>
+    </figure>
+    <p>BM3D 会多做一件事：不只加权平均，还把相似块<strong>叠成一摞（三维堆）</strong>，在堆里做联合滤波，再拆开叠回原图。本篇只要记住：非局部已经在「找相似」；BM3D = 找相似 + 捆起来一起滤。细节第 6 篇再展开。</p>
+
+    <h2 id="formula">公式（配人话）</h2>
+    <p>观测仍用第 1 篇的 AWGN：</p>
+    <p class="formula">I = I<sub>0</sub> + n，　n ∼ 𝒩(0, σ²)</p>
+    <p>白话：看见的 = 干净的 + 沙子。</p>
+    <p>均值（窗口 Ω 里一视同仁）：</p>
+    <p class="formula">Î(x) = (1/|Ω|) Σ<sub>y∈Ω</sub> I(y)</p>
+    <p>白话：周围一圈加起来除以个数。不管像不像。</p>
+    <p>双边（空间权重 × 光度权重）：</p>
+    <p class="formula">Î(x) = (1/Z) Σ<sub>y</sub> G<sub>s</sub>(‖x−y‖) · G<sub>r</sub>(|I(x)−I(y)|) · I(y)</p>
+    <p>白话：G<sub>s</sub> 管「远近」，G<sub>r</sub> 管「亮差」。两道门都过，票才算数。Z 只是归一化，让权重加起来为 1。</p>
+    <p>非局部均值（用小块相似度当权重）：</p>
+    <p class="formula">Î(x) = (1/Z) Σ<sub>y</sub> w(x, y) · I(y)，　w ∝ exp(−‖P<sub>x</sub>−P<sub>y</sub>‖² / h²)</p>
+    <p>白话：P<sub>x</sub>、P<sub>y</sub> 是以 x、y 为中心的小块。块越像，w 越大。h 越大越宽容。</p>
+    <p class="formula">邻居资格：距离 → 亮度 → 块相似 →（下篇以后）时间与运动</p>
+    <p>白话：空域工具箱一步步收紧「谁能投票」。视频里还会加上时间邻居——那是第 4 篇起的事。</p>
+
+    <h2 id="try">交互：四种刷子同台</h2>
+    <p>下面画布合成「竖边 + 淡纹 + 小棋盘」。你可以拧噪声 σ、均值核、双边光度宽容度、非局部 h，看四种结果并排变化。建议先点「保边示范」，再把双边光度拧到很大——看它如何退化成接近普通模糊。</p>
+    <div class="playground">
+      <canvas id="sf-demo" class="demo stack" width="880" height="420" aria-label="空域四种滤波交互"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="edge">保边示范</button>
+        <button type="button" data-preset="mean">均值大核</button>
+        <button type="button" data-preset="soft">双边变宽容</button>
+        <button type="button" data-preset="nlm">非局部加强</button>
+      </div>
+      <div class="controls">
+        <label for="sigma">噪声 σ</label>
+        <input id="sigma" type="range" min="0.04" max="0.22" step="0.02" value="0.12">
+        <output id="sigma-out" for="sigma">0.12</output>
+        <label for="ksize">均值核边长</label>
+        <input id="ksize" type="range" min="3" max="11" step="2" value="7">
+        <output id="ksize-out" for="ksize">7</output>
+        <label for="bila">双边光度 σ</label>
+        <input id="bila" type="range" min="0.05" max="0.60" step="0.05" value="0.20">
+        <output id="bila-out" for="bila">0.20</output>
+        <label for="nlmh">非局部 h</label>
+        <input id="nlmh" type="range" min="0.05" max="0.45" step="0.05" value="0.20">
+        <output id="nlmh-out" for="nlmh">0.20</output>
+      </div>
+      <p class="readout" id="sf-readout" aria-live="polite">拖动滑块，对比糊边与保边。</p>
+    </div>
+    <p>建议顺序：</p>
+    <ul>
+      <li>「保边示范」：均值糊、双边利、非局部更净。</li>
+      <li>「均值大核」：核拉到 11，灰带更宽——体会「核越大越糊」。</li>
+      <li>「双边变宽容」：光度 σ 很大时，跨边邻居也进门，边开始发灰。</li>
+      <li>「非局部加强」：h 加大，沙更少；再继续加大，细纹也会软。</li>
+    </ul>
+    <p>说明：页面里是教学用的简化实现（小图、小搜索窗），观感贴近思想，数值不必与 OpenCV 逐像素一致。脚本那一套才是 OpenCV 正式接口。</p>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 视频降噪
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch03_spatial_filters.py</code></pre>
+      <p>Windows PowerShell（若本主题尚未建 .venv，可暂时借用邻主题环境）：</p>
+      <pre class="terminal"><code>cd 视频降噪
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+..\3D视频\.venv\Scripts\python.exe code\ch03_spatial_filters.py</code></pre>
+      <p>会重画 <code>ch03_blur_smear.png</code>、<code>ch03_bilateral_idea.png</code>、<code>ch03_nlm_search.png</code>、<code>ch03_four_way.png</code>、<code>ch03_to_bm3d.png</code>，以及你的 <code>ch03_my_filters.png</code>。结尾打印平坦区 / 边峰 / MSE 对比，并输出「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch03_spatial_filters.py"><code>code/ch03_spatial_filters.py</code></a>，只改文件顶部「改这里」里的四个数。课文对照图按固定参数重画，不跟它们走。</p>
+    <figure>
+      <img src="assets/figures/ch03_my_filters.png" alt="改这里默认：六联空域对比">
+      <figcaption>图 3-6　改这里的默认：σ=0.12，均值/高斯核 7，双边直径 9，非局部 h=24。改完再运行，只有这张「我的空域对比」会变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认，确认均值糊边、双边 / 非局部更护边。</li>
+        <li>改 <code>MY_BLUR_K = 11</code>：均值与高斯的灰带应更宽。</li>
+        <li>改 <code>MY_NLM_H = 8</code>：非局部几乎不动——体会「h 太小」。</li>
+        <li>改 <code>MY_NLM_H = 40</code>：沙子更少，细纹开始软——体会「h 太大」。</li>
+        <li>改 <code>MY_SIGMA = 0.20</code>，并把 <code>MY_NLM_H</code> 提到约 35：噪声尺子变了，旋钮也要跟着拧。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 均值滤波为什么容易糊边？高斯能从根本上解决吗？</summary>
+      <p>均值把窗口里所有像素一视同仁地平均；窗口跨过边缘时，亮侧和暗侧被搅成灰带。高斯只是按距离加权，仍然不看「亮得像不像」，跨边像素照样有票——所以能让过渡更圆滑，但不能从根本上保边。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 双边滤波的「两道门」分别管什么？光度门太宽会发生什么？</summary>
+      <p>空间门管远近（太远权重小）；光度门管亮度差（和中心差太多权重小）。光度门太宽（光度 σ 很大）时，跨边的不像邻居也获得大权重，双边会退化成接近普通空间模糊，边重新发灰。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 非局部均值里，「非局部」是什么意思？它和后面 BM3D 的哪一步最像？</summary>
+      <p>资格首先看小块像不像，不强迫邻居必须紧挨着——可以到搜索窗甚至整图里找相似块再加权平均。这和 BM3D 的「分组（找相似块）」一步最像；BM3D 还会把相似块捆成堆做联合滤波再聚合。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. OpenCV 的非局部参数 h 太小 / 太大，画面分别像什么？</summary>
+      <p>太小：几乎谁的块都不够像，结果接近原图，沙子还在。太大：不像的块也被拉进平均，细纹和弱边缘开始糊，像抹布太湿。</p>
+    </details>
+
+    <p>下一篇把刷子换到时间轴：多帧平均为什么能按 1/√N 降沙，以及相机一抖、物体一动时，平均如何变成拖影。</p>
+    <p><a href="04-temporal-avg.html">下一篇：时域平均 · 多帧叠在一起 →</a></p>
+
+    <nav class="crumbs" aria-label="上下篇">
+      <a href="02-spatial-temporal.html">← 第 2 篇 · 空域还是时域</a>
+      <a href="index.html">目录</a>
+      <a href="04-temporal-avg.html">第 4 篇 · 时域平均 →</a>
+    </nav>
+
+    <footer class="site-foot">
+      <p>视频降噪 · 第 3 篇 · 空域滤波入门</p>
+    </footer>
+  </div>
+
+  <script>
+  (function () {
+    const WAVE = "#c24d28";
+    const TEAL = "#0e6b66";
+    const INK = "#1c1915";
+    const MUTED = "#5c564c";
+    const PAPER = "#fffdf8";
+
+    const canvas = document.getElementById("sf-demo");
+    const ctx = canvas.getContext("2d");
+    const sigmaEl = document.getElementById("sigma");
+    const kEl = document.getElementById("ksize");
+    const bilaEl = document.getElementById("bila");
+    const nlmEl = document.getElementById("nlmh");
+    const sigmaOut = document.getElementById("sigma-out");
+    const kOut = document.getElementById("ksize-out");
+    const bilaOut = document.getElementById("bila-out");
+    const nlmOut = document.getElementById("nlmh-out");
+    const readout = document.getElementById("sf-readout");
+
+    const W = 96;
+    const H = 72;
+    let seed = 42;
+
+    function mulberry32(a) {
+      return function () {
+        let t = (a += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function gauss(rng) {
+      let u = 0, v = 0;
+      while (u === 0) u = rng();
+      while (v === 0) v = rng();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function makeClean() {
+      const img = new Float32Array(W * H);
+      const mid = (W / 2) | 0;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let v = x < mid ? 0.28 : 0.78;
+          if (x === mid || x === mid + 1) v = 0.95;
+          if (y === ((H / 5) | 0) || y === (((2 * H) / 5) | 0) || y === (((3 * H) / 5) | 0)) {
+            v = x < mid ? v * 0.7 : Math.min(1, v * 1.12);
+          }
+          // 小棋盘
+          if (y >= H - 28 && y < H - 6 && x >= 6 && x < 28) {
+            const tile = 5;
+            v = (((y / tile) | 0) + ((x / tile) | 0)) % 2 === 0 ? 0.18 : 0.38;
+          }
+          img[y * W + x] = v;
+        }
+      }
+      return img;
+    }
+
+    function addNoise(clean, sigma, rng) {
+      const out = new Float32Array(W * H);
+      for (let i = 0; i < out.length; i++) {
+        out[i] = Math.min(1, Math.max(0, clean[i] + sigma * gauss(rng)));
+      }
+      return out;
+    }
+
+    function at(img, x, y) {
+      x = Math.min(W - 1, Math.max(0, x));
+      y = Math.min(H - 1, Math.max(0, y));
+      return img[y * W + x];
+    }
+
+    function meanBlur(img, k) {
+      const r = (k / 2) | 0;
+      const out = new Float32Array(W * H);
+      const n = k * k;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let s = 0;
+          for (let dy = -r; dy <= r; dy++) {
+            for (let dx = -r; dx <= r; dx++) s += at(img, x + dx, y + dy);
+          }
+          out[y * W + x] = s / n;
+        }
+      }
+      return out;
+    }
+
+    function bilateralFilter(img, radius, sigmaSpace, sigmaRange) {
+      const out = new Float32Array(W * H);
+      const twoSs = 2 * sigmaSpace * sigmaSpace;
+      const twoSr = 2 * sigmaRange * sigmaRange;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const center = img[y * W + x];
+          let wsum = 0;
+          let vsum = 0;
+          for (let dy = -radius; dy <= radius; dy++) {
+            for (let dx = -radius; dx <= radius; dx++) {
+              const yy = y + dy;
+              const xx = x + dx;
+              if (yy < 0 || yy >= H || xx < 0 || xx >= W) continue;
+              const val = img[yy * W + xx];
+              const ws = Math.exp(-(dx * dx + dy * dy) / twoSs);
+              const wr = Math.exp(-((val - center) * (val - center)) / twoSr);
+              const w = ws * wr;
+              wsum += w;
+              vsum += w * val;
+            }
+          }
+          out[y * W + x] = vsum / (wsum || 1);
+        }
+      }
+      return out;
+    }
+
+    function patchDist(img, x0, y0, x1, y1, pr) {
+      let s = 0;
+      let n = 0;
+      for (let dy = -pr; dy <= pr; dy++) {
+        for (let dx = -pr; dx <= pr; dx++) {
+          const a = at(img, x0 + dx, y0 + dy);
+          const b = at(img, x1 + dx, y1 + dy);
+          const d = a - b;
+          s += d * d;
+          n++;
+        }
+      }
+      return s / n;
+    }
+
+    function nlmFilter(img, h, patchR, searchR) {
+      // 教学版：小搜索窗；权重用块均方误差
+      const out = new Float32Array(W * H);
+      const hh = h * h;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let wsum = 0;
+          let vsum = 0;
+          for (let dy = -searchR; dy <= searchR; dy++) {
+            for (let dx = -searchR; dx <= searchR; dx++) {
+              const yy = y + dy;
+              const xx = x + dx;
+              if (yy < 0 || yy >= H || xx < 0 || xx >= W) continue;
+              const dist = patchDist(img, x, y, xx, yy, patchR);
+              const w = Math.exp(-dist / hh);
+              wsum += w;
+              vsum += w * img[yy * W + xx];
+            }
+          }
+          out[y * W + x] = vsum / (wsum || 1);
+        }
+      }
+      return out;
+    }
+
+    function toImageData(img) {
+      const data = ctx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) {
+        const g = Math.round(img[i] * 255);
+        const j = i * 4;
+        data.data[j] = g;
+        data.data[j + 1] = g;
+        data.data[j + 2] = g;
+        data.data[j + 3] = 255;
+      }
+      return data;
+    }
+
+    function edgePeak(img) {
+      const mid = (W / 2) | 0;
+      let peak = 0;
+      for (let y = 8; y < H - 8; y++) {
+        for (let x = mid - 6; x < mid + 6; x++) {
+          const g = Math.abs(at(img, x + 1, y) - at(img, x, y));
+          if (g > peak) peak = g;
+        }
+      }
+      return peak;
+    }
+
+    function flatStd(img) {
+      let s = 0;
+      let s2 = 0;
+      let n = 0;
+      for (let y = 4; y < 14; y++) {
+        for (let x = 8; x < 40; x++) {
+          const v = img[y * W + x];
+          s += v;
+          s2 += v * v;
+          n++;
+        }
+      }
+      const mean = s / n;
+      return Math.sqrt(Math.max(0, s2 / n - mean * mean));
+    }
+
+    function drawPanel(img, dx, dy, scale, title, tip) {
+      const id = toImageData(img);
+      const tmp = document.createElement("canvas");
+      tmp.width = W;
+      tmp.height = H;
+      tmp.getContext("2d").putImageData(id, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(tmp, dx, dy, W * scale, H * scale);
+      ctx.strokeStyle = MUTED;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(dx + 0.5, dy + 0.5, W * scale - 1, H * scale - 1);
+      ctx.fillStyle = INK;
+      ctx.font = "13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+      ctx.fillText(title, dx, dy - 8);
+      if (tip) {
+        ctx.fillStyle = tip.color;
+        ctx.font = "11px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText(tip.text, dx, dy + H * scale + 14);
+      }
+    }
+
+    function render() {
+      const sigma = Number(sigmaEl.value);
+      const k = Number(kEl.value);
+      const bilaSig = Number(bilaEl.value);
+      const nlmH = Number(nlmEl.value);
+      sigmaOut.textContent = sigma.toFixed(2);
+      kOut.textContent = String(k);
+      bilaOut.textContent = bilaSig.toFixed(2);
+      nlmOut.textContent = nlmH.toFixed(2);
+
+      const rng = mulberry32(seed);
+      const clean = makeClean();
+      const noisy = addNoise(clean, sigma, rng);
+      const mean = meanBlur(noisy, k);
+      const bila = bilateralFilter(noisy, 3, 3.0, bilaSig);
+      const nl = nlmFilter(noisy, nlmH, 1, 5);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const scale = 2;
+      const gap = 20;
+      const panelW = W * scale;
+      const y0 = 40;
+      const x0 = 24;
+      const panels = [
+        [noisy, "含噪", MUTED],
+        [mean, "均值 " + k + "×" + k, WAVE],
+        [bila, "双边", TEAL],
+        [nl, "非局部", TEAL],
+      ];
+      panels.forEach((p, i) => {
+        const img = p[0];
+        drawPanel(img, x0 + i * (panelW + gap), y0, scale, p[1], {
+          text: "平坦σ " + flatStd(img).toFixed(3) + "  边峰 " + edgePeak(img).toFixed(3),
+          color: p[2],
+        });
+      });
+
+      const tip =
+        edgePeak(mean) < edgePeak(bila) * 0.55
+          ? "对照：均值边峰掉得厉害；双边 / 非局部更护边。"
+          : "试试加大均值核，或把双边光度 σ 拧大，看边如何变灰。";
+      readout.textContent = tip;
+
+      ctx.fillStyle = INK;
+      ctx.font = "13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+      ctx.fillText(
+        "页面为简化实现 · 正式数字以 Python + OpenCV 脚本为准",
+        24,
+        400
+      );
+    }
+
+    sigmaEl.addEventListener("input", render);
+    kEl.addEventListener("input", render);
+    bilaEl.addEventListener("input", render);
+    nlmEl.addEventListener("input", render);
+
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = btn.getAttribute("data-preset");
+        if (p === "edge") {
+          sigmaEl.value = "0.12";
+          kEl.value = "7";
+          bilaEl.value = "0.20";
+          nlmEl.value = "0.20";
+        } else if (p === "mean") {
+          sigmaEl.value = "0.12";
+          kEl.value = "11";
+          bilaEl.value = "0.20";
+          nlmEl.value = "0.20";
+        } else if (p === "soft") {
+          sigmaEl.value = "0.12";
+          kEl.value = "7";
+          bilaEl.value = "0.55";
+          nlmEl.value = "0.20";
+        } else if (p === "nlm") {
+          sigmaEl.value = "0.12";
+          kEl.value = "7";
+          bilaEl.value = "0.20";
+          nlmEl.value = "0.35";
+        }
+        seed = (seed + 19) % 100000;
+        render();
+      });
+    });
+
+    render();
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 5 篇 · 对齐后再融合：光流帮你找对应点</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        视频降噪 · 去沙留纹
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="04-temporal-avg.html">第 4 篇</a>
+        <a href="05-flow-fuse.html" aria-current="page">第 5 篇</a>
+        <a href="06-bm3d-family.html">第 6 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 5 篇 · 对齐再融合 · 约 55 分钟</p>
+    <h1>对齐后再融合：光流帮你找对应点</h1>
+    <p class="lede">上一篇把多帧叠在一起，静止时沙子按 √N 往下掉；物体一挪，同一坐标就不再是同一点，平均变成拖影。这一篇补上中间那一步：先用光流（教学里用整幅平移 / 块运动示意）把邻帧拧到当前帧，再加权融合。光流怎么算，指向拼接防抖专题；这里只学「对齐再用」。</p>
+    <div class="meta">
+      <span class="pill">先读：第 4 篇 · 时域平均</span>
+      <span class="pill">下一篇：BM3D 家族</span>
+      <span class="pill">warp · 加权 · 遮挡</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：没对齐就平均 = 欢迎拖影</a></li>
+        <li><a href="#idea">白话：先找对应点，再叠在一起</a></li>
+        <li><a href="#pipeline">四步流水线</a></li>
+        <li><a href="#warp">Warp：把邻帧拧到当前</a></li>
+        <li><a href="#formula">公式：对齐后的加权平均</a></li>
+        <li><a href="#fail">遮挡与错误流：假影从哪来</a></li>
+        <li><a href="#weights">权重：谁可信，谁大声</a></li>
+        <li><a href="#try">交互：对齐开关与错流旋钮</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：没对齐就平均 = 欢迎拖影</h2>
+    <p>先回忆第 2、4 篇已经钉死的事实：</p>
+    <ul>
+      <li>完全静止时，多帧同一坐标平均，噪声标准差大约变成 <strong>1/√N</strong>，边缘往往比空域糊得少。</li>
+      <li>竖条每帧往右挪几个像素，你还在同一坐标硬叠——亮条出现在不同的 x 上，平均后拉出一道<strong>拖影 / 鬼影</strong>。</li>
+    </ul>
+    <p>问题不在「平均」本身，而在你平均的对象：你以为在叠「同一个真实点」，其实在叠「已经错位的不同点」。结构错了，再怎么降噪都像在画重影。</p>
+    <div class="callout note">
+      <p>生活类比：把三张合影叠在一起看。人站着不动，叠光很清晰；有人往旁边挪了半步，硬叠就出现半透明残影。解决办法不是放弃叠图，而是<strong>先把人挪回同一位置，再叠</strong>。</p>
+    </div>
+    <p>本篇要学的，就是视频降噪里的「先挪回同一位置」：用运动信息（光流或块运动）把邻帧<strong>warp</strong>到当前帧坐标，然后再融合。</p>
+
+    <h2 id="idea">白话：先找对应点，再叠在一起</h2>
+    <p><strong>光流</strong>四个字，在本专题先记成一句话：</p>
+    <p class="formula">光流 ≈ 「这个像素在下一帧挪到了哪里」的位移向量 (u, v)</p>
+    <p>白话：它不告诉你物体在三维空间怎么飞，只告诉你画面格子上，亮斑 / 边缘 / 纹理往右挪了几个像素、往上挪了几个像素。</p>
+    <p>为什么降噪需要它？因为时域平均想借的是<strong>同一个真实点</strong>在不同时刻的观测。运动一来，同一坐标不再是同一点——光流就是那张「通讯录」，帮你找到对应点。</p>
+    <ul>
+      <li><strong>整幅平移</strong>（本篇脚本默认）：相机轻抖、整幅一起挪时，一个 (u, v) 就能拧整张图。教学最干净。</li>
+      <li><strong>块运动</strong>：把画面切成小块，每块估一个位移。物体局部在动时更贴切。</li>
+      <li><strong>稠密光流</strong>：几乎每个像素一个 (u, v)。更细，也更容易在遮挡、弱纹理处算错。</li>
+    </ul>
+    <div class="callout try">
+      <p>光流的亮度守恒、孔径问题、Lucas-Kanade 等推导，本专题<strong>不展开</strong>。想挖到底，请去 <a href="../视频图片拼接防抖/14-flow-intro.html">拼接与防抖 · 第 14 篇起</a>。这里只要你会用：「估位移 → warp → 再平均」。</p>
+    </div>
+
+    <h2 id="pipeline">四步流水线</h2>
+    <p>把「对齐后再融合」拆成四步，后面交互和脚本都围着这条线转。</p>
+    <figure>
+      <img src="assets/figures/ch05_pipeline.png" alt="四步：取邻帧、估运动、warp、加权融合">
+      <figcaption>图 5-1　教学流水线。① 拿出前中后几帧；② 估每帧相对当前的位移；③ 把邻帧拧到当前坐标；④ 按可信度加权平均。跳过 ②③ 直接平均，就是第 4 篇的拖影坑。</figcaption>
+    </figure>
+    <ol>
+      <li><strong>取邻帧</strong>：通常取当前帧前后各一两帧（N=3 或 5）。帧越多，理想降噪越强，但运动估错的代价也越大。</li>
+      <li><strong>估运动</strong>：光流 / 块匹配 / 甚至「我知道它整幅平移了 6 像素」。输出是位移场。</li>
+      <li><strong>Warp 对齐</strong>：按位移把邻帧采样到当前坐标——像把透明片挪到重合。</li>
+      <li><strong>加权融合</strong>：当前帧最可信；邻帧流越准、越无遮挡，权重越高。不可信就降权，甚至干脆不用。</li>
+    </ol>
+
+    <h2 id="warp">Warp：把邻帧拧到当前</h2>
+    <p>「Warp」听起来玄，其实就是<strong>按位移挪图像</strong>。教学版最简单：整幅水平平移。</p>
+    <p>假设竖条每帧往右走 6 像素。那么：</p>
+    <ul>
+      <li>前一帧的竖条偏左 6 像素 → 要把它<strong>往右拧 6 像素</strong>，才能和当前重合；</li>
+      <li>后一帧的竖条偏右 6 像素 → 要把它<strong>往左拧 6 像素</strong>。</li>
+    </ul>
+    <p>拧完再平均，你叠的才是「同一条竖条」，不是三条错开的影子。</p>
+    <figure>
+      <img src="assets/figures/ch05_warp_idea.png" alt="邻帧竖条偏左，warp 后与当前对齐">
+      <figcaption>图 5-2　左：邻帧（条偏左）。中：当前帧。右：把邻帧按位移拧过来之后，条与当前重合。本专题把这种「整幅平移」当作光流的极简替身。</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/figures/ch05_naive_vs_aligned.png" alt="未对齐拖影 vs 对齐后干净融合">
+      <figcaption>图 5-3　同样 5 帧、同样在动。左下：未对齐硬平均 → 拖影。右下：先对齐再融合 → 沙子淡了，竖条还在。差别只在中间多了「warp」这一步。</figcaption>
+    </figure>
+
+    <h2 id="formula">公式：对齐后的加权平均</h2>
+    <p>观测模型仍用第 1 篇的 AWGN 尺子：</p>
+    <p class="formula">I(x, y, t) = I<sub>0</sub>(x, y, t) + n(x, y, t)</p>
+    <p>白话：看见的 = 干净画面 + 乱跳的沙。</p>
+    <p>未对齐的时域平均（第 4 篇，坐标锁死）：</p>
+    <p class="formula">Î<sub>naive</sub>(x, y, t) = (1/N) Σ<sub>k</sub> I(x, y, t+k)</p>
+    <p>白话：不管物体挪没挪，硬拿同一格子投票——运动时就会拖影。</p>
+    <p>对齐后再融合（本篇）：先把邻帧 warp 到当前，再加权：</p>
+    <p class="formula">Î<sub>fuse</sub>(x, y, t) = Σ<sub>k</sub> w<sub>k</sub>(x, y) · Ĩ<sub>t+k→t</sub>(x, y)　／　Σ<sub>k</sub> w<sub>k</sub>(x, y)</p>
+    <p>白话：</p>
+    <ul>
+      <li>Ĩ<sub>t+k→t</sub> 表示「第 t+k 帧拧到第 t 帧坐标系之后」的那张图；</li>
+      <li>w<sub>k</sub> 是权重：流准、无遮挡 → 大；流错、被挡住 → 小；</li>
+      <li>当前帧 k=0 时，Ĩ 就是自己，权重通常最大。</li>
+    </ul>
+    <p>理想情况下（对齐完美、权重合理、噪声仍大致独立），你又回到了「多观测估同一点」的世界，√N 那套直觉重新有机会生效。对齐一破，公式就不保你。</p>
+    <div class="callout note">
+      <p>教学脚本里，我们用已知的整幅平移当「完美光流」，再用 <code>MY_FLOW_ERROR</code> 故意加偏差模拟「估错了」。真实算法要自己估 (u, v)；本篇重点是<strong>估对了怎么用、估错了会怎样</strong>。</p>
+    </div>
+
+    <h2 id="fail">遮挡与错误流：假影从哪来</h2>
+    <p>对齐不是万能符。两种常见翻车：</p>
+    <p><strong>1. 遮挡（occlusion）</strong></p>
+    <p>前景挡住后景，或物体移开露出新背景：某一帧里的点，在邻帧里<strong>根本没有对应点</strong>。你硬 warp，会把「门框」和「后面的墙」搅在一起，边缘发脏、半透明。</p>
+    <p><strong>2. 错误流场（bad flow）</strong></p>
+    <p>弱纹理、大位移、噪声太强时，光流容易估歪。warp 方向错了，等于主动制造错位——假影往往比「不平均」还刺眼。</p>
+    <figure>
+      <img src="assets/figures/ch05_occlusion_badflow.png" alt="遮挡脏边、错误流假影、降权后减轻">
+      <figcaption>图 5-4　左上：干净当前帧（右侧有固定前景）。右上：流完美但等权融合，遮挡附近仍可能脏。左下：故意把光流偏 8 像素 → 假影。右下：对邻帧降权 → 假影减轻，沙子略多一点（用噪声换结构正确）。</figcaption>
+    </figure>
+    <p>工程口诀先记三句：</p>
+    <ul>
+      <li>流不可信 → <strong>降权或关掉</strong>该邻帧，别硬融；</li>
+      <li>遮挡边界 → 宁可靠当前帧 / 空域，也不要半透明残影；</li>
+      <li>假影比沙子更烦 → 观众对「重影」的容忍度通常低于「一点点颗粒」。</li>
+    </ul>
+
+    <h2 id="weights">权重：谁可信，谁大声</h2>
+    <p>加权不是花架子，是「对齐失败时的保险丝」。</p>
+    <figure>
+      <img src="assets/figures/ch05_weight_bars.png" alt="三种权重策略柱状图">
+      <figcaption>图 5-5　三种教学权重。灰：等权全信。青：离当前越远权越小。橙：怀疑错流时大幅压低邻帧。当前帧（中间）始终最高。</figcaption>
+    </figure>
+    <p>常见做权重的信号（知道名字即可）：</p>
+    <ul>
+      <li><strong>残差</strong>：warp 后与当前帧差很大 → 可能估错或遮挡；</li>
+      <li><strong>前后向一致性</strong>：A→B 再 B→A，对不回来 → 可疑；</li>
+      <li><strong>时间距离</strong>：离当前越远，默认权越小。</li>
+    </ul>
+    <p>极端情况：所有邻帧权都压到接近 0，融合退化成「几乎只用当前帧」——此时你不再赚 √N，但至少不会造假影。这是<strong>有意的保守</strong>，不是算法坏了。</p>
+
+    <h2 id="try">交互：对齐开关与错流旋钮</h2>
+    <p>下面画布合成一条含噪竖条（可加右侧遮挡块）。拧<strong>运动量</strong>、<strong>帧数 N</strong>、<strong>光流误差</strong>，并开关「对齐」。对比四列：干净、含噪、未对齐平均、对齐融合。</p>
+    <div class="playground">
+      <canvas id="ff-demo" class="demo stack" width="860" height="360" aria-label="对齐融合交互"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="still">静止</button>
+        <button type="button" data-preset="align">在动 + 完美对齐</button>
+        <button type="button" data-preset="bad">在动 + 错流</button>
+        <button type="button" data-preset="occ">遮挡场景</button>
+      </div>
+      <div class="controls">
+        <label for="ff-motion">运动（px/帧）</label>
+        <input id="ff-motion" type="range" min="0" max="10" step="1" value="6">
+        <output id="ff-motion-out" for="ff-motion">6</output>
+        <label for="ff-n">帧数 N</label>
+        <input id="ff-n" type="range" min="1" max="9" step="2" value="5">
+        <output id="ff-n-out" for="ff-n">5</output>
+        <label for="ff-sigma">噪声 σ</label>
+        <input id="ff-sigma" type="range" min="0.04" max="0.22" step="0.02" value="0.12">
+        <output id="ff-sigma-out" for="ff-sigma">0.12</output>
+        <label for="ff-err">光流误差（px）</label>
+        <input id="ff-err" type="range" min="0" max="12" step="1" value="0">
+        <output id="ff-err-out" for="ff-err">0</output>
+        <label for="ff-align">启用对齐</label>
+        <input id="ff-align" type="checkbox" checked>
+        <label for="ff-occ">右侧遮挡块</label>
+        <input id="ff-occ" type="checkbox">
+      </div>
+      <p class="readout" id="ff-readout" aria-live="polite">拖动滑块，观察对齐与错流的差别。</p>
+    </div>
+    <p>建议顺序：</p>
+    <ul>
+      <li>点「静止」：对齐开不开几乎一样，都能去沙。</li>
+      <li>点「在动 + 完美对齐」：关掉「启用对齐」看拖影；再打开，拖影应消失。</li>
+      <li>点「在动 + 错流」：对齐开着但误差大 → 假影。把误差拧回 0，假影应消退。</li>
+      <li>点「遮挡场景」：注意右侧固定块附近，等权融合更容易脏——真实系统会在这里降权。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 视频降噪
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch05_flow_fuse.py</code></pre>
+      <p>Windows PowerShell（若本主题尚未建 .venv，可暂时借用邻主题环境）：</p>
+      <pre class="terminal"><code>cd 视频降噪
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+..\3D视频\.venv\Scripts\python.exe code\ch05_flow_fuse.py</code></pre>
+      <p>会重画 <code>ch05_pipeline.png</code>、<code>ch05_warp_idea.png</code>、<code>ch05_naive_vs_aligned.png</code>、<code>ch05_occlusion_badflow.png</code>、<code>ch05_weight_bars.png</code>，以及你的 <code>ch05_my_fuse.png</code>。结尾打印对齐 / 错流的误差对比，并输出「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch05_flow_fuse.py"><code>code/ch05_flow_fuse.py</code></a>，只改文件顶部「改这里」里的参数。课文对照图按固定参数重画，不跟它们走。</p>
+    <figure>
+      <img src="assets/figures/ch05_my_fuse.png" alt="改这里默认：运动对齐融合对比">
+      <figcaption>图 5-6　改这里的默认：运动 6、N=5、σ=0.12、流误差 0、无遮挡。改完再运行，只有这张「我的融合」会变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认，确认「对齐融合」比「未对齐平均」干净、无拖影。</li>
+        <li>改 <code>MY_FLOW_ERROR = 8</code>。对齐列应出现假影——体会「错流比不对齐还可怕」。</li>
+        <li>改回 <code>MY_FLOW_ERROR = 0</code>，再设 <code>MY_OCCLUDE = True</code>。看右侧固定块附近是否发脏。</li>
+        <li>试 <code>MY_MOTION = 0</code>：对齐与未对齐应几乎一样（位移全 0，warp 是空操作）。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 「对齐后再融合」比「直接时域平均」多了哪一步？这一步在解决什么问题？</summary>
+      <p>多了「估运动 + warp」：把邻帧拧到当前帧坐标，让同一真实点叠在一起。解决的是运动导致的错位——避免把不同位置的结构硬平均成拖影。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 本专题里的「光流」先记成什么？细节推导去哪看？</summary>
+      <p>先记成：像素在邻帧挪到了哪里的位移 (u, v)。本专题只讲「对齐再用」，不展开求解；亮度守恒、孔径问题等见「视频图片拼接防抖」专题光流篇章。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 遮挡和错误光流分别会造成什么？权重该怎么反应？</summary>
+      <p>遮挡：邻帧没有真对应点，硬融易在边界出脏边 / 半透明。错误流：warp 方向错了，主动制造假影 / 重影。反应：降低该邻帧权重，甚至退回主要用当前帧，宁可沙多一点，也不要假影。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 为什么说「假影往往比沙子更刺眼」？这和融合策略有何关系？</summary>
+      <p>观众对结构错位（重影、拖影）的容忍度通常低于轻微颗粒。所以策略上：流不可信时要敢于降权 / 弃用邻帧，用一点噪声换结构正确——对齐失败时的保险丝比硬赚 √N 更重要。</p>
+    </details>
+
+    <p>下一篇进入块匹配家族：不只拧整幅平移，还在空域和时间里「找相似块再联合滤波」——BM3D 及其视频扩展。</p>
+    <p><a href="06-bm3d-family.html">下一篇：块匹配家族 · 从 BM3D 到视频 →</a></p>
+
+    <nav class="crumbs" aria-label="上下篇">
+      <a href="04-temporal-avg.html">← 第 4 篇 · 时域平均</a>
+      <a href="index.html">目录</a>
+      <a href="06-bm3d-family.html">第 6 篇 · BM3D 家族 →</a>
+    </nav>
+
+    <footer class="site-foot">
+      <p>视频降噪 · 第 5 篇 · 对齐后再融合</p>
+    </footer>
+  </div>
+
+  <script>
+  (function () {
+    const WAVE = "#c24d28";
+    const TEAL = "#0e6b66";
+    const INK = "#1c1915";
+    const MUTED = "#5c564c";
+    const PAPER = "#fffdf8";
+
+    const canvas = document.getElementById("ff-demo");
+    const ctx = canvas.getContext("2d");
+    const motionEl = document.getElementById("ff-motion");
+    const nEl = document.getElementById("ff-n");
+    const sigmaEl = document.getElementById("ff-sigma");
+    const errEl = document.getElementById("ff-err");
+    const alignEl = document.getElementById("ff-align");
+    const occEl = document.getElementById("ff-occ");
+    const motionOut = document.getElementById("ff-motion-out");
+    const nOut = document.getElementById("ff-n-out");
+    const sigmaOut = document.getElementById("ff-sigma-out");
+    const errOut = document.getElementById("ff-err-out");
+    const readout = document.getElementById("ff-readout");
+
+    const W = 120;
+    const H = 80;
+    let seed = 42;
+
+    function mulberry32(a) {
+      return function () {
+        let t = (a += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function gauss(rng) {
+      let u = 0, v = 0;
+      while (u === 0) u = rng();
+      while (v === 0) v = rng();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function makeClean(barX, occlude) {
+      const img = new Float32Array(W * H);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let v = 0.4;
+          if (y === (H / 5 | 0) || y === ((2 * H) / 5 | 0) || y === ((3 * H) / 5 | 0) || y === ((4 * H) / 5 | 0)) {
+            v *= 0.82;
+          }
+          if (x >= barX && x < barX + 14) v = 0.9;
+          if (occlude) {
+            const ox = W - 28;
+            if (x >= ox && x < ox + 18) v = 0.22;
+            if (x >= ox + 3 && x < ox + 14 && y >= (H / 3 | 0) && y < ((2 * H) / 3 | 0)) v = 0.55;
+          }
+          img[y * W + x] = v;
+        }
+      }
+      return img;
+    }
+
+    function addNoise(clean, sigma, rng) {
+      const out = new Float32Array(W * H);
+      for (let i = 0; i < out.length; i++) {
+        out[i] = Math.min(1, Math.max(0, clean[i] + sigma * gauss(rng)));
+      }
+      return out;
+    }
+
+    function shiftImage(img, dx) {
+      const sx = Math.round(dx);
+      const out = new Float32Array(W * H);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let srcX = x - sx;
+          if (srcX < 0) srcX = 0;
+          if (srcX >= W) srcX = W - 1;
+          out[y * W + x] = img[y * W + srcX];
+        }
+      }
+      return out;
+    }
+
+    function meanFrames(frames) {
+      const out = new Float32Array(W * H);
+      const n = frames.length;
+      for (let i = 0; i < out.length; i++) {
+        let s = 0;
+        for (let t = 0; t < n; t++) s += frames[t][i];
+        out[i] = s / n;
+      }
+      return out;
+    }
+
+    function alignedFuse(frames, shifts, weights) {
+      const n = frames.length;
+      const warped = [];
+      for (let t = 0; t < n; t++) warped.push(shiftImage(frames[t], shifts[t]));
+      const out = new Float32Array(W * H);
+      let wsum = 0;
+      for (let t = 0; t < n; t++) wsum += weights[t];
+      for (let i = 0; i < out.length; i++) {
+        let s = 0;
+        for (let t = 0; t < n; t++) s += weights[t] * warped[t][i];
+        out[i] = s / wsum;
+      }
+      return out;
+    }
+
+    function toImageData(img) {
+      const data = ctx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) {
+        const g = Math.round(img[i] * 255);
+        const j = i * 4;
+        data.data[j] = g;
+        data.data[j + 1] = g;
+        data.data[j + 2] = g;
+        data.data[j + 3] = 255;
+      }
+      return data;
+    }
+
+    function drawPanel(img, dx, dy, scale, title, tip) {
+      const id = toImageData(img);
+      const tmp = document.createElement("canvas");
+      tmp.width = W;
+      tmp.height = H;
+      tmp.getContext("2d").putImageData(id, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(tmp, dx, dy, W * scale, H * scale);
+      ctx.strokeStyle = MUTED;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(dx + 0.5, dy + 0.5, W * scale - 1, H * scale - 1);
+      ctx.fillStyle = INK;
+      ctx.font = "13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+      ctx.fillText(title, dx, dy - 8);
+      if (tip) {
+        ctx.fillStyle = tip.color;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText(tip.text, dx, dy + H * scale + 16);
+      }
+    }
+
+    function advice(motion, align, err, occ) {
+      if (motion === 0) {
+        return "决策：静止 → 对齐几乎无感。普通平均就够赚 √N。";
+      }
+      if (!align) {
+        return "决策：在动且未对齐 → 拖影。打开「启用对齐」对比。";
+      }
+      if (err >= 5) {
+        return "决策：对齐开着但流错了 → 假影。把光流误差拧小，或降权邻帧。";
+      }
+      if (occ) {
+        return "决策：有遮挡 → 即使流准，边界也可能脏。真实系统会在这里降权。";
+      }
+      return "决策：在动 + 对齐成功 → 沙少、边在。这就是本篇要的收益。";
+    }
+
+    function render() {
+      const motion = Number(motionEl.value);
+      const n = Number(nEl.value);
+      const sigma = Number(sigmaEl.value);
+      const flowErr = Number(errEl.value);
+      const doAlign = alignEl.checked;
+      const occlude = occEl.checked;
+
+      motionOut.textContent = String(motion);
+      nOut.textContent = String(n);
+      sigmaOut.textContent = sigma.toFixed(2);
+      errOut.textContent = String(flowErr);
+
+      const rng = mulberry32(seed);
+      const mid = Math.floor(n / 2);
+      const baseX = Math.round(W / 2 - 7 - mid * motion);
+      const noisies = [];
+      const trueDx = [];
+      let cleanMid = null;
+
+      for (let t = 0; t < n; t++) {
+        const clean = makeClean(baseX + t * motion, occlude);
+        if (t === mid) cleanMid = clean;
+        noisies.push(addNoise(clean, sigma, rng));
+        trueDx.push(-(t - mid) * motion);
+      }
+      if (n === 1) cleanMid = makeClean(baseX, occlude);
+
+      const naive = meanFrames(noisies);
+      const shifts = trueDx.map((dx, i) => (i === mid ? 0 : dx + flowErr));
+      const weights = [];
+      for (let i = 0; i < n; i++) {
+        if (i === mid) weights.push(1.0);
+        else weights.push(0.15 + 0.85 * Math.exp(-0.35 * Math.abs(flowErr)));
+      }
+      const fused = doAlign
+        ? alignedFuse(noisies, shifts, weights)
+        : naive;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const scale = 2;
+      const gap = 22;
+      const panelW = W * scale;
+      const y0 = 36;
+      const x0 = 22;
+
+      drawPanel(cleanMid, x0, y0, scale, "干净当前帧", null);
+      drawPanel(noisies[mid], x0 + panelW + gap, y0, scale, "含噪当前帧", {
+        text: "σ = " + sigma.toFixed(2),
+        color: MUTED,
+      });
+      drawPanel(naive, x0 + 2 * (panelW + gap), y0, scale, "未对齐平均", {
+        text: motion === 0 ? "静止也 OK" : "拖影风险",
+        color: motion === 0 ? TEAL : WAVE,
+      });
+      drawPanel(fused, x0 + 3 * (panelW + gap), y0, scale, doAlign ? "对齐融合" : "对齐已关＝未对齐", {
+        text: !doAlign
+          ? "请打开对齐"
+          : flowErr >= 5
+            ? "错流 → 假影"
+            : motion === 0
+              ? "与左列接近"
+              : "对齐成功",
+        color: !doAlign || flowErr >= 5 ? WAVE : TEAL,
+      });
+
+      const msg = advice(motion, doAlign, flowErr, occlude);
+      readout.textContent = msg;
+      ctx.fillStyle = (!doAlign && motion > 0) || flowErr >= 5 ? WAVE : TEAL;
+      ctx.font = "13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+      ctx.fillText(
+        "运动 " + motion + " px/帧  ·  流误差 " + flowErr + "  ·  " + (doAlign ? "对齐开" : "对齐关"),
+        22,
+        330
+      );
+    }
+
+    motionEl.addEventListener("input", render);
+    nEl.addEventListener("input", render);
+    sigmaEl.addEventListener("input", render);
+    errEl.addEventListener("input", render);
+    alignEl.addEventListener("change", render);
+    occEl.addEventListener("change", render);
+
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = btn.getAttribute("data-preset");
+        if (p === "still") {
+          motionEl.value = "0";
+          nEl.value = "5";
+          sigmaEl.value = "0.12";
+          errEl.value = "0";
+          alignEl.checked = true;
+          occEl.checked = false;
+        } else if (p === "align") {
+          motionEl.value = "6";
+          nEl.value = "5";
+          sigmaEl.value = "0.12";
+          errEl.value = "0";
+          alignEl.checked = true;
+          occEl.checked = false;
+        } else if (p === "bad") {
+          motionEl.value = "6";
+          nEl.value = "5";
+          sigmaEl.value = "0.12";
+          errEl.value = "8";
+          alignEl.checked = true;
+          occEl.checked = false;
+        } else if (p === "occ") {
+          motionEl.value = "7";
+          nEl.value = "5";
+          sigmaEl.value = "0.10";
+          errEl.value = "0";
+          alignEl.checked = true;
+          occEl.checked = true;
+        }
+        render();
+      });
+    });
+
+    render();
+  })();
+  </script>
+</body>
+</html>

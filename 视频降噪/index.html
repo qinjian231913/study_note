@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>视频降噪 · 去沙粒别糊成粥</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        视频降噪 · 去沙留纹
+      </a>
+      <nav>
+        <a href="../index.html">总目录</a>
+        <a href="index.html" aria-current="page">目录</a>
+      </nav>
+    </header>
+
+    <p class="kicker">全 12 篇 · 可以按顺序读</p>
+    <h1>视频降噪：把沙粒抹掉，别把睫毛也抹掉</h1>
+    <p class="lede">夜景、高 ISO、弱光监控，画面像撒了一层沙子；用力一糊，沙子没了，边缘也糊了，还可能闪。这一套从噪声从哪来讲起，再分空域 / 时域，讲对齐、块匹配，最后落到工程权衡与动手实验。</p>
+
+    <div class="callout note">
+      <p>当前状态：第 0–11 篇都已写完，可以从第 0 篇读起。</p>
+    </div>
+
+    <h2>这套笔记要算清的事</h2>
+    <p>降噪不是「越平滑越好」。视频比单张照片多一根时间轴：同一点在前后帧还在，噪声却在乱跳——这既是机会（可以多帧一起估），也是坑（运动没对齐就会拖影）。</p>
+    <ul>
+      <li><strong>噪声</strong>：真实亮度上叠的随机扰动。教学里常用高斯白噪声；真实相机还有光子噪声、色度噪声、压缩块噪声。</li>
+      <li><strong>空域降噪</strong>：只看这一帧的邻居。双边滤波、非局部均值、BM3D 一脉。</li>
+      <li><strong>时域 / 空时降噪</strong>：借用前后帧。简单平均、光流对齐后再融合、VBM4D 一类块匹配。</li>
+      <li><strong>代价</strong>：噪声下去了，细节、清晰度、时域闪烁可能一起变。工程要拧旋钮找平衡。</li>
+    </ul>
+    <div class="callout try">
+      <p>和别的专题怎么分工：傅里叶变换专题帮你从频谱看「噪声像高频沙」；拼接与防抖专题里的光流，本专题拿来做「对齐后再平均」。本专题不展开完整光流推导，也不写深度学习训练全流程——深度网络只讲「在干什么」和「和传统方法差在哪」。</p>
+    </div>
+
+    <h2>四条主线</h2>
+    <ol>
+      <li><strong>先认噪声</strong>（第 0–2 篇）：现象、噪声模型、空域 vs 时域。</li>
+      <li><strong>经典滤波</strong>（第 3–5 篇）：空域平滑 → 时域平均与运动 → 光流对齐融合。</li>
+      <li><strong>块匹配与权衡</strong>（第 6–8 篇）：BM3D / 视频扩展、闪烁与糊、怎么评价好坏。</li>
+      <li><strong>落地与动手</strong>（第 9–11 篇）：拍摄/压缩链路、深度方法鸟瞰、交互实验场。</li>
+    </ol>
+
+    <h2>章节卡片</h2>
+    <div class="cards">
+      <a class="card" href="00-grain.html">
+        <span class="pill">第 0 篇 · 约 40 分钟 · 已写</span>
+        <h2>沙子、雪花、色斑：视频噪声长什么样</h2>
+        <p>先看现象：高 ISO 夜景、暗部发花、压缩后的块状噪。建立「想抹沙、怕抹纹」的直觉。</p>
+      </a>
+      <a class="card" href="01-noise-model.html">
+        <span class="pill">第 1 篇 · 约 45 分钟 · 已写</span>
+        <h2>噪声模型：高斯白噪声先当尺子</h2>
+        <p>观测 = 干净信号 + 噪声。σ 是什么意思。光子噪声、色度噪声点到为止，公式以 AWGN 为主。</p>
+      </a>
+      <a class="card" href="02-spatial-temporal.html">
+        <span class="pill">第 2 篇 · 约 45 分钟 · 已写</span>
+        <h2>空域还是时域：两把刷子</h2>
+        <p>只刷这一帧 vs 多刷前后帧。静止场景时域很赚；一动起来就容易拖影——为后面铺坑。</p>
+      </a>
+      <a class="card" href="03-spatial-filters.html">
+        <span class="pill">第 3 篇 · 约 50 分钟 · 已写</span>
+        <h2>空域入门：模糊、双边、非局部均值</h2>
+        <p>均值糊边缘；双边保边；非局部找相似块再平均。为 BM3D 打底，不堆证明。</p>
+      </a>
+      <a class="card" href="04-temporal-avg.html">
+        <span class="pill">第 4 篇 · 约 50 分钟 · 已写</span>
+        <h2>时域平均：多帧叠在一起</h2>
+        <p>√N 降噪直觉。相机一抖、物体一动，平均变拖影。引出「先对齐再平均」。</p>
+      </a>
+      <a class="card" href="05-flow-fuse.html">
+        <span class="pill">第 5 篇 · 约 55 分钟 · 已写</span>
+        <h2>对齐后再融合：光流帮你找对应点</h2>
+        <p>用光流（或块运动）把邻帧拧到当前帧，再加权平均。遮挡、错误流场会造假影——怎么认、怎么躲。</p>
+      </a>
+      <a class="card" href="06-bm3d-family.html">
+        <span class="pill">第 6 篇 · 约 55 分钟 · 已写</span>
+        <h2>块匹配家族：从 BM3D 到视频</h2>
+        <p>找相似块 → 联合滤波 → 叠回去。V-BM3D / VBM4D 在时间维多找邻居。白话流程，不抄论文公式墙。</p>
+      </a>
+      <a class="card" href="07-failure-modes.html">
+        <span class="pill">第 7 篇 · 约 50 分钟 · 已写</span>
+        <h2>糊、闪、拖影：三种翻车对照</h2>
+        <p>强度拧过头会怎样；时域不一致会闪；运动处理失败会拖。旋钮对照表。</p>
+      </a>
+      <a class="card" href="08-metrics.html">
+        <span class="pill">第 8 篇 · 约 50 分钟 · 已写</span>
+        <h2>怎么说「更好」：PSNR 与肉眼</h2>
+        <p>PSNR / 简单误差够教学用；肉眼看边缘、纹理、时域闪烁。指标高不等于好看。</p>
+      </a>
+      <a class="card" href="09-pipeline.html">
+        <span class="pill">第 9 篇 · 约 50 分钟 · 已写</span>
+        <h2>噪声从哪进门：拍摄到压缩</h2>
+        <p>传感器、增益、ISP、二次压缩。降噪放链路哪一段更划算；别和锐化死磕。</p>
+      </a>
+      <a class="card" href="10-deep-overview.html">
+        <span class="pill">第 10 篇 · 约 50 分钟 · 已写</span>
+        <h2>深度视频降噪鸟瞰</h2>
+        <p>多帧进网络、要不要显式光流（如 FastDVDnet 思路）。不训练、不搭环境，只建立选型直觉。</p>
+      </a>
+      <a class="card" href="11-playground.html">
+        <span class="pill">第 11 篇 · 约 50 分钟 · 已写</span>
+        <h2>自己拧：强度、帧数、运动场景</h2>
+        <p>页面滑块 + Python：加噪、空域/时域对比、对齐开关。改顶部参数出「我的」对比图。</p>
+      </a>
+    </div>
+
+    <h2>建议阅读顺序</h2>
+    <ol>
+      <li>第 0–2 篇立住「噪声 + 两把刷子」，再进滤波。</li>
+      <li>只想先动手：第 4、第 5、第 11 篇。</li>
+      <li>关心块匹配与论文名：第 6 篇；工程落点：第 7、第 9 篇。</li>
+    </ol>
+
+    <h2>整套路线与章节简介</h2>
+    <ol class="route">
+      <li id="ch00">
+        <span class="no">第 0 篇</span>
+        <span>
+          <strong><a href="00-grain.html">沙子、雪花、色斑</a></strong>
+          <span class="goal">现象引入。亮度噪、色度噪、压缩噪样例。本篇少公式。</span>
+        </span>
+      </li>
+      <li id="ch01">
+        <span class="no">第 1 篇</span>
+        <span>
+          <strong><a href="01-noise-model.html">噪声模型</a></strong>
+          <span class="goal">I = I₀ + n；σ；AWGN 教学尺子。点到泊松 / 色度 / 压缩，不展开推导。</span>
+        </span>
+      </li>
+      <li id="ch02">
+        <span class="no">第 2 篇</span>
+        <span>
+          <strong><a href="02-spatial-temporal.html">空域 vs 时域</a></strong>
+          <span class="goal">二维邻居 vs 时间邻居。静止赚、运动亏。画一条决策树：先看动不动。</span>
+        </span>
+      </li>
+      <li id="ch03">
+        <span class="no">第 3 篇</span>
+        <span>
+          <strong><a href="03-spatial-filters.html">空域滤波入门</a></strong>
+          <span class="goal">盒式/高斯糊边；双边保边；非局部均值「找相似再平均」。交互拧半径与强度。</span>
+        </span>
+      </li>
+      <li id="ch04">
+        <span class="no">第 4 篇</span>
+        <span>
+          <strong><a href="04-temporal-avg.html">时域平均</a></strong>
+          <span class="goal">N 帧平均噪声约降 √N。演示静止干净、平移拖影。自然引出对齐需求。</span>
+        </span>
+      </li>
+      <li id="ch05">
+        <span class="no">第 5 篇</span>
+        <span>
+          <strong><a href="05-flow-fuse.html">光流对齐融合</a></strong>
+          <span class="goal">邻帧 warp 到当前 → 加权融合。遮挡与错误流的假影。光流细节指向拼接专题，本篇够用即可。</span>
+        </span>
+      </li>
+      <li id="ch06">
+        <span class="no">第 6 篇</span>
+        <span>
+          <strong><a href="06-bm3d-family.html">BM3D 与视频扩展</a></strong>
+          <span class="goal">分组 → 变换域收缩 → 聚合。V-BM3D / VBM4D 在时间维扩搜索。步骤图 + 小实验。</span>
+        </span>
+      </li>
+      <li id="ch07">
+        <span class="no">第 7 篇</span>
+        <span>
+          <strong><a href="07-failure-modes.html">三种翻车</a></strong>
+          <span class="goal">过平滑、时域闪烁、运动拖影。旋钮：强度、时域窗口、运动阈值。对照表。</span>
+        </span>
+      </li>
+      <li id="ch08">
+        <span class="no">第 8 篇</span>
+        <span>
+          <strong><a href="08-metrics.html">评价</a></strong>
+          <span class="goal">PSNR 教学用法；看边缘与闪烁的肉眼清单。合成噪声实验 vs 真实噪声的差别点一句。</span>
+        </span>
+      </li>
+      <li id="ch09">
+        <span class="no">第 9 篇</span>
+        <span>
+          <strong><a href="09-pipeline.html">链路位置</a></strong>
+          <span class="goal">RAW/ISP/成片/二次压缩。降噪与锐化、与码率的关系。工程检查清单。</span>
+        </span>
+      </li>
+      <li id="ch10">
+        <span class="no">第 10 篇</span>
+        <span>
+          <strong><a href="10-deep-overview.html">深度方法鸟瞰</a></strong>
+          <span class="goal">多帧 CNN；显式光流 vs 隐式运动（FastDVDnet 类）。何时值得上、代价是什么。不训练。</span>
+        </span>
+      </li>
+      <li id="ch11">
+        <span class="no">第 11 篇</span>
+        <span>
+          <strong><a href="11-playground.html">自己拧</a></strong>
+          <span class="goal">交互：σ、空域强度、时域帧数、是否对齐。脚本同款参数出对比条。串起四条主线。</span>
+        </span>
+      </li>
+    </ol>
+
+    <footer class="site-foot">
+      <p>第 0–11 篇都可以读。从第 0 篇开始；想先动手看第 4、5、11 篇。</p>
+    </footer>
+  </div>
+</body>
+</html>

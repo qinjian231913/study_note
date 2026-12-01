@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 11 篇 · 自己拧：强度、帧数、运动场景</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        视频降噪 · 去沙留纹
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="10-deep-overview.html">第 10 篇</a>
+        <a href="11-playground.html" aria-current="page">第 11 篇</a>
+        <a href="index.html">目录</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 11 篇 · 收官练习场 · 约 50 分钟</p>
+    <h1>自己拧：强度、帧数、运动场景</h1>
+    <p class="lede">前面十篇把「沙子从哪来」「空域还是时域」「对齐再融合」「块匹配与翻车」「怎么评价」「链路与深度鸟瞰」都钉过了。这一篇不再加新算法，而是把四颗旋钮摆上桌：噪声强度 σ、空域力度、时域帧数 N、对齐开关。拖一拖、改一改脚本顶部参数，亲眼看静止怎么赚、运动怎么亏——当作整套笔记的收官练习场。</p>
+    <div class="meta">
+      <span class="pill">先读：第 10 篇 · 深度鸟瞰</span>
+      <span class="pill">本篇收官 · 可回目录</span>
+      <span class="pill">σ · 空域 · 帧数 · 对齐</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一竖条，四种拧法</a></li>
+        <li><a href="#review">短回顾：四条主线收成一张图</a></li>
+        <li><a href="#knobs">白话：四颗旋钮各管什么</a></li>
+        <li><a href="#still">静止赚 √N，运动硬叠亏拖影</a></li>
+        <li><a href="#align">对齐开关：敢不敢叠运动帧</a></li>
+        <li><a href="#formula">公式（配人话）</a></li>
+        <li><a href="#try">交互：自己拧四颗旋钮</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一竖条，四种拧法</h2>
+    <p>还是那根「教学竖条」：灰底、亮条、细线、左下角棋盘。问四个人怎么去沙，你会听到四种完全不同的拧法：</p>
+    <ul>
+      <li><strong>只加噪不处理</strong>：「沙还在，但边最清楚。」——对照基线。</li>
+      <li><strong>只拧空域强度</strong>：「刷这一帧邻居。」刷狠了，棋盘先没。</li>
+      <li><strong>多帧硬叠</strong>：「借前后帧平均。」静止很赚；一动就拖影。</li>
+      <li><strong>先对齐再平均，再轻轻空域</strong>：「运动场景的正经路。」沙下去，边还在。</li>
+    </ul>
+    <p>生活类比：擦桌子。湿布太用力（空域过强）→ 污渍没了，木纹也没了；多块布叠着擦但没对齐（硬叠）→ 污渍拖出一道道；先把布角对齐再轻轻叠擦（对齐 + 平均）→ 才像回事。</p>
+    <p>本篇要你<strong>自己拧</strong>：σ 控沙有多厚；空域控刷多狠；N 控借几帧；对齐开关控「动起来还敢不敢叠」。</p>
+    <figure>
+      <img src="assets/figures/ch11_knob_compare.png" alt="四列对照：干净、含噪、只空域、时域对齐管线">
+      <figcaption>图 11-1　收官对照：干净 → 含噪 → 只空域 → 时域 N=5 + 对齐。运动 4 px/帧。盯左下角棋盘：糊没糊一眼能看出来。</figcaption>
+    </figure>
+
+    <h2 id="review">短回顾：四条主线收成一张图</h2>
+    <p>若你是一口气读到这里，先用一张图把整套路线收回口袋；若某条还糊，可以点回对应篇再补。</p>
+    <figure>
+      <img src="assets/figures/ch11_roadmap.png" alt="四条主线卡片：认噪声、经典滤波、块匹配与权衡、落地与动手">
+      <figcaption>图 11-2　本专题四条主线。① 先认噪声（0–2）② 经典滤波（3–5）③ 块匹配与权衡（6–8）④ 落地与动手（9–11）。本篇落在④的终点：自己拧旋钮。</figcaption>
+    </figure>
+    <ol>
+      <li><strong>先认噪声</strong>（第 0–2 篇）：沙子 / 雪花 / 色斑长什么样；观测 = 干净 + 噪声；空域刷邻居 vs 时域借前后帧——先看<strong>动不动</strong>。</li>
+      <li><strong>经典滤波</strong>（第 3–5 篇）：均值糊边、双边保边、非局部找相似；时域平均的 √N 直觉；光流对齐后再融合。</li>
+      <li><strong>块匹配与权衡</strong>（第 6–8 篇）：BM3D 家族「分组 → 联合滤波 → 聚合」；糊 / 闪 / 拖影三种翻车；PSNR 与肉眼清单。</li>
+      <li><strong>落地与动手</strong>（第 9–11 篇）：噪声从拍摄到压缩哪段进门；深度多帧网络鸟瞰（不训练）；本篇把旋钮交回你手里。</li>
+    </ol>
+    <div class="callout note">
+      <p>收官口诀（可贴显示器边）：<strong>先看动不动；再选空域 / 时域；运动要先对齐；拧完看边、纹、闪。</strong></p>
+    </div>
+
+    <h2 id="knobs">白话：四颗旋钮各管什么</h2>
+    <p>把整套笔记压成四颗旋钮——名字和网页滑块、脚本「改这里」一一对应：</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>旋钮</th>
+            <th>一句话</th>
+            <th>拧太大时</th>
+            <th>对应篇</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>σ（噪声强度）</td>
+            <td>沙子有多厚（教学 AWGN）</td>
+            <td>画面更花；降噪更难</td>
+            <td>第 1 篇</td>
+          </tr>
+          <tr>
+            <td>空域强度</td>
+            <td>只刷这一帧邻居有多狠</td>
+            <td>边软、棋盘没（糊）</td>
+            <td>第 3、7 篇</td>
+          </tr>
+          <tr>
+            <td>时域帧数 N</td>
+            <td>借几帧一起估</td>
+            <td>静止更净；运动未对齐更拖</td>
+            <td>第 4、7 篇</td>
+          </tr>
+          <tr>
+            <td>对齐开关</td>
+            <td>邻帧要不要先拧到当前</td>
+            <td>关着硬叠 → 拖影；开着才像正经管线</td>
+            <td>第 5 篇</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>它们可以同时拧。工程上常是：先估 σ（或凭经验），再决定空域要不要、时域借几帧、运动置信够不够才开对齐。本篇用<strong>已知平移</strong>当「完美光流」替身——只练开关直觉，不展开光流公式（那根管子在拼接防抖专题）。</p>
+
+    <h2 id="still">静止赚 √N，运动硬叠亏拖影</h2>
+    <p>回忆第 4 篇的口诀：噪声彼此独立、对齐良好时，N 帧平均，噪声标准差大约变成原来的 <strong>1/√N</strong>。N=4 → 约一半；N=9 → 约三分之一。</p>
+    <p>但前提是<strong>静止</strong>（或已经对齐）。物体每帧挪几像素、你还硬叠——平均出来的不是「更干净的竖条」，而是「半透明拖影」。</p>
+    <figure>
+      <img src="assets/figures/ch11_still_vs_motion.png" alt="上排静止硬叠干净；下排运动硬叠拖影">
+      <figcaption>图 11-3　同一 N=9。上排静止：平坦区明显更干净。下排运动 6 px/帧硬叠：亮条拖成一片——这不是降噪，是造假影。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>玩法提示：交互里先把运动设为 0、对齐随便、把 N 从 1 拖到 9，盯平坦区「沙变少」；再把运动拉到 5+、对齐关掉，看拖影怎么回来。</p>
+    </div>
+
+    <h2 id="align">对齐开关：敢不敢叠运动帧</h2>
+    <p><strong>对齐开</strong>：按已知位移（教学替身）把邻帧拧回当前帧，再平均，再可选轻轻空域。<strong>对齐关</strong>：直接像素对像素硬叠——运动场景几乎必拖。</p>
+    <figure>
+      <img src="assets/figures/ch11_align_switch.png" alt="对齐关硬叠拖影 vs 对齐开干净">
+      <figcaption>图 11-4　对齐开关。同一运动片段：关 → 拖影；开 → 边回来。MSE 数字也会跟着掉——但最终仍要用肉眼看边与棋盘。</figcaption>
+    </figure>
+    <p>真实工程里「对齐」可能是光流、块匹配或网络隐式运动。失败时（遮挡、错误流）还要降置信、少借帧——第 5、7 篇讲过。本篇只练：<strong>动起来，先问对齐开没开。</strong></p>
+
+    <h2 id="formula">公式（配人话）</h2>
+    <figure>
+      <img src="assets/figures/ch11_formula_card.png" alt="三张公式卡：噪声尺子、时域1/√N、教学管线">
+      <figcaption>图 11-5　收官公式卡。左：σ 控沙厚。中：√N 降噪前提。右：教学管线顺序。</figcaption>
+    </figure>
+    <p>观测模型（第 1 篇）：</p>
+    <p class="formula">I = I<sub>0</sub> + n，　n ~ 𝒩(0, σ²)</p>
+    <p>白话：你看见的 = 真画面 + 一层随机沙。σ 越大，沙越厚。</p>
+    <p>时域平均（理想静止对齐）：</p>
+    <p class="formula">σ<sub>avg</sub> ≈ σ / √N</p>
+    <p>白话：独立噪声叠 N 次再平均，抖动大约缩成 1/√N。运动未对齐时，这条公式<strong>不再担保「更干净」</strong>——你可能叠出拖影。</p>
+    <p>本篇教学管线：</p>
+    <p class="formula">Î = Spatial( AlignAvg(I<sub>1…N</sub>) )</p>
+    <p>白话：先（可选）对齐再平均，再按空域强度轻轻刷一把。空域强度 = 0 就几乎只做时域；N = 1 就退回单帧空域。</p>
+
+    <h2 id="try">交互：自己拧四颗旋钮</h2>
+    <p>画布四列：干净当前帧 → 含噪 → 只空域 → 完整管线（时域 ± 对齐 → 空域）。拖滑块看平坦区与棋盘怎么变；点预设快速对照「温和 / 糊 / 拖影 / 静止赚」。</p>
+    <div class="playground">
+      <canvas id="pg-demo" class="demo stack" width="900" height="360" aria-label="收官练习场：σ、空域、帧数、对齐"></canvas>
+      <div class="controls">
+        <label for="sigma">噪声 σ</label>
+        <input id="sigma" type="range" min="0.02" max="0.30" step="0.01" value="0.14">
+        <output id="sigma-out" for="sigma">0.14</output>
+        <label for="spatial">空域强度</label>
+        <input id="spatial" type="range" min="0" max="4" step="0.1" value="0.8">
+        <output id="spatial-out" for="spatial">0.8</output>
+        <label for="nframes">时域帧数 N</label>
+        <input id="nframes" type="range" min="1" max="9" step="2" value="5">
+        <output id="nframes-out" for="nframes">5</output>
+        <label for="motion">运动（px/帧）</label>
+        <input id="motion" type="range" min="0" max="8" step="1" value="4">
+        <output id="motion-out" for="motion">4</output>
+        <label for="align">
+          <input id="align" type="checkbox" checked>
+          对齐开
+        </label>
+        <button type="button" data-preset="gentle">温和默认</button>
+        <button type="button" data-preset="blur">空域过强</button>
+        <button type="button" data-preset="smear">运动硬叠</button>
+        <button type="button" data-preset="still">静止赚 √N</button>
+      </div>
+      <p class="readout" id="pg-readout" aria-live="polite">拖动滑块，对照四列与读数。</p>
+    </div>
+    <p>建议玩法：</p>
+    <ul>
+      <li>点「温和默认」：运动有、对齐开、空域轻——边在、沙少。</li>
+      <li>点「空域过强」：N=1，强度拉高——看棋盘怎么没。</li>
+      <li>点「运动硬叠」：运动大、对齐关、N 大——拖影回来。</li>
+      <li>点「静止赚 √N」：运动=0，N 拉到 9——平坦区最干净；再把 N 拖回 1 对比。</li>
+      <li>同一组参数下开关「对齐开」：体会第 5 篇那一锤子的差别。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 视频降噪
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch11_playground.py</code></pre>
+      <p>Windows PowerShell 若还没有主题内虚拟环境，可借用邻主题或系统 Python：</p>
+      <pre class="terminal"><code>cd 视频降噪
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+..\3D视频\.venv\Scripts\python.exe code\ch11_playground.py</code></pre>
+      <p>会重画 <code>ch11_knob_compare.png</code>、<code>ch11_roadmap.png</code>、<code>ch11_still_vs_motion.png</code>、<code>ch11_align_switch.png</code>、<code>ch11_formula_card.png</code>，以及你的 <code>ch11_my_playground.png</code>。结尾打印数值摘要，并输出「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch11_playground.py"><code>code/ch11_playground.py</code></a>，只改文件顶部「改这里」：σ、空域强度、帧数、运动像素、对齐开关。课文五张对照图用固定参数重画，不跟这些开关走。</p>
+    <figure>
+      <img src="assets/figures/ch11_my_playground.png" alt="改这里默认：四列对比图">
+      <figcaption>图 11-6　改这里的默认：σ=0.14，空域 0.8，N=5，运动 4，对齐开。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认，确认右列比「只空域」更干净、棋盘还在。</li>
+        <li><code>MY_ALIGN = False</code>，其余不动。右列应出现拖影，平坦区「假干净」但边糊。</li>
+        <li><code>MY_MOTION = 0</code>、<code>MY_N_FRAMES = 9</code>、<code>MY_SPATIAL = 0</code>。体会纯时域 √N——沙少、边利。</li>
+        <li><code>MY_N_FRAMES = 1</code>、<code>MY_SPATIAL = 3.5</code>。棋盘对比度应塌掉——空域过强。</li>
+        <li><code>MY_SIGMA = 0.05</code> 与 <code>0.25</code> 各跑一次：同样管线，沙厚时更难两全。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 四颗旋钮 σ、空域强度、N、对齐，各主要管什么？拧空域太大最先伤哪里？</summary>
+      <p>σ 管沙有多厚；空域管单帧刷多狠；N 管借几帧；对齐管运动帧要不要先拧齐再叠。空域太大最先伤边缘与细纹理（本篇用左下角棋盘示意）——沙少了，纹也没了。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 为什么说「N 帧平均噪声约降 1/√N」？运动场景直接硬叠还成立吗？</summary>
+      <p>独立噪声、对齐良好时，平均让正负抖动互相抵消，标准差近似按 1/√N 缩小。运动未对齐时硬叠，结构本身在错位——你叠的是拖影，公式不再担保「更好看」。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 对齐开关关掉、运动很大、N 又很大，最典型的翻车是哪种？怎么救？</summary>
+      <p>拖影（运动处理失败）。救法：打开对齐（或提高运动置信）、减小 N、运动剧烈处退回空域 / 降时域权重——第 5、7 篇同一套思路。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 用一句话串起本专题四条主线。</summary>
+      <p>示例：先认噪声与空时两把刷子 → 学空域滤波、时域平均与对齐融合 → 再看块匹配与糊闪拖、用 PSNR+肉眼评价 → 最后落到链路位置、深度鸟瞰，并在本篇自己拧 σ / 空域 / N / 对齐。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 降噪后再猛锐化，容易出什么问题？（点到第 7 / 9 篇即可）</summary>
+      <p>残余噪声会被锐化一起放大，看起来又沙又「假利」。工程上通常先把降噪旋钮稳住，再轻微锐化，而不是互相对冲拧爆。</p>
+    </details>
+
+    <h2>全套读完了</h2>
+    <p>从「画面为什么像撒了沙」，走到「自己拧四颗旋钮」——你已经能分清：噪声模型、空域与时域、对齐再融合、块匹配家族、三种翻车、PSNR 与肉眼、链路位置与深度选型直觉。接下来再看到「视频降噪」，先问四句：</p>
+    <ol>
+      <li><strong>沙有多厚（σ）？</strong></li>
+      <li><strong>动不动？动了有没有对齐？</strong></li>
+      <li><strong>空域 / 时域各拧到哪一档？</strong></li>
+      <li><strong>边、纹、闪还好不好看——别只看一个数字。</strong></li>
+    </ol>
+    <p>若还想加深：回头把第 4 篇 √N、第 5 篇对齐、第 7 篇翻车旋钮再过一遍；光流推导请回「视频图片拼接防抖」专题；频谱直觉可回傅里叶变换专题。</p>
+    <p><a href="index.html">返回视频降噪专题目录</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="10-deep-overview.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="index.html">回目录</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fffdf8";
+      var GOLD = "#b8860b";
+
+      var canvas = document.getElementById("pg-demo");
+      var sigmaEl = document.getElementById("sigma");
+      var spatialEl = document.getElementById("spatial");
+      var nEl = document.getElementById("nframes");
+      var motionEl = document.getElementById("motion");
+      var alignEl = document.getElementById("align");
+      var sigmaOut = document.getElementById("sigma-out");
+      var spatialOut = document.getElementById("spatial-out");
+      var nOut = document.getElementById("nframes-out");
+      var motionOut = document.getElementById("motion-out");
+      var readout = document.getElementById("pg-readout");
+
+      var W = 96;
+      var H = 64;
+      var seed = 11;
+
+      function mulberry32(a) {
+        return function () {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          var t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function makeClean(barX) {
+        var img = new Float32Array(W * H);
+        var x, y, i, tile;
+        for (i = 0; i < img.length; i++) img[i] = 0.4;
+        for (y = 0; y < H; y++) {
+          if (y === ((H / 5) | 0) || y === ((2 * H / 5) | 0) || y === ((3 * H / 5) | 0) || y === ((4 * H / 5) | 0)) {
+            for (x = 0; x < W; x++) img[y * W + x] *= 0.78;
+          }
+        }
+        var x0 = Math.round(barX);
+        var x1 = x0 + 12;
+        for (y = 0; y < H; y++) {
+          for (x = Math.max(0, x0); x < Math.min(W, x1); x++) {
+            img[y * W + x] = 0.92;
+          }
+        }
+        tile = 5;
+        for (y = H - 28; y < H - 5; y++) {
+          for (x = 5; x < 28; x++) {
+            img[y * W + x] = (((y / tile) | 0) + ((x / tile) | 0)) % 2 === 0 ? 0.22 : 0.58;
+          }
+        }
+        return img;
+      }
+
+      function addNoise(img, sigma, rng) {
+        var out = new Float32Array(img.length);
+        for (var i = 0; i < img.length; i++) {
+          // Box-Muller
+          var u = Math.max(1e-9, rng());
+          var v = rng();
+          var g = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+          var t = img[i] + sigma * g;
+          out[i] = t < 0 ? 0 : t > 1 ? 1 : t;
+        }
+        return out;
+      }
+
+      function shiftImage(img, dx) {
+        var sx = Math.round(dx);
+        var out = new Float32Array(img.length);
+        var x, y, xs;
+        for (y = 0; y < H; y++) {
+          for (x = 0; x < W; x++) {
+            xs = x - sx;
+            if (xs < 0) xs = 0;
+            if (xs >= W) xs = W - 1;
+            out[y * W + x] = img[y * W + xs];
+          }
+        }
+        return out;
+      }
+
+      function gaussianKernel(sigma) {
+        if (sigma < 0.05) return null;
+        var radius = Math.max(1, Math.ceil(sigma * 2.5));
+        var size = radius * 2 + 1;
+        var k = new Float32Array(size);
+        var sum = 0;
+        var i, x;
+        for (i = 0; i < size; i++) {
+          x = i - radius;
+          k[i] = Math.exp(-(x * x) / (2 * sigma * sigma));
+          sum += k[i];
+        }
+        for (i = 0; i < size; i++) k[i] /= sum;
+        return { k: k, radius: radius };
+      }
+
+      function gaussianBlur(img, sigma) {
+        var ker = gaussianKernel(sigma);
+        if (!ker) return img.slice(0);
+        var k = ker.k;
+        var radius = ker.radius;
+        var tmp = new Float32Array(W * H);
+        var out = new Float32Array(W * H);
+        var x, y, i, xx, yy, s;
+        for (y = 0; y < H; y++) {
+          for (x = 0; x < W; x++) {
+            s = 0;
+            for (i = -radius; i <= radius; i++) {
+              xx = x + i;
+              if (xx < 0) xx = 0;
+              if (xx >= W) xx = W - 1;
+              s += k[i + radius] * img[y * W + xx];
+            }
+            tmp[y * W + x] = s;
+          }
+        }
+        for (y = 0; y < H; y++) {
+          for (x = 0; x < W; x++) {
+            s = 0;
+            for (i = -radius; i <= radius; i++) {
+              yy = y + i;
+              if (yy < 0) yy = 0;
+              if (yy >= H) yy = H - 1;
+              s += k[i + radius] * tmp[yy * W + x];
+            }
+            out[y * W + x] = s;
+          }
+        }
+        return out;
+      }
+
+      function meanFrames(frames) {
+        var out = new Float32Array(W * H);
+        var n = frames.length;
+        var i, t, s;
+        for (i = 0; i < out.length; i++) {
+          s = 0;
+          for (t = 0; t < n; t++) s += frames[t][i];
+          out[i] = s / n;
+        }
+        return out;
+      }
+
+      function alignedMean(frames, motion) {
+        var n = frames.length;
+        var mid = (n / 2) | 0;
+        var warped = [];
+        var t;
+        for (t = 0; t < n; t++) {
+          warped.push(shiftImage(frames[t], -(t - mid) * motion));
+        }
+        return meanFrames(warped);
+      }
+
+      function flatStd(img) {
+        var sum = 0;
+        var sum2 = 0;
+        var n = 0;
+        var x, y, v;
+        for (y = 6; y < 32; y++) {
+          for (x = 3; x < 22; x++) {
+            v = img[y * W + x];
+            sum += v;
+            sum2 += v * v;
+            n++;
+          }
+        }
+        var mean = sum / n;
+        return Math.sqrt(Math.max(0, sum2 / n - mean * mean));
+      }
+
+      function chessContrast(img) {
+        var sum = 0;
+        var sum2 = 0;
+        var n = 0;
+        var x, y, v;
+        for (y = H - 28; y < H - 5; y++) {
+          for (x = 5; x < 28; x++) {
+            v = img[y * W + x];
+            sum += v;
+            sum2 += v * v;
+            n++;
+          }
+        }
+        var mean = sum / n;
+        return Math.sqrt(Math.max(0, sum2 / n - mean * mean));
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 900;
+        var height = Math.max(320, Math.round(width * 0.4));
+        node.style.height = height + "px";
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function toImageData(ctx, img) {
+        var data = ctx.createImageData(W, H);
+        var i, g, j;
+        for (i = 0; i < W * H; i++) {
+          g = Math.round(img[i] * 255);
+          j = i * 4;
+          data.data[j] = g;
+          data.data[j + 1] = g;
+          data.data[j + 2] = g;
+          data.data[j + 3] = 255;
+        }
+        return data;
+      }
+
+      function drawPanel(ctx, img, dx, dy, scale, title, tip) {
+        var tmp = document.createElement("canvas");
+        tmp.width = W;
+        tmp.height = H;
+        tmp.getContext("2d").putImageData(toImageData(ctx, img), 0, 0);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(tmp, dx, dy, W * scale, H * scale);
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(dx + 0.5, dy + 0.5, W * scale - 1, H * scale - 1);
+        ctx.fillStyle = INK;
+        ctx.font = "13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText(title, dx, dy - 8);
+        if (tip) {
+          ctx.fillStyle = tip.color;
+          ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+          ctx.fillText(tip.text, dx, dy + H * scale + 16);
+        }
+      }
+
+      function advice(sigma, spatial, n, motion, align, flatF, chessF) {
+        var risks = [];
+        if (spatial >= 2.8) risks.push("空域过大 → 糊（棋盘塌）");
+        if (motion > 0 && !align && n >= 3) risks.push("运动硬叠 → 拖影");
+        if (n >= 7 && motion > 0 && !align) risks.push("大 N 放大拖影");
+        if (sigma >= 0.22 && spatial < 0.4 && n === 1) risks.push("沙厚且几乎不处理");
+        if (risks.length === 0) {
+          if (motion === 0 && n >= 5 && spatial < 1.2) {
+            return "决策：静止 + 多帧，平坦区应更净（盯 std）。理想约 1/√" + n + "。";
+          }
+          if (align && motion > 0) {
+            return "决策：参数相对温和。对齐开，对比四列：边在、无明显拖影。";
+          }
+          return "决策：对比四列与读数。可点预设做对照。";
+        }
+        return "决策：" + risks.join("；") + "。试试对应预设。 平坦 std≈" + flatF.toFixed(3) + " · 棋盘≈" + chessF.toFixed(3);
+      }
+
+      function draw() {
+        var sigma = Number(sigmaEl.value);
+        var spatial = Number(spatialEl.value);
+        var n = Number(nEl.value);
+        var motion = Number(motionEl.value);
+        var align = alignEl.checked;
+
+        sigmaOut.textContent = sigma.toFixed(2);
+        spatialOut.textContent = spatial.toFixed(1);
+        nOut.textContent = String(n);
+        motionOut.textContent = String(motion);
+
+        var rng = mulberry32(seed);
+        var mid = (n / 2) | 0;
+        var baseX = Math.round(W / 2 - 6 - mid * motion);
+        var noisies = [];
+        var cleanMid = null;
+        var t, clean;
+
+        for (t = 0; t < n; t++) {
+          clean = makeClean(baseX + t * motion);
+          if (t === mid) cleanMid = clean;
+          noisies.push(addNoise(clean, sigma, rng));
+        }
+
+        var cur = noisies[mid];
+        var spatOnly = gaussianBlur(cur, spatial);
+        var fused;
+        if (n === 1) {
+          fused = spatOnly;
+        } else if (align && motion > 0) {
+          fused = gaussianBlur(alignedMean(noisies, motion), spatial);
+        } else {
+          fused = gaussianBlur(meanFrames(noisies), spatial);
+        }
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var scale = Math.max(1.5, Math.min(2.6, (S.width - 80) / (4 * W + 66)));
+        var gap = 18;
+        var panelW = W * scale;
+        var y0 = 36;
+        var x0 = 18;
+        var flatN = flatStd(cur);
+        var flatF = flatStd(fused);
+        var chessF = chessContrast(fused);
+
+        drawPanel(ctx, cleanMid, x0, y0, scale, "干净当前帧", null);
+        drawPanel(ctx, cur, x0 + panelW + gap, y0, scale, "含噪当前帧", {
+          text: "σ = " + sigma.toFixed(2) + " · 平坦 std " + flatN.toFixed(3),
+          color: MUTED
+        });
+        drawPanel(ctx, spatOnly, x0 + 2 * (panelW + gap), y0, scale, "只空域", {
+          text: spatial >= 2.8 ? "过平滑风险" : "强度 " + spatial.toFixed(1),
+          color: spatial >= 2.8 ? WAVE : GOLD
+        });
+        drawPanel(ctx, fused, x0 + 3 * (panelW + gap), y0, scale, "完整管线", {
+          text: "N=" + n + (align ? " · 对齐开" : " · 对齐关") + " · 棋盘 " + chessF.toFixed(3),
+          color: (motion > 0 && !align && n >= 3) || spatial >= 2.8 ? WAVE : TEAL
+        });
+
+        var msg = advice(sigma, spatial, n, motion, align, flatF, chessF);
+        readout.textContent = msg;
+
+        ctx.fillStyle = INK;
+        ctx.font = "13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText(
+          "平坦区 std " + flatN.toFixed(3) + " → " + flatF.toFixed(3) +
+            "　·　理想静止因子 1/√" + n + " ≈ " + (1 / Math.sqrt(n)).toFixed(3) +
+            "　·　运动 " + motion + " px/帧",
+          18,
+          S.height - 14
+        );
+      }
+
+      [
+        sigmaEl, spatialEl, nEl, motionEl, alignEl
+      ].forEach(function (el) {
+        el.addEventListener("input", draw);
+        el.addEventListener("change", draw);
+      });
+      window.addEventListener("resize", draw);
+
+      var PRESETS = {
+        gentle: function () {
+          sigmaEl.value = "0.14";
+          spatialEl.value = "0.8";
+          nEl.value = "5";
+          motionEl.value = "4";
+          alignEl.checked = true;
+        },
+        blur: function () {
+          sigmaEl.value = "0.14";
+          spatialEl.value = "3.5";
+          nEl.value = "1";
+          motionEl.value = "0";
+          alignEl.checked = true;
+        },
+        smear: function () {
+          sigmaEl.value = "0.12";
+          spatialEl.value = "0.6";
+          nEl.value = "7";
+          motionEl.value = "6";
+          alignEl.checked = false;
+        },
+        still: function () {
+          sigmaEl.value = "0.16";
+          spatialEl.value = "0";
+          nEl.value = "9";
+          motionEl.value = "0";
+          alignEl.checked = true;
+        }
+      };
+
+      document.querySelectorAll("[data-preset]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var fn = PRESETS[btn.getAttribute("data-preset")];
+          if (fn) {
+            fn();
+            draw();
+          }
+        });
+      });
+
+      draw();
+    })();
+  </script>
+</body>
+</html>

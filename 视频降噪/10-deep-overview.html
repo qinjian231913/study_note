@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 10 篇 · 深度视频降噪鸟瞰</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        视频降噪 · 去沙留纹
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="09-pipeline.html">第 9 篇</a>
+        <a href="10-deep-overview.html" aria-current="page">第 10 篇</a>
+        <a href="11-playground.html">第 11 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 10 篇 · 深度鸟瞰 · 约 50 分钟</p>
+    <h1>深度视频降噪鸟瞰</h1>
+    <p class="lede">前面学的是滤波、时域平均、光流对齐、BM3D 家族。走进论文和产品宣传，你会反复听到「深度视频降噪」。本篇只建立一张鸟瞰图：网络怎么吃多帧、显式光流和隐式运动（FastDVDnet 类）差在哪、什么时候值得上、代价是什么。不训练、不下载大权重——选型直觉比跑通训练脚本更重要。</p>
+    <div class="meta">
+      <span class="pill">先读：第 9 篇 · 链路</span>
+      <span class="pill">下一篇：自己拧旋钮</span>
+      <span class="pill">多帧 · 显式/隐式 · 代价</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一段片，两种「聪明」</a></li>
+        <li><a href="#idea">白话：多帧进网络，吐出当前干净帧</a></li>
+        <li><a href="#formula">公式：写成人话的一行</a></li>
+        <li><a href="#explicit">路线 A：显式光流（先对齐再进网）</a></li>
+        <li><a href="#implicit">路线 B：隐式运动（FastDVDnet 类）</a></li>
+        <li><a href="#compare">对照：你看得见位移场吗？</a></li>
+        <li><a href="#when">何时值得上，代价付什么</a></li>
+        <li><a href="#limit">本课边界：不训、不下载权重</a></li>
+        <li><a href="#try">交互：场景选型小助手</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一段片，两种「聪明」</h2>
+    <p>想象你手里有一段夜景街拍，沙子很重，行人在走：</p>
+    <ul>
+      <li><strong>传统流水线</strong>（第 4–6 篇）：估运动 → 对齐 → 平均 / 块匹配滤波。步骤你能拆开讲：「这帧光流偏了，所以拖影。」</li>
+      <li><strong>深度网络</strong>：把前后几帧整捆塞进去，出来一张「干净很多」的当前帧。效果常常更讨喜，但问「它怎么对齐的？」——有的模型答得出（显式光流），有的只能耸肩（隐式学运动）。</li>
+    </ul>
+    <p>同事常说：「深度肯定更强，直接上。」另一位说：「手机 CPU 都喘不过气，别瞎上。」两边都有理。本篇帮你把「强」拆成可讨论的零件，而不是口号。</p>
+    <div class="callout note">
+      <p>生活类比：传统法像手冲咖啡——水温、研磨、时间你都能拧。深度网络像胶囊机——一键出杯，好喝时常更好喝；坏了你却不知道是豆、水还是胶囊壳的问题。鸟瞰的意义：先知道机器里大概有几层，再决定要不要换手冲。</p>
+    </div>
+
+    <h2 id="idea">白话：多帧进网络，吐出当前干净帧</h2>
+    <p>深度<strong>视频</strong>降噪和深度<strong>图片</strong>降噪差在一个字：<strong>邻帧</strong>。</p>
+    <ul>
+      <li>单帧网络：只看当前这一张，空域里找「谁像边、谁像沙」。</li>
+      <li>多帧网络：同时看 I(t−k)…I(t)…I(t+k)，借时间上的重复观测——和时域平均同一哲学。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch10_multiframe_in.png" alt="多帧输入深度网络，输出当前干净帧">
+      <figcaption>图 10-1　深度视频降噪的最小故事：多帧含噪进，一帧干净出。黑盒名字叫 f<sub>θ</sub>——θ 是训练好的参数；本课不碰训练。</figcaption>
+    </figure>
+    <p>它要学的本事，其实你已经在第 4、5 篇见过雏形：</p>
+    <ol>
+      <li>同一真实点在不同帧里各出现一次，噪声乱跳，结构相对稳；</li>
+      <li>运动一来，必须先「找对应」再借，否则拖影；</li>
+      <li>对应找错（遮挡、弱纹理），就要降权或放弃邻帧。</li>
+    </ol>
+    <p>深度方法把这些规则从「人写的 if / 权重公式」换成「海量数据里拟合出来的非线性映射」。效果上限往往更高，但<strong>调试与失败分析</strong>会变难——尤其是隐式运动那条路。</p>
+
+    <h2 id="formula">公式：写成人话的一行</h2>
+    <p>把网络写成一行就够了：</p>
+    <p class="formula">Î(t) = f<sub>θ</sub>( I(t−k), …, I(t), …, I(t+k) )</p>
+    <p>白话拆开：</p>
+    <ul>
+      <li><strong>输入</strong>：以当前帧为中心的一小段时间窗（常见 5 帧：前后各 2）。</li>
+      <li><strong>f<sub>θ</sub></strong>：已经训练好的函数；θ 是几百万～上亿个权重，本课只当「调好的旋钮组」。</li>
+      <li><strong>输出</strong>：当前帧的干净估计 Î(t)。邻帧帮完忙就走，不要求网络把整段视频一次吐完。</li>
+    </ul>
+    <p>若走<strong>显式光流</strong>，中间还会插一段看得见的 warp：</p>
+    <p class="formula">Î(t) = g<sub>θ</sub>( I(t), warp(I(t−1); flow), warp(I(t+1); flow), … )</p>
+    <p>白话：先把邻帧拧到当前坐标（和第 5 篇一样），再让网络做融合 / 残差去噪。光流可以是传统算法，也可以是另一个网络估的——反正<strong>位移场你能可视化</strong>。</p>
+    <div class="callout try">
+      <p>教学噪声仍默认 <strong>AWGN</strong>。真实深度模型常在更复杂噪声上训练；本篇玩具脚本只用 AWGN + 整幅平移，帮你看见「对齐值不值钱」，不是复现某篇论文指标。</p>
+    </div>
+
+    <h2 id="explicit">路线 A：显式光流（先对齐再进网）</h2>
+    <p>把第 5 篇流水线的最后一步，从「加权平均」换成「小网络」——就是显式运动深度路线的骨架：</p>
+    <ol>
+      <li>取邻帧；</li>
+      <li><strong>估光流 / 块运动</strong>（输出位移场）；</li>
+      <li><strong>Warp</strong> 到当前坐标；</li>
+      <li>网络融合（或预测残差再加回当前帧）。</li>
+    </ol>
+    <p>好处很实在：</p>
+    <ul>
+      <li>翻车时你可以先问：「流对不对？」错流假影和第 5、7 篇同一病症。</li>
+      <li>对齐模块可单独升级（换更好的光流），不必整网推倒重来。</li>
+    </ul>
+    <p>代价也很实在：多一段算力与工程；流在遮挡、暗部、重复纹理处仍会错——网络再强也难把「叠错的结构」完美圆回来。</p>
+
+    <h2 id="implicit">路线 B：隐式运动（FastDVDnet 类）</h2>
+    <p><strong>FastDVDnet</strong> 这类方法的招牌动作是：<strong>不显式估光流</strong>，却仍吃多帧。网络在内部「自己琢磨」邻帧该怎么帮当前帧——这叫<strong>隐式运动建模</strong>。</p>
+    <figure>
+      <img src="assets/figures/ch10_fastdvdnet_cascade.png" alt="FastDVDnet 类级联示意">
+      <figcaption>图 10-2　教学版级联示意（不是论文逐层复刻）：先对每帧做单帧去噪，再按滑动窗口做多帧小网，最后融出当前干净帧。全程没有一张「光流图」给你核对。</figcaption>
+    </figure>
+    <p>为什么常拆成「单帧 → 多帧级联」？一个直觉：</p>
+    <ul>
+      <li>单帧先抹一层沙，纹理还在，邻帧之间更好「对上感觉」；</li>
+      <li>多帧小网再借时间信息，进一步压噪；</li>
+      <li>级联比「巨型一端到端黑盒」稍好拆、稍好训（工程经验，不是定理）。</li>
+    </ul>
+    <p>对你选型的意义：<strong>步骤更短、部署更干净</strong>；但运动处理像胶囊机——好喝时很香，糊了 / 拖影了，日志里没有 flow 可视化可点开。</p>
+
+    <h2 id="compare">对照：你看得见位移场吗？</h2>
+    <figure>
+      <img src="assets/figures/ch10_explicit_vs_implicit.png" alt="显式光流与隐式运动两条路线对照">
+      <figcaption>图 10-3　左边显式：估流 → warp → 网络。右边隐式：邻帧直接进网，运动处理藏在权重里。问「为什么这帧拖影」时，左边有排查入口，右边更靠样例与经验。</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/figures/ch10_toy_align.png" alt="硬叠拖影与对齐后平均对照">
+      <figcaption>图 10-4　玩具实验（无神经网络）：有运动时硬叠出拖影；先对齐再平均则竖条更干净。显式深度路线把「对齐」拆成可见步骤；隐式路线希望网络在内部完成类似的事。</figcaption>
+    </figure>
+    <p>一张超短对照表：</p>
+    <ul>
+      <li><strong>可解释</strong>：显式 &gt; 隐式。</li>
+      <li><strong>工程长度</strong>：隐式通常更短（少一个光流依赖）。</li>
+      <li><strong>极端运动 / 遮挡</strong>：两边都会疼；显式至少能盯流，隐式要靠失败样片回归。</li>
+      <li><strong>和本专题传统章的关系</strong>：显式 ≈「第 5 篇 + 可学习融合」；隐式 ≈ 「把第 5 篇的对齐也塞进黑盒」。</li>
+    </ul>
+
+    <h2 id="when">何时值得上，代价付什么</h2>
+    <figure>
+      <img src="assets/figures/ch10_when_cost.png" alt="何时上深度与四笔代价">
+      <figcaption>图 10-5　选型卡片。左边是「更值得试试」的信号；右边是「先别急」的信号；下半是算力、数据、泛化、可解释四笔账。</figcaption>
+    </figure>
+    <p>用三句决策口诀就够带着走：</p>
+    <ol>
+      <li><strong>静止且能对齐</strong>：先把第 4、5 篇吃干——深度不是默认升级按钮。</li>
+      <li><strong>噪大、要留纹、有加速器、场景像训练分布</strong>：深度常常更划算。</li>
+      <li><strong>必须解释、必须 CPU 实时、场景很偏</strong>：深度可能是负担；至少准备「传统兜底 + 失败样例」。</li>
+    </ol>
+    <div class="callout note">
+      <p>别和锐化死磕（第 7、9 篇）：深度输出再干净，后面猛锐仍会把残余沙放大。鸟瞰选型时，把「降噪强度」和「锐化」当成两条旋钮，不要绑死。</p>
+    </div>
+
+    <h2 id="limit">本课边界：不训、不下载权重</h2>
+    <p>专题约定写死了三条，这里再钉一遍：</p>
+    <ul>
+      <li><strong>不写训练代码</strong>（没有 loss、没有 DataLoader、没有「跑 100 epoch」）。</li>
+      <li><strong>不要求下载大权重</strong>（没有「先下 200MB 再看图」）。</li>
+      <li>脚本里的「假想网络再抹一层」只是<strong>示意</strong>：对齐平均后再轻轻平滑，帮你建立「深度还可能多做一步」的直觉——它不是 FastDVDnet，也不是任何论文复现。</li>
+    </ul>
+    <p>你读完本篇应能回答：「多帧网络在干什么？显式 / 隐式差在哪？我的片子更像该上还是该缓？」细节实现留给以后真要落地时再开专题。</p>
+
+    <h2 id="try">交互：场景选型小助手</h2>
+    <p>拖三个滑块，描述你的片子；右侧会给出「更偏向传统 / 显式深度 / 隐式深度」的教学建议（不是产品承诺）。</p>
+    <div class="playground" id="pg-deep">
+      <canvas id="dp-demo" width="900" height="320" aria-label="深度选型示意画布"></canvas>
+      <div class="controls">
+        <label for="dp-motion">运动强度</label>
+        <input id="dp-motion" type="range" min="0" max="10" step="1" value="4">
+        <output id="dp-motion-out" for="dp-motion">4</output>
+        <label for="dp-noise">噪声强度</label>
+        <input id="dp-noise" type="range" min="0" max="10" step="1" value="6">
+        <output id="dp-noise-out" for="dp-noise">6</output>
+        <label for="dp-budget">算力预算</label>
+        <input id="dp-budget" type="range" min="0" max="10" step="1" value="5">
+        <output id="dp-budget-out" for="dp-budget">5</output>
+      </div>
+      <p class="readout" id="dp-readout" aria-live="polite">拖动滑块，看推荐路线如何变化。</p>
+    </div>
+    <p>建议试法：</p>
+    <ul>
+      <li>运动=0、噪声中等、算力低 → 应偏向时域平均等传统路。</li>
+      <li>运动高、噪声高、算力高 → 更偏向深度；若你在意可解释，显式光流路线更贴。</li>
+      <li>运动高、算力低 → 深度可能不划算；先考虑轻量对齐 + 短窗平均。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 视频降噪
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch10_deep_overview.py</code></pre>
+      <p>Windows PowerShell（若本主题尚未建 .venv，可暂时借用邻主题环境）：</p>
+      <pre class="terminal"><code>cd 视频降噪
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+..\3D视频\.venv\Scripts\python.exe code\ch10_deep_overview.py</code></pre>
+      <p>会重画 <code>ch10_multiframe_in.png</code>、<code>ch10_explicit_vs_implicit.png</code>、<code>ch10_fastdvdnet_cascade.png</code>、<code>ch10_when_cost.png</code>、<code>ch10_toy_align.png</code>，以及你的 <code>ch10_my_deep.png</code>。结尾打印对照数字，并输出「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch10_deep_overview.py"><code>code/ch10_deep_overview.py</code></a>，只改文件顶部「改这里」里的四个量。课文对照图按固定参数重画，不跟它们走。</p>
+    <figure>
+      <img src="assets/figures/ch10_my_deep.png" alt="改这里默认：对齐后平均与假想深度示意">
+      <figcaption>图 10-6　改这里的默认：N=5，motion=5，σ=0.12，对齐=开。三列是当前含噪 / 融合结果 / 「假想网络再抹一层」。改完再运行，只有这张「我的」图会变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认，对比第二列「对齐后平均」与第三列示意——第三列只是教学平滑，别当真模型。</li>
+        <li>改 <code>MY_ALIGN = False</code>：第二列应更容易出现拖影——体会「没显式对齐」的代价。</li>
+        <li>改回 <code>MY_ALIGN = True</code>，设 <code>MY_MOTION = 0</code>：硬叠与对齐差别变小——静止时深度的「对齐优势」不那么急。</li>
+        <li>设 <code>MY_N_FRAMES = 7</code>、<code>MY_SIGMA = 0.18</code>：多帧平均更狠，但也更依赖对齐质量。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 深度视频降噪相对「只喂当前一帧」的网络，多借了什么？输出通常是什么？</summary>
+      <p>多借了邻帧（时间窗里的多帧观测）。输出通常是<strong>当前帧</strong>的干净估计 Î(t)，不是一次性重画整段视频。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 显式光流路线和 FastDVDnet 类隐式运动，最大差别是什么？</summary>
+      <p>显式：先估位移场、warp 对齐，再进网络——位移场可可视化、可单独排查。隐式：不对齐就喂多帧，运动处理藏在网络内部，工程更短，但翻车时更难拆锅。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 什么情况下「先别急着上深度」？举两条。</summary>
+      <p>例如：场景接近静止且能对齐（传统时域 / 光流融合够用）；只有 CPU、要实时或功耗极紧；场景与常见训练分布差很远又必须可解释给甲方。任两条合理即可。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 本课为什么故意不训练、不下载大权重？你读完应带走什么？</summary>
+      <p>避免把鸟瞰课变成环境折腾课；重点是选型直觉：多帧在干什么、显式/隐式差在哪、代价清单。落地训练与权重是下一步工程，不是本篇目标。</p>
+    </details>
+
+    <p>下一篇把旋钮交到你手里：强度、帧数、运动场景——页面滑块和 Python「改这里」一起拧，把前面各篇串成可玩的实验场。</p>
+    <p><a href="11-playground.html">下一篇：自己拧 · 强度、帧数、运动场景 →</a></p>
+
+    <nav class="crumbs" aria-label="上下篇">
+      <a href="09-pipeline.html">← 第 9 篇 · 拍摄到压缩</a>
+      <a href="index.html">目录</a>
+      <a href="11-playground.html">第 11 篇 · 实验场 →</a>
+    </nav>
+
+    <footer class="site-foot">
+      <p>视频降噪 · 第 10 篇 · 深度视频降噪鸟瞰</p>
+    </footer>
+  </div>
+
+  <script>
+  (function () {
+    const WAVE = "#c24d28";
+    const TEAL = "#0e6b66";
+    const INK = "#1c1915";
+    const MUTED = "#5c564c";
+    const PAPER = "#fffdf8";
+    const GOLD = "#b8860b";
+    const TEAL_SOFT = "#e5f3f1";
+    const SOFT = "#fde8df";
+
+    const canvas = document.getElementById("dp-demo");
+    const ctx = canvas.getContext("2d");
+    const motionEl = document.getElementById("dp-motion");
+    const noiseEl = document.getElementById("dp-noise");
+    const budgetEl = document.getElementById("dp-budget");
+    const motionOut = document.getElementById("dp-motion-out");
+    const noiseOut = document.getElementById("dp-noise-out");
+    const budgetOut = document.getElementById("dp-budget-out");
+    const readout = document.getElementById("dp-readout");
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function scoreRoute(motion, noise, budget) {
+      // 教学打分：越高越推荐该路线（相对）
+      const traditional = (10 - motion) * 1.2 + (10 - noise) * 0.6 + (10 - budget) * 1.4;
+      const explicit = motion * 1.1 + noise * 1.0 + budget * 0.9 + 4;
+      const implicit = motion * 0.9 + noise * 1.1 + budget * 1.2 + 3;
+      // 低算力时压制深度
+      const deepPenalty = Math.max(0, 5 - budget) * 2.2;
+      return {
+        traditional: traditional + deepPenalty * 0.4,
+        explicit: explicit - deepPenalty,
+        implicit: implicit - deepPenalty * 1.1,
+      };
+    }
+
+    function pickAdvice(motion, noise, budget, scores) {
+      const entries = [
+        ["traditional", scores.traditional, "传统（时域/对齐融合）"],
+        ["explicit", scores.explicit, "显式光流 + 网络"],
+        ["implicit", scores.implicit, "隐式运动（FastDVDnet 类）"],
+      ];
+      entries.sort((a, b) => b[1] - a[1]);
+      const top = entries[0];
+      let why = "";
+      if (top[0] === "traditional") {
+        why = "运动不大或算力紧：先把第 4–5 篇吃干，往往更稳、更好讲。";
+      } else if (top[0] === "explicit") {
+        why = "运动明显且你可能要查拖影：显式路线有光流可核对。";
+      } else {
+        why = "噪大、算力尚可、想要短管线：隐式多帧网值得试，但准备失败样片。";
+      }
+      if (budget <= 2 && (top[0] === "explicit" || top[0] === "implicit")) {
+        why += " 注意：当前算力预算很低，深度可能只适合离线。";
+      }
+      if (motion >= 8 && noise >= 7) {
+        why += " 高运动+高噪声是深度的主场，也是翻车高发区——务必肉眼连播检查。";
+      }
+      return { topName: top[2], why, ranked: entries };
+    }
+
+    function drawBars(scores) {
+      const labels = [
+        ["传统", scores.traditional, TEAL],
+        ["显式深度", scores.explicit, WAVE],
+        ["隐式深度", scores.implicit, GOLD],
+      ];
+      const max = Math.max(1, ...labels.map((x) => x[1]));
+      const baseX = 40;
+      const baseY = 250;
+      const bw = 200;
+      labels.forEach((row, i) => {
+        const x = baseX + i * 240;
+        const h = (row[1] / max) * 140;
+        ctx.fillStyle = PAPER;
+        roundRect(x, baseY - 160, bw, 170, 10);
+        ctx.fill();
+        ctx.strokeStyle = row[2];
+        ctx.lineWidth = 1.5;
+        roundRect(x, baseY - 160, bw, 170, 10);
+        ctx.stroke();
+        ctx.fillStyle = row[2];
+        roundRect(x + 40, baseY - h, bw - 80, h, 6);
+        ctx.fill();
+        ctx.fillStyle = INK;
+        ctx.font = "13px Microsoft YaHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(row[0], x + bw / 2, baseY - 145);
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px Microsoft YaHei, sans-serif";
+        ctx.fillText("相对分 " + row[1].toFixed(1), x + bw / 2, baseY + 8);
+      });
+    }
+
+    function drawScene(motion, noise) {
+      // 左侧小示意：竖条位移 + 噪点密度
+      const x0 = 760;
+      const y0 = 36;
+      const w = 110;
+      const h = 90;
+      ctx.fillStyle = TEAL_SOFT;
+      roundRect(x0 - 16, y0 - 20, w + 32, 250, 10);
+      ctx.fill();
+      ctx.strokeStyle = TEAL;
+      ctx.stroke();
+      ctx.fillStyle = INK;
+      ctx.font = "bold 13px Microsoft YaHei, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("场景示意", x0 - 4, y0 - 2);
+
+      function panel(py, label, shift) {
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(x0, py, w, h);
+        ctx.strokeStyle = MUTED;
+        ctx.strokeRect(x0, py, w, h);
+        // 竖条
+        const bx = 28 + shift;
+        ctx.fillStyle = WAVE;
+        ctx.fillRect(x0 + bx, py + 12, 14, h - 24);
+        // 噪点
+        const nDots = 8 + noise * 4;
+        for (let i = 0; i < nDots; i++) {
+          const px = x0 + ((i * 37 + py) % (w - 4));
+          const yy = py + ((i * 19 + motion * 3) % (h - 4));
+          ctx.fillStyle = "rgba(28,25,21,0.35)";
+          ctx.fillRect(px, yy, 2, 2);
+        }
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px Microsoft YaHei, sans-serif";
+        ctx.fillText(label, x0, py - 4);
+      }
+      panel(y0 + 24, "t-1", -motion);
+      panel(y0 + 140, "t", 0);
+    }
+
+    function draw() {
+      const motion = parseInt(motionEl.value, 10);
+      const noise = parseInt(noiseEl.value, 10);
+      const budget = parseInt(budgetEl.value, 10);
+      motionOut.textContent = String(motion);
+      noiseOut.textContent = String(noise);
+      budgetOut.textContent = String(budget);
+
+      const scores = scoreRoute(motion, noise, budget);
+      const advice = pickAdvice(motion, noise, budget, scores);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = INK;
+      ctx.font = "bold 15px Microsoft YaHei, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("教学推荐（相对分，非绝对真理）", 40, 28);
+      drawBars(scores);
+      drawScene(motion, noise);
+
+      readout.textContent =
+        "更偏向：" + advice.topName + "。" + advice.why +
+        " 排名：" + advice.ranked.map((r) => r[2]).join(" > ") + "。";
+    }
+
+    ["input", "change"].forEach((ev) => {
+      motionEl.addEventListener(ev, draw);
+      noiseEl.addEventListener(ev, draw);
+      budgetEl.addEventListener(ev, draw);
+    });
+    draw();
+  })();
+  </script>
+</body>
+</html>

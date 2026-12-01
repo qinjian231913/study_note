@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 6 篇 · 块匹配家族：从 BM3D 到视频</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        视频降噪 · 去沙留纹
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="05-flow-fuse.html">第 5 篇</a>
+        <a href="06-bm3d-family.html" aria-current="page">第 6 篇</a>
+        <a href="07-failure-modes.html">第 7 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 6 篇 · 块匹配家族 · 约 60 分钟</p>
+    <h1>块匹配家族：从 BM3D 到视频</h1>
+    <p class="lede">第 3 篇的非局部均值已经会「找相似块再平均」；第 4–5 篇又学会了「多帧对齐再融合」。这一篇把两条线拧成一根绳：BM3D 先把相似小块<strong>分组叠成一摞</strong>，在变换域里<strong>砍噪声系数</strong>，再<strong>聚合</strong>回原图。视频版（V-BM3D / VBM4D）只是把搜索窗扩到前后帧。本篇讲清三步白话流程；脚本是教学简化，不是完整参考实现。</p>
+    <div class="meta">
+      <span class="pill">先读：第 3、5 篇</span>
+      <span class="pill">下一篇：失效模式</span>
+      <span class="pill">分组 · 收缩 · 聚合</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：相似块比「附近邻居」更懂你</a></li>
+        <li><a href="#name">名字拆开：BM + 3D</a></li>
+        <li><a href="#three">三步总览</a></li>
+        <li><a href="#group">① 分组：找像的，叠成堆</a></li>
+        <li><a href="#shrink">② 变换域收缩：砍小留大</a></li>
+        <li><a href="#agg">③ 聚合：叠回去投票</a></li>
+        <li><a href="#formula">公式（配人话）</a></li>
+        <li><a href="#video">视频扩展：V-BM3D / VBM4D</a></li>
+        <li><a href="#try">交互：组大小与阈值</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：相似块比「附近邻居」更懂你</h2>
+    <p>想象一面砖墙：某一块砖上的纹路，在画面左边有，右边也可能有，甚至上一帧、下一帧还在。噪声是乱跳的；砖纹是<strong>重复出现</strong>的。若你只跟「紧挨着的像素」平均（均值 / 高斯），容易糊边；双边看「亮不亮像」；非局部均值走得更远——到整张图里找<strong>长得像的小块</strong>再平均。</p>
+    <p>BM3D 站在非局部的肩膀上，多问一句：既然已经找到一堆相似块，为什么只做加权平均？能不能把它们<strong>捆成一摞</strong>，在「频率房间」里一起滤，再拆开送回家？答案就是本篇的三步。</p>
+    <div class="callout note">
+      <p>生活类比：班级里找「字迹最像你」的五个人，把五本作业叠起来看——真正的笔画会重合变黑，胡乱涂鸦对不齐、显得淡。BM3D 做的，就是在数学里更系统地「叠作业、擦淡涂鸦」。</p>
+    </div>
+
+    <h2 id="name">名字拆开：BM + 3D</h2>
+    <ul>
+      <li><strong>BM</strong> = Block Matching = <strong>块匹配</strong>：在搜索窗里量「小块像不像」。</li>
+      <li><strong>3D</strong>：不是三维空间电影，而是把若干 2D 小块<strong>叠成第三维</strong>——一摞卡片。对这摞卡片做三维联合滤波，所以叫 BM3D。</li>
+    </ul>
+    <p>视频再扩一维时间：搜索跨帧，堆也可以带时间——于是有 V-BM3D、VBM4D。先把单帧三步吃透，视频只是「搜索窗变大」。</p>
+
+    <h2 id="three">三步总览</h2>
+    <figure>
+      <img src="assets/figures/ch06_three_steps.png" alt="BM3D 三步：分组、变换域收缩、聚合">
+      <figcaption>图 6-1　全家福。① 找相似块叠堆；② 进变换域砍小系数；③ 清洁块叠回原图。视频版主要改第 ① 步的搜索范围。</figcaption>
+    </figure>
+    <p>记住口诀：<strong>分组 → 收缩 → 聚合</strong>。后面每一节只攻一个词。</p>
+
+    <h2 id="group">① 分组：找像的，叠成堆</h2>
+    <p>选定一个<strong>参考块</strong>（比如 8×8 像素）。在搜索窗里滑动其他候选块，用「差了多少」量相似度——差越小越像。把够像的块连同参考块一起，<strong>按第三维摞起来</strong>，得到一组（group）。</p>
+    <figure>
+      <img src="assets/figures/ch06_grouping.png" alt="含噪图中标出相似块并叠成堆">
+      <figcaption>图 6-2　橙框是参考块，青框是找来的相似块。中间叠成 3D 堆；右边对比「单块」和「组内平均」——平均已经能淡一点沙，真正 BM3D 还会在堆上做更聪明的收缩。</figcaption>
+    </figure>
+    <p>关键旋钮（知道意思即可）：</p>
+    <ul>
+      <li><strong>块大小</strong>：太大难匹配，太小噪声主导；教学常用 8×8。</li>
+      <li><strong>搜索窗</strong>：看多远。越大越可能找到好邻居，也越慢。</li>
+      <li><strong>组大小上限</strong>：一摞最多几块。太少协作弱；太多可能塞进「不太像」的。</li>
+      <li><strong>距离阈值</strong>：多不像还能进组。噪声大时要略放宽，否则组凑不齐。</li>
+    </ul>
+    <div class="callout try">
+      <p>和第 3 篇非局部均值的关系：分组 ≈ NLM 的「找相似」。BM3D 的差别在下一步——不是立刻加权平均像素，而是先把整摞送进变换域。</p>
+    </div>
+
+    <h2 id="shrink">② 变换域收缩：砍小留大</h2>
+    <p>「变换域」可以先想成：把小块（或整摞）从「格子上的亮度」换成「一串频率系数」。大系数常常对应边缘、条纹、棋盘这类<strong>结构</strong>；小系数更像乱跳的<strong>沙子</strong>。</p>
+    <p><strong>收缩（shrinkage）</strong>：把太小的系数砍成 0（硬阈值），或按规则往 0 拉（软阈值 / 维纳滤波）。砍完再变回像素域，沙子少了，结构尽量还在。</p>
+    <figure>
+      <img src="assets/figures/ch06_shrink.png" alt="小块 FFT、阈值掩膜与重建对照">
+      <figcaption>图 6-3　教学示意（单块 2D 变换）。幅度图里亮的是大系数；掩膜只留够大的；回来后沙子淡了。真·BM3D 会对<strong>整摞 3D</strong>做联合变换，相似结构同相相长，噪声更散，阈值更好下刀。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>类比：收音机调台。有用信号是清晰的台；噪声是沙沙声。收缩 = 把太弱的频点关掉。阈值拧太狠：沙没了，细纹理也没了（过度平滑）；太松：细纹理在，沙也还在。</p>
+    </div>
+    <p>真实 BM3D 常分两阶段（本篇只要求知道名字）：先硬阈值得到初步干净图，再用它指导第二轮更细的维纳收缩。教学脚本用「组内协作 + 硬阈值」一笔带过。</p>
+
+    <h2 id="agg">③ 聚合：叠回去投票</h2>
+    <p>每个参考位置都会产出一块「清洁块」。但滑动窗口彼此<strong>重叠</strong>——同一个像素可能被好多块覆盖。聚合就是：每个清洁块投一票，重叠处<strong>加权平均</strong>（票数多、估计更可信的权更大）。</p>
+    <figure>
+      <img src="assets/figures/ch06_aggregate.png" alt="重叠清洁块聚合投票示意">
+      <figcaption>图 6-4　多块叠回同一片区域。最终像素 = 各票加权平均。这步能抹掉块与块之间的接缝感。</figcaption>
+    </figure>
+    <p>三步串起来：</p>
+    <ol>
+      <li>分组保证「一起滤的都是同类结构」；</li>
+      <li>收缩在频率里拆开结构与噪声；</li>
+      <li>聚合把局部估计缝成整幅图。</li>
+    </ol>
+
+    <h2 id="formula">公式（配人话）</h2>
+    <p>观测仍用第 1 篇的 AWGN：</p>
+    <p class="formula">y = x + n，　n ~ 噪声（教学默认高斯白噪声，强度 σ）</p>
+    <p>白话：看见的 = 干净画面 + 沙子。</p>
+    <p>相似度（块距离，越小越像）：</p>
+    <p class="formula">d(P, Q) = (1/|P|) Σ<sub>像素</sub> (P − Q)²</p>
+    <p>白话：两块对应像素差的平方再平均。d 小 → 像 → 可以进同一组。</p>
+    <p>硬阈值收缩（示意）：</p>
+    <p class="formula">Ĉ(f) = C(f)　若 |C(f)| ≥ τ；　否则 Ĉ(f) = 0</p>
+    <p>白话：系数幅度够大就留，太小当噪声扔掉。τ 常与 σ 成正比——沙越大，刀砍得越高。</p>
+    <p>聚合：</p>
+    <p class="formula">x̂(p) = Σ<sub>k</sub> w<sub>k</sub> · x̂<sub>k</sub>(p)　／　Σ<sub>k</sub> w<sub>k</sub></p>
+    <p>白话：盖住像素 p 的每个清洁块投一票，加权平均得到最终值。</p>
+
+    <h2 id="video">视频扩展：V-BM3D / VBM4D</h2>
+    <p>单帧 BM3D 只在<strong>当前画面</strong>里搜相似块。视频多了时间轴：墙砖、衣服纹理往往在前后帧几乎还在——那是送上门的「额外相似块」。</p>
+    <figure>
+      <img src="assets/figures/ch06_video_search.png" alt="三帧上标出跨帧相似块">
+      <figcaption>图 6-5　参考块在当前帧；青框也可以落在前一帧、后一帧。组更大、样本更多，平坦区往往更稳。运动剧烈时「像」的块变少——这时第 5 篇的对齐思路能帮忙，但经典 V-BM3D 本身是靠块匹配跨帧搜，不一定先做稠密光流。</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/figures/ch06_family_ladder.png" alt="BM3D 到 V-BM3D 到 VBM4D 台阶">
+      <figcaption>图 6-6　家族台阶。BM3D：单帧空间搜索 → 3D 堆。V-BM3D：时空搜索，堆仍常按「相似块摞起来」理解。VBM4D：把时间维更显式地做进 4D 体积滤波。本专题只要抓住「搜索窗扩到时间」这一句。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>和第 5 篇对齐融合的差别：对齐融合是「先拧到同一坐标再平均」；BM3D 家族是「找相似块再联合滤波」。两者都能用多帧信息，武器不同。工程上常组合或择一，下一篇会谈它们各自翻车的样子。</p>
+    </div>
+    <figure>
+      <img src="assets/figures/ch06_simple_vs_bm3d.png" alt="模糊、仅空域简化BM3D、邻帧搜索对照">
+      <figcaption>图 6-7　教学简化实验（非完整 BM3D）。朴素模糊糊边；仅空域简化版护边更好；打开邻帧搜索后组更大、误差往往再降一点。真实库实现更强，这里只为看清「分组协作 + 时间扩展」的方向。</figcaption>
+    </figure>
+
+    <h2 id="try">交互：组大小与阈值</h2>
+    <p>下面用极简模型模拟三步直觉：先按「相似度」决定组里有多少块，再按阈值砍频谱，最后看去沙 vs 糊细节。拧滑块，观察组太小、阈值太狠时会发生什么。</p>
+    <div class="playground">
+      <canvas id="bm-demo" class="demo stack" width="860" height="320" aria-label="BM3D 三步直觉交互"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="mild">轻噪 · 稳组</button>
+        <button type="button" data-preset="heavy">重噪 · 要更大组</button>
+        <button type="button" data-preset="harsh">阈值过狠</button>
+        <button type="button" data-preset="video">打开邻帧加成</button>
+      </div>
+      <div class="controls">
+        <label for="bm-sigma">噪声 σ</label>
+        <input id="bm-sigma" type="range" min="0.04" max="0.22" step="0.02" value="0.12">
+        <output id="bm-sigma-out" for="bm-sigma">0.12</output>
+        <label for="bm-group">最大组大小</label>
+        <input id="bm-group" type="range" min="1" max="12" step="1" value="8">
+        <output id="bm-group-out" for="bm-group">8</output>
+        <label for="bm-thr">阈值倍数</label>
+        <input id="bm-thr" type="range" min="1.0" max="6.0" step="0.2" value="2.6">
+        <output id="bm-thr-out" for="bm-thr">2.6</output>
+        <label for="bm-temp">邻帧搜索加成</label>
+        <input id="bm-temp" type="checkbox" checked>
+      </div>
+      <p class="readout" id="bm-readout" aria-live="polite">拖动滑块，观察组大小与阈值对去沙/护纹的影响。</p>
+    </div>
+    <p>建议顺序：</p>
+    <ul>
+      <li>点「轻噪 · 稳组」：组够大、阈值适中，条纹应比模糊清晰。</li>
+      <li>把「最大组大小」拧到 1：几乎没有协作，沙子难消——体会分组的价值。</li>
+      <li>点「阈值过狠」：沙没了，细纹也伤——收缩不是越狠越好。</li>
+      <li>开关「邻帧搜索加成」：打开时等效组更大，平坦区通常更稳。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 视频降噪
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch06_bm3d_family.py</code></pre>
+      <p>Windows PowerShell（若本主题尚未建 .venv，可暂时借用邻主题环境）：</p>
+      <pre class="terminal"><code>cd 视频降噪
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+..\3D视频\.venv\Scripts\python.exe code\ch06_bm3d_family.py</code></pre>
+      <p>会重画 <code>ch06_three_steps.png</code>、<code>ch06_grouping.png</code>、<code>ch06_shrink.png</code>、<code>ch06_aggregate.png</code>、<code>ch06_video_search.png</code>、<code>ch06_family_ladder.png</code>、<code>ch06_simple_vs_bm3d.png</code>，以及你的 <code>ch06_my_bm3d.png</code>。结尾打印误差与组大小对比，并输出「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch06_bm3d_family.py"><code>code/ch06_bm3d_family.py</code></a>，只改文件顶部「改这里」里的参数。课文对照图按固定参数重画，不跟它们走。</p>
+    <figure>
+      <img src="assets/figures/ch06_my_bm3d.png" alt="改这里默认：简化 BM3D 家族实验">
+      <figcaption>图 6-8　改这里的默认：σ=0.12，max_group=8，阈值倍数 2.7，邻帧搜索开。改完再运行，只有这张「我的实验」会变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认，确认简化 BM3D 列比朴素模糊更护边。</li>
+        <li>改 <code>MY_MAX_GROUP = 1</code>。协作变弱，沙子应更明显。</li>
+        <li>改回 8，再设 <code>MY_HARD_THR = 8.0</code>。观察是否过度平滑、细纹变少。</li>
+        <li>改 <code>MY_USE_TEMPORAL = False</code>，对比仅空域与邻帧搜索的差别。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. BM3D 三步分别在干什么？用一句话各概括。</summary>
+      <p>分组：找相似小块叠成 3D 堆。变换域收缩：在频率里砍小系数（噪声）、留大系数（结构）。聚合：把清洁块叠回原图，重叠处加权平均。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 「3D」在 BM3D 里指什么？和三维电影是一回事吗？</summary>
+      <p>不是三维空间影像。这里的 3D 指：多个 2D 图像块沿第三维摞成一堆，再对这堆做联合滤波。名字来自「块匹配 + 三维滤波」。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. V-BM3D / VBM4D 相对单帧 BM3D，主要扩了哪一步？</summary>
+      <p>主要扩「分组」的搜索范围：到前后帧里找相似块（时间维）。VBM4D 进一步把时间维更显式地纳入高维滤波。收缩与聚合的直觉仍在。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 阈值拧太狠会出现什么？组大小拧成 1 又会怎样？</summary>
+      <p>阈值太狠：噪声没了，细纹理 / 边缘细节也被砍 → 过度平滑。组大小=1：几乎没有相似块协作，变换域收缩变弱或只能靠单块，去沙能力明显下降——分组正是为了「多人对照写作业」。</p>
+    </details>
+
+    <p>下一篇专门看降噪翻车：糊边、拖影、假纹理、过平滑……什么情况下该收手、换策略。</p>
+    <p><a href="07-failure-modes.html">下一篇：失效模式 · 降噪也会翻车 →</a></p>
+
+    <nav class="crumbs" aria-label="上下篇">
+      <a href="05-flow-fuse.html">← 第 5 篇 · 对齐融合</a>
+      <a href="index.html">目录</a>
+      <a href="07-failure-modes.html">第 7 篇 · 失效模式 →</a>
+    </nav>
+
+    <footer class="site-foot">
+      <p>视频降噪 · 第 6 篇 · 块匹配家族</p>
+    </footer>
+  </div>
+
+  <script>
+  (function () {
+    const WAVE = "#c24d28";
+    const TEAL = "#0e6b66";
+    const INK = "#1c1915";
+    const MUTED = "#5c564c";
+    const PAPER = "#fffdf8";
+
+    const canvas = document.getElementById("bm-demo");
+    const ctx = canvas.getContext("2d");
+    const sigmaEl = document.getElementById("bm-sigma");
+    const groupEl = document.getElementById("bm-group");
+    const thrEl = document.getElementById("bm-thr");
+    const tempEl = document.getElementById("bm-temp");
+    const sigmaOut = document.getElementById("bm-sigma-out");
+    const groupOut = document.getElementById("bm-group-out");
+    const thrOut = document.getElementById("bm-thr-out");
+    const readout = document.getElementById("bm-readout");
+
+    const W = 96;
+    const H = 72;
+
+    function mulberry32(a) {
+      return function () {
+        let t = (a += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function gauss(rng) {
+      let u = 0, v = 0;
+      while (u === 0) u = rng();
+      while (v === 0) v = rng();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function makeClean() {
+      const img = new Float32Array(W * H);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let v = 0.42;
+          if (y === ((H / 5) | 0) || y === (((2 * H) / 5) | 0) || y === (((3 * H) / 5) | 0)) v *= 0.78;
+          if (x >= W / 2 - 5 && x < W / 2 + 5) v = 0.9;
+          // 左下棋盘
+          if (x >= 4 && x < 28 && y >= H - 26 && y < H - 4) {
+            v = (((x / 6) | 0) + ((y / 6) | 0)) % 2 === 0 ? 0.78 : 0.28;
+          }
+          // 右上斜纹
+          if (x >= W - 30 && x < W - 6 && y >= 6 && y < 30) {
+            v = 0.35 + 0.25 * (((x + y) % 8 < 4) ? 1 : 0);
+          }
+          img[y * W + x] = v;
+        }
+      }
+      return img;
+    }
+
+    function addNoise(clean, sigma, seed) {
+      const rng = mulberry32(seed);
+      const out = new Float32Array(W * H);
+      for (let i = 0; i < out.length; i++) {
+        out[i] = Math.min(1, Math.max(0, clean[i] + sigma * gauss(rng)));
+      }
+      return out;
+    }
+
+    function boxBlur(img, k) {
+      const out = new Float32Array(W * H);
+      const r = (k / 2) | 0;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let s = 0, c = 0;
+          for (let dy = -r; dy <= r; dy++) {
+            for (let dx = -r; dx <= r; dx++) {
+              const yy = Math.min(H - 1, Math.max(0, y + dy));
+              const xx = Math.min(W - 1, Math.max(0, x + dx));
+              s += img[yy * W + xx];
+              c++;
+            }
+          }
+          out[y * W + x] = s / c;
+        }
+      }
+      return out;
+    }
+
+    // 教学版「伪 BM3D」旋钮示意：不实现真变换，只演示组大小 / 阈值方向。
+    // 组大 → 更接近「多块平均」去沙；阈值狠 → 更接近糊边模糊。
+    function toyDenoise(noisy, maxGroup, thrMult, useTemp) {
+      const blur = boxBlur(noisy, 5);
+      const mild = boxBlur(noisy, 3);
+      const boost = useTemp ? 1.55 : 1.0;
+      const gEff = Math.max(1, Math.min(12, maxGroup * boost));
+      const groupStrength = 1 - 1 / Math.sqrt(gEff); // 0..~0.7
+      const harsh = Math.min(1, Math.max(0, (thrMult - 1.2) / 5.0));
+      const out = new Float32Array(W * H);
+      for (let i = 0; i < out.length; i++) {
+        // 分组协作：在 noisy 与轻模糊之间插，组越大越稳
+        const grouped = noisy[i] * (1 - groupStrength * 0.75) + mild[i] * (groupStrength * 0.75);
+        // 收缩过狠：往重模糊靠（牺牲细节）
+        let v = grouped * (1 - harsh * 0.9) + blur[i] * (harsh * 0.9);
+        if (maxGroup <= 2) v = v * 0.5 + noisy[i] * 0.5;
+        out[i] = Math.min(1, Math.max(0, v));
+      }
+      return { out, gEff, harsh };
+    }
+
+    function mse(a, b) {
+      let s = 0;
+      for (let i = 0; i < a.length; i++) {
+        const d = a[i] - b[i];
+        s += d * d;
+      }
+      return s / a.length;
+    }
+
+    function toImageData(img) {
+      const data = ctx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) {
+        const g = Math.round(img[i] * 255);
+        const j = i * 4;
+        data.data[j] = g;
+        data.data[j + 1] = g;
+        data.data[j + 2] = g;
+        data.data[j + 3] = 255;
+      }
+      return data;
+    }
+
+    function drawPanel(img, dx, dy, scale, title, tip) {
+      const id = toImageData(img);
+      const tmp = document.createElement("canvas");
+      tmp.width = W;
+      tmp.height = H;
+      tmp.getContext("2d").putImageData(id, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(tmp, dx, dy, W * scale, H * scale);
+      ctx.strokeStyle = MUTED;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(dx + 0.5, dy + 0.5, W * scale - 1, H * scale - 1);
+      ctx.fillStyle = INK;
+      ctx.font = "13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+      ctx.fillText(title, dx, dy - 8);
+      if (tip) {
+        ctx.fillStyle = tip.color;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText(tip.text, dx, dy + H * scale + 16);
+      }
+    }
+
+    function render() {
+      const sigma = parseFloat(sigmaEl.value);
+      const maxGroup = parseInt(groupEl.value, 10);
+      const thrMult = parseFloat(thrEl.value);
+      const useTemp = tempEl.checked;
+      sigmaOut.textContent = sigma.toFixed(2);
+      groupOut.textContent = String(maxGroup);
+      thrOut.textContent = thrMult.toFixed(1);
+
+      const clean = makeClean();
+      const noisy = addNoise(clean, sigma, 42);
+      const blur = boxBlur(noisy, 5);
+      const { out, gEff, harsh } = toyDenoise(noisy, maxGroup, thrMult, useTemp);
+
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const scale = 2.2;
+      const gap = 18;
+      const panelW = W * scale;
+      const y0 = 36;
+      const x0 = 24;
+      drawPanel(clean, x0, y0, scale, "干净", null);
+      drawPanel(noisy, x0 + panelW + gap, y0, scale, "含噪", null);
+      drawPanel(blur, x0 + 2 * (panelW + gap), y0, scale, "朴素模糊", {
+        text: "MSE " + mse(blur, clean).toFixed(4),
+        color: MUTED,
+      });
+      drawPanel(out, x0 + 3 * (panelW + gap), y0, scale, "简化三步", {
+        text: "MSE " + mse(out, clean).toFixed(4),
+        color: TEAL,
+      });
+
+      // 底部组大小条
+      const barX = 24;
+      const barY = 270;
+      const barW = 400;
+      ctx.fillStyle = INK;
+      ctx.font = "13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+      ctx.fillText("有效组大小（示意）", barX, barY - 8);
+      ctx.fillStyle = "#ece7dc";
+      ctx.fillRect(barX, barY, barW, 16);
+      const gw = (Math.min(gEff, 12) / 12) * barW;
+      ctx.fillStyle = TEAL;
+      ctx.fillRect(barX, barY, gw, 16);
+      ctx.strokeStyle = INK;
+      ctx.strokeRect(barX + 0.5, barY + 0.5, barW - 1, 15);
+      ctx.fillStyle = WAVE;
+      ctx.fillText("阈值狠度 " + (harsh * 100).toFixed(0) + "%", barX + barW + 24, barY + 13);
+
+      const tip =
+        maxGroup <= 2
+          ? "组太小：几乎没人一起写作业，沙子难消。"
+          : harsh > 0.7
+            ? "阈值过狠：沙少了，细纹也容易被砍掉。"
+            : useTemp
+              ? "邻帧加成开着：等效组更大，平坦区通常更稳。"
+              : "仅空域协作。打开邻帧加成可再借前后帧的相似块。";
+      readout.textContent =
+        "σ=" +
+        sigma.toFixed(2) +
+        "，最大组=" +
+        maxGroup +
+        "，有效组≈" +
+        gEff.toFixed(1) +
+        "，阈值×" +
+        thrMult.toFixed(1) +
+        "。" +
+        tip;
+    }
+
+    function bind() {
+      [sigmaEl, groupEl, thrEl, tempEl].forEach(function (el) {
+        el.addEventListener("input", render);
+        el.addEventListener("change", render);
+      });
+      document.querySelectorAll("[data-preset]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const p = btn.getAttribute("data-preset");
+          if (p === "mild") {
+            sigmaEl.value = "0.08";
+            groupEl.value = "8";
+            thrEl.value = "2.4";
+            tempEl.checked = true;
+          } else if (p === "heavy") {
+            sigmaEl.value = "0.18";
+            groupEl.value = "10";
+            thrEl.value = "2.8";
+            tempEl.checked = true;
+          } else if (p === "harsh") {
+            sigmaEl.value = "0.12";
+            groupEl.value = "8";
+            thrEl.value = "5.5";
+            tempEl.checked = true;
+          } else if (p === "video") {
+            sigmaEl.value = "0.12";
+            groupEl.value = "6";
+            thrEl.value = "2.6";
+            tempEl.checked = true;
+          }
+          render();
+        });
+      });
+    }
+
+    bind();
+    render();
+  })();
+  </script>
+</body>
+</html>

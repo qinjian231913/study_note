@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 8 篇 · 怎么说「更好」：PSNR 与肉眼</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        视频降噪 · 去沙留纹
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="07-failure-modes.html">第 7 篇</a>
+        <a href="08-metrics.html" aria-current="page">第 8 篇</a>
+        <a href="09-pipeline.html">第 9 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 8 篇 · 评价尺子 · 约 50 分钟</p>
+    <h1>怎么说「更好」：PSNR 与肉眼</h1>
+    <p class="lede">前面几篇你已经会去沙、会对齐、也见过糊 / 闪 / 拖影。现在问一句最扎心的话：到底怎样才算「更好」？实验室里常用 PSNR 这种数字尺子；客厅里观众只用眼睛。本篇把两把尺子都摆上台——你会看到：数字高，不一定好看；好看，数字也不一定捧场。</p>
+    <div class="meta">
+      <span class="pill">先读：第 7 篇 · 三种翻车</span>
+      <span class="pill">下一篇：拍摄到压缩链路</span>
+      <span class="pill">PSNR · 肉眼清单</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：两个人吵「谁更好」</a></li>
+        <li><a href="#mse">白话：先量「差了多少」——MSE</a></li>
+        <li><a href="#psnr">公式：把 MSE 翻成 PSNR</a></li>
+        <li><a href="#use">PSNR 怎么用（教学版）</a></li>
+        <li><a href="#trap">陷阱：指标高 ≠ 好看</a></li>
+        <li><a href="#eye">肉眼清单：边、纹、闪</a></li>
+        <li><a href="#real">一句实话：合成噪声 ≠ 真实噪声</a></li>
+        <li><a href="#try">交互：拧误差，看 PSNR 与观感</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：两个人吵「谁更好」</h2>
+    <p>想象你刚跑完两种降噪：</p>
+    <ul>
+      <li>算法 A：沙子少了很多，但头发丝、字幕边有点发肉。</li>
+      <li>算法 B：边缘还利，但平坦区还留着细沙。</li>
+    </ul>
+    <p>同事盯着表格说：「A 的 PSNR 高 1.2 dB，A 赢。」你把两段视频投到电视上连播，家人说：「B 看起来更清楚，A 像蒙了层雾。」</p>
+    <p>谁错了？其实尺子不同：</p>
+    <ul>
+      <li><strong>PSNR</strong> 问的是：和「干净参考图」比，每个像素平均差多少（再换算成一个分贝数）。</li>
+      <li><strong>肉眼</strong> 问的是：边还在吗？纹还在吗？连播会不会闪？有没有假影？</li>
+    </ul>
+    <div class="callout note">
+      <p>生活类比：考试分数像 PSNR——把对错平均成一个数，方便排名。好看像「听歌好不好听」——耳朵才是评委。分数高的歌，不一定是你想单曲循环的那首。</p>
+    </div>
+    <p>本篇目标很具体：你会<strong>手算 / 口述 PSNR</strong>，也会带一张<strong>肉眼检查清单</strong>。两者一起用，才不容易被单一数字骗走。</p>
+
+    <h2 id="mse">白话：先量「差了多少」——MSE</h2>
+    <p>要说「更好」，先得有一张<strong>参考图</strong>（干净的真值）。教学实验里，我们通常自己造：干净图 + 人为加噪，再拿算法结果跟干净图比。</p>
+    <p>最朴素的量法叫 <strong>MSE</strong>（Mean Squared Error，均方误差）：</p>
+    <p class="formula">MSE = (1 / HW) Σ<sub>x,y</sub> ( I(x,y) − Î(x,y) )²</p>
+    <p>白话拆开：</p>
+    <ul>
+      <li>I 是干净参考，Î 是你的结果（降噪后、或含噪原图，都行）。</li>
+      <li>每个像素先算差，再<strong>平方</strong>（正负都算「错」，大错罚得更重）。</li>
+      <li>全图平均。数字越大 = 平均错得越离谱。</li>
+    </ul>
+    <p>为什么要平方？两个直觉：</p>
+    <ul>
+      <li>差 +0.1 和 −0.1 都是「偏了」，不能正负抵消成「完美」。</li>
+      <li>差 0.2 比差 0.1 严重得多，平方后 0.04 vs 0.01，大错误权重更大。</li>
+    </ul>
+    <div class="callout try">
+      <p>本课像素默认在 <strong>0–1</strong> 标度（脚本和交互都这样）。若你在别处看到 0–255，公式一样，只是 MAX 和 MSE 的数量级不同——比的时候别混用两套标度。</p>
+    </div>
+
+    <h2 id="psnr">公式：把 MSE 翻成 PSNR</h2>
+    <p>MSE 越小越好，但「0.004」和「0.001」对人不够直观。于是工程里常把它翻成 <strong>PSNR</strong>（Peak Signal-to-Noise Ratio，峰值信噪比）：</p>
+    <figure>
+      <img src="assets/figures/ch08_formula_card.png" alt="MSE 与 PSNR 公式卡片">
+      <figcaption>图 8-1　教学卡片：先 MSE，再 PSNR。MAX 是像素满量程；本课 0–1 图用 MAX=1。</figcaption>
+    </figure>
+    <p class="formula">PSNR = 10 · log<sub>10</sub>( MAX² / MSE )</p>
+    <p>白话：</p>
+    <ul>
+      <li>MAX 是「最亮能有多亮」。0–1 图 → MAX=1；8 位图 → MAX=255。</li>
+      <li>MSE 越小，分数越大。单位是<strong>分贝（dB）</strong>。</li>
+      <li>两张图<strong>完全一样</strong>时 MSE=0，PSNR 在数学上是无穷大——脚本里会写成 ∞。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch08_psnr_ladder.png" alt="噪声增大时 PSNR 阶梯下降">
+      <figcaption>图 8-2　同一干净图，人为加大 AWGN 的 σ：MSE 往上爬，PSNR 往下掉。这是教学里最干净的用法——<strong>同一参考、同一标度、只改噪声强度</strong>。</figcaption>
+    </figure>
+    <p>记一个口感（别当真理，只是方便对齐数量级）：在 0–1 标度、普通自然图上，</p>
+    <ul>
+      <li>PSNR 很高（比如 40 dB 上下）→ 平均误差已经很小；</li>
+      <li>掉到 20–25 dB → 肉眼通常已能明显看出差；</li>
+      <li><strong>跨论文、跨数据集硬比绝对值</strong>往往没意义；同一次实验里比相对高低更稳。</li>
+    </ul>
+
+    <h2 id="use">PSNR 怎么用（教学版）</h2>
+    <p>PSNR 不是玄学，是一把<strong>有使用说明书</strong>的尺子。教学里请按这四条用：</p>
+    <ol>
+      <li><strong>必须有参考图。</strong>没有干净真值，就算不出 PSNR。真实拍摄常常没有「完美干净帧」——这时更要靠肉眼和下文清单。</li>
+      <li><strong>只在同一实验里比相对高低。</strong>你改了 σ、改了滤波强度，看 PSNR 升了还是降了——这很有用。拿论文 A 的 32.1 dB 跟论文 B 的 33.4 dB 死磕，却不看数据是否同一套，容易闹笑话。</li>
+      <li><strong>它平均对待每一个像素。</strong>平坦区差 0.05，和边缘差 0.05，对 MSE 贡献一样。但人眼对「边糊了」往往更敏感。</li>
+      <li><strong>视频还要看时间。</strong>逐帧 PSNR 都不错，连播仍可能闪——因为帧与帧之间的误差方向可以在跳。单帧分数看不见「呼吸感」。</li>
+    </ol>
+    <div class="callout note">
+      <p>和本专题噪声模型对齐：教学默认用 <strong>AWGN</strong> 合成沙子。PSNR 对「加性、均匀散开」的误差特别合拍——因为 MSE 本来就是这么定义的。真实相机噪声更复杂（见下一节那一句），数字只能当参考，不能当终审。</p>
+    </div>
+
+    <h2 id="trap">陷阱：指标高 ≠ 好看</h2>
+    <p>最容易踩的坑，是以为「PSNR 高 = 观众喜欢」。下面两个对照专门拆穿它。</p>
+    <figure>
+      <img src="assets/figures/ch08_same_mse_diff_look.png" alt="相同 MSE 下沙子与发糊观感不同">
+      <figcaption>图 8-3　故意调成<strong>几乎相同的 MSE / PSNR</strong>：一张是残留沙子，一张是边缘发糊。数字说「差不多」；眼睛在「沙」和「糊」之间站队。PSNR 不认识「边」。</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/figures/ch08_psnr_vs_eye.png" alt="过糊高分、轻噪低分、平移暴跌">
+      <figcaption>图 8-4　左起：干净 → 过糊（边肉，PSNR 却常比「留沙」更高）→ 边利但沙子更多（分更低）→ 整幅平移几像素。平移几乎「看起来还是它」，PSNR 却常被打崩。这说明：<strong>分数漂亮不一定好看；分数崩了也不一定观感崩</strong>。</figcaption>
+    </figure>
+    <p>从第 7 篇的翻车对照再钉一句：</p>
+    <ul>
+      <li><strong>过平滑</strong>：平坦区误差变小，PSNR 可能被抬上去，但边和纹没了——电视上看像磨皮。</li>
+      <li><strong>时域闪烁</strong>：每帧单独算也许还行，连播时颗粒或亮度在呼吸——PSNR 表格不会替你喊停。</li>
+      <li><strong>拖影 / 假影</strong>：结构错了，人一眼讨厌；若错位不大，有时分数掉得「看起来还好」——仍然要以结构为准。</li>
+    </ul>
+
+    <h2 id="eye">肉眼清单：边、纹、闪</h2>
+    <p>没有参考图，或你不相信单一数字时，用这张清单。建议<strong>放大到 100%～200%</strong>看静帧，再<strong>原速连播</strong>看时间。</p>
+    <figure>
+      <img src="assets/figures/ch08_eye_checklist.png" alt="肉眼检查：边缘、纹理、时域闪烁">
+      <figcaption>图 8-5　肉眼三件套示意。① 边缘有没有被抹成灰带；② 细纹 / 棋盘是不是变成塑料皮；③ 连播几帧，亮度或颗粒会不会闪。</figcaption>
+    </figure>
+    <ol>
+      <li><strong>看边缘</strong>
+        <ul>
+          <li>字幕、窗框、发丝：是利的，还是发肉、发灰？</li>
+          <li>左右对比原片：灰带有没有变宽？（第 3 篇均值糊边的感觉。）</li>
+        </ul>
+      </li>
+      <li><strong>看纹理</strong>
+        <ul>
+          <li>墙面颗粒、草地、布料：还在，还是一片「护肤品脸」？</li>
+          <li>降噪允许少一点沙；不允许把纹彻底搪瓷化——除非你的目标就是磨皮。</li>
+        </ul>
+      </li>
+      <li><strong>看时域闪烁</strong>
+        <ul>
+          <li>暂停看还行，按下播放：沙子密度或局部亮度是否在帧间跳？</li>
+          <li>天空、墙这类大平坦区最容易露馅——把视线放软一点「余光扫」。</li>
+        </ul>
+      </li>
+      <li><strong>看运动结构</strong>（衔接第 5、7 篇）
+        <ul>
+          <li>有没有拖影、重影、边缘「果冻」？</li>
+          <li>假影往往比残余细沙更刺眼——宁可沙多一点，也不要结构错。</li>
+        </ul>
+      </li>
+      <li><strong>看压缩连带反应</strong>（下一篇会展开）
+        <ul>
+          <li>降噪后再狂锐、再狠压码率，残余沙会被放大成「爬虫」。评价最终成片，不要只看降噪中间结果。</li>
+        </ul>
+      </li>
+    </ol>
+    <div class="callout note">
+      <p>口诀：<strong>数字看平均，眼睛看结构，连播看时间。</strong>三样齐，评价才站得住。</p>
+    </div>
+
+    <h2 id="real">一句实话：合成噪声 ≠ 真实噪声</h2>
+    <p>本专题脚本默认往干净图上加 <strong>AWGN</strong>——独立、高斯、到处均匀。这样算 PSNR、讲 1/√N，公式干净、好复查。</p>
+    <p>真实传感器噪声往往随亮度变、还有色度斑、读出噪声、ISP 和二次压缩的块效应……分布并不等于教学 AWGN。所以：<strong>合成噪声实验里刷高的 PSNR，不能直接等价成「实拍一定更好看」</strong>——它证明的是「在这把教学尺子下误差变小了」，落地仍要用肉眼清单（最好再加实拍样片）终审。</p>
+
+    <h2 id="try">交互：拧误差，看 PSNR 与观感</h2>
+    <p>下面画布用同一张教学图：干净参考固定。你可以加噪、加模糊、再整幅平移，右侧即时显示 MSE 与 PSNR。刻意去找：「分数很高但边糊了」和「平移后分数崩但轮廓还在」。</p>
+    <div class="playground">
+      <canvas id="mt-demo" class="demo stack" width="900" height="380" aria-label="PSNR 与观感交互"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="clean">接近干净</button>
+        <button type="button" data-preset="sand">多沙低分</button>
+        <button type="button" data-preset="blur">过糊刷分</button>
+        <button type="button" data-preset="shift">平移暴跌</button>
+      </div>
+      <div class="controls">
+        <label for="mt-sigma">噪声 σ</label>
+        <input id="mt-sigma" type="range" min="0" max="0.22" step="0.01" value="0.08">
+        <output id="mt-sigma-out" for="mt-sigma">0.08</output>
+        <label for="mt-blur">模糊核</label>
+        <input id="mt-blur" type="range" min="1" max="11" step="2" value="1">
+        <output id="mt-blur-out" for="mt-blur">1</output>
+        <label for="mt-shift">平移（px）</label>
+        <input id="mt-shift" type="range" min="0" max="8" step="1" value="0">
+        <output id="mt-shift-out" for="mt-shift">0</output>
+      </div>
+      <p class="readout" id="mt-readout" aria-live="polite">拖动滑块，观察 MSE / PSNR 与观感是否同向。</p>
+    </div>
+    <p>建议顺序：</p>
+    <ul>
+      <li>「接近干净」：σ≈0、核=1、平移=0 → PSNR 极高或 ∞。</li>
+      <li>「多沙低分」：只加噪，看沙子变多、分数下降——这是 PSNR 的「舒适区」。</li>
+      <li>「过糊刷分」：σ 很小、核拧大。分数可能仍体面，但竖边和棋盘变肉——问自己：你愿意为这点分数买糊吗？</li>
+      <li>「平移暴跌」：几乎不加噪，只平移。轮廓还在，PSNR 却常很难看——体会「对齐参考」有多敏感。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 视频降噪
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch08_metrics.py</code></pre>
+      <p>Windows PowerShell（若本主题尚未建 .venv，可暂时借用邻主题环境）：</p>
+      <pre class="terminal"><code>cd 视频降噪
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+..\3D视频\.venv\Scripts\python.exe code\ch08_metrics.py</code></pre>
+      <p>会重画 <code>ch08_formula_card.png</code>、<code>ch08_psnr_ladder.png</code>、<code>ch08_same_mse_diff_look.png</code>、<code>ch08_psnr_vs_eye.png</code>、<code>ch08_eye_checklist.png</code>，以及你的 <code>ch08_my_metrics.png</code>。结尾打印几组对照数字，并输出「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch08_metrics.py"><code>code/ch08_metrics.py</code></a>，只改文件顶部「改这里」里的三个数。课文对照图按固定参数重画，不跟它们走。</p>
+    <figure>
+      <img src="assets/figures/ch08_my_metrics.png" alt="改这里默认：四联指标对照">
+      <figcaption>图 8-6　改这里的默认：σ=0.10，平滑核=5，平移=0。四列是干净 / 含噪 / 平滑 / 平移，标题里带 PSNR。改完再运行，只有这张「我的指标对照」会变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认，读四列标题里的 PSNR，确认含噪与平滑谁高谁低、观感谁糊谁沙。</li>
+        <li>改 <code>MY_SHIFT = 3</code>：平移列分数应明显变差，但图「还是那张」。</li>
+        <li>改回 <code>MY_SHIFT = 0</code>，设 <code>MY_BLUR = 11</code>：平滑列更肉，对比含噪列——问自己更讨厌哪一种。</li>
+        <li>设 <code>MY_SIGMA = 0</code>、<code>MY_BLUR = 1</code>、<code>MY_SHIFT = 0</code>：含噪列应接近干净，PSNR 接近 ∞。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. MSE 和 PSNR 各在回答什么？完全相同的两张图，PSNR 是多少？</summary>
+      <p>MSE：每个像素差的平方再平均——越大错得越狠。PSNR：用 MAX²/MSE 取对数，变成「越大越好」的分贝数。两张图完全一样时 MSE=0，PSNR 为无穷大（∞）。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 为什么说「PSNR 高 ≠ 一定好看」？举一个本篇出现过的例子。</summary>
+      <p>因为 PSNR 平均对待所有像素，不专门保护边缘 / 纹理，也不看帧间是否闪。例子：过平滑可能把平坦区误差压得很低从而刷高分数，但边发肉；或 MSE 几乎相同的「残留沙」与「发糊」，观感完全不同。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 肉眼清单至少要检查哪三件事？视频比单帧多看什么？</summary>
+      <p>边缘是否利、纹理是否还在、连播是否闪烁（再加运动假影更稳）。视频比单帧多看的是<strong>时域</strong>：帧间颗粒 / 亮度会不会呼吸——单帧 PSNR 看不见这个。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 合成 AWGN 实验里 PSNR 很高，能否直接断言实拍一定更好？为什么？</summary>
+      <p>不能。教学 AWGN 独立、均匀，和真实传感器 + ISP + 压缩噪声不是同一分布。合成实验只证明「在这把教学尺子下误差变小」；实拍仍要用肉眼清单（最好加实拍样片）终审。</p>
+    </details>
+
+    <p>下一篇把镜头拉开到整条链路：噪声从传感器进门，经过增益、ISP、成片和二次压缩——降噪放在哪一段更划算，以及为什么别和锐化死磕。</p>
+    <p><a href="09-pipeline.html">下一篇：噪声从哪进门 · 拍摄到压缩 →</a></p>
+
+    <nav class="crumbs" aria-label="上下篇">
+      <a href="07-failure-modes.html">← 第 7 篇 · 三种翻车</a>
+      <a href="index.html">目录</a>
+      <a href="09-pipeline.html">第 9 篇 · 链路 →</a>
+    </nav>
+
+    <footer class="site-foot">
+      <p>视频降噪 · 第 8 篇 · PSNR 与肉眼</p>
+    </footer>
+  </div>
+
+  <script>
+  (function () {
+    const WAVE = "#c24d28";
+    const TEAL = "#0e6b66";
+    const INK = "#1c1915";
+    const MUTED = "#5c564c";
+    const PAPER = "#fffdf8";
+
+    const canvas = document.getElementById("mt-demo");
+    const ctx = canvas.getContext("2d");
+    const sigmaEl = document.getElementById("mt-sigma");
+    const blurEl = document.getElementById("mt-blur");
+    const shiftEl = document.getElementById("mt-shift");
+    const sigmaOut = document.getElementById("mt-sigma-out");
+    const blurOut = document.getElementById("mt-blur-out");
+    const shiftOut = document.getElementById("mt-shift-out");
+    const readout = document.getElementById("mt-readout");
+
+    const W = 140;
+    const H = 96;
+
+    function makeClean() {
+      const img = new Float64Array(W * H);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let v = 0.42 + 0.06 * Math.sin((x + y) * 0.45);
+          if (x >= 48 && x < 58) v = 0.92;
+          if (y === (H >> 2) || y === (H >> 1) || y === ((3 * H) >> 2)) v *= 0.55;
+          if (x >= W - 40 && x < W - 8 && y >= (H / 3) && y < (2 * H) / 3) {
+            const ty = Math.floor(y / 6);
+            const tx = Math.floor(x / 6);
+            v = ((ty + tx) % 2 === 0) ? 0.78 : 0.22;
+          }
+          img[y * W + x] = Math.min(1, Math.max(0, v));
+        }
+      }
+      return img;
+    }
+
+    const CLEAN = makeClean();
+
+    function clone(src) {
+      return Float64Array.from(src);
+    }
+
+    function addNoise(src, sigma, seed) {
+      const out = clone(src);
+      let s = seed >>> 0;
+      function rnd() {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        // Box-Muller-ish via中央极限：四次均匀近似
+        const u = ((s >>> 0) / 4294967296);
+        s = (s * 1664525 + 1013904223) >>> 0;
+        const v = ((s >>> 0) / 4294967296);
+        const g = Math.sqrt(-2 * Math.log(Math.max(u, 1e-9))) * Math.cos(2 * Math.PI * v);
+        return g;
+      }
+      if (sigma <= 0) return out;
+      for (let i = 0; i < out.length; i++) {
+        out[i] = Math.min(1, Math.max(0, out[i] + sigma * rnd()));
+      }
+      return out;
+    }
+
+    function boxBlur(src, k) {
+      k = k | 0;
+      if (k <= 1) return clone(src);
+      if (k % 2 === 0) k += 1;
+      const pad = (k - 1) >> 1;
+      const tmp = new Float64Array((W + 2 * pad) * (H + 2 * pad));
+      const TW = W + 2 * pad;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const yy = Math.min(H - 1, Math.max(0, y));
+          const xx = Math.min(W - 1, Math.max(0, x));
+          // edge pad
+          void yy; void xx;
+        }
+      }
+      for (let y = 0; y < H + 2 * pad; y++) {
+        const sy = Math.min(H - 1, Math.max(0, y - pad));
+        for (let x = 0; x < W + 2 * pad; x++) {
+          const sx = Math.min(W - 1, Math.max(0, x - pad));
+          tmp[y * TW + x] = src[sy * W + sx];
+        }
+      }
+      const out = new Float64Array(W * H);
+      const area = k * k;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let s = 0;
+          for (let dy = 0; dy < k; dy++) {
+            const row = (y + dy) * TW;
+            for (let dx = 0; dx < k; dx++) s += tmp[row + (x + dx)];
+          }
+          out[y * W + x] = s / area;
+        }
+      }
+      return out;
+    }
+
+    function shiftX(src, dx) {
+      dx = dx | 0;
+      if (dx === 0) return clone(src);
+      const out = new Float64Array(W * H);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let sx = x - dx;
+          if (sx < 0) sx = 0;
+          if (sx >= W) sx = W - 1;
+          out[y * W + x] = src[y * W + sx];
+        }
+      }
+      return out;
+    }
+
+    function mse(a, b) {
+      let s = 0;
+      for (let i = 0; i < a.length; i++) {
+        const d = a[i] - b[i];
+        s += d * d;
+      }
+      return s / a.length;
+    }
+
+    function psnrFromMse(m) {
+      if (m <= 1e-16) return Infinity;
+      return 10 * Math.log10(1 / m);
+    }
+
+    function toImageData(img, scale) {
+      const id = ctx.createImageData(W, H);
+      for (let i = 0; i < img.length; i++) {
+        const g = Math.round(Math.min(1, Math.max(0, img[i])) * 255);
+        const j = i * 4;
+        id.data[j] = g;
+        id.data[j + 1] = g;
+        id.data[j + 2] = g;
+        id.data[j + 3] = 255;
+      }
+      // draw scaled via temporary canvas
+      const tmp = document.createElement("canvas");
+      tmp.width = W;
+      tmp.height = H;
+      tmp.getContext("2d").putImageData(id, 0, 0);
+      return { tmp, scale };
+    }
+
+    function panel(x, y, img, title, border) {
+      const scale = 2;
+      const { tmp } = toImageData(img, scale);
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(x - 4, y - 28, W * scale + 8, H * scale + 48);
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x - 1, y - 1, W * scale + 2, H * scale + 2);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(tmp, x, y, W * scale, H * scale);
+      ctx.fillStyle = INK;
+      ctx.font = "13px Microsoft YaHei, sans-serif";
+      ctx.textAlign = "center";
+      const lines = title.split("\n");
+      lines.forEach((line, i) => {
+        ctx.fillText(line, x + (W * scale) / 2, y + H * scale + 16 + i * 15);
+      });
+    }
+
+    function process() {
+      const sigma = parseFloat(sigmaEl.value);
+      const blur = parseInt(blurEl.value, 10);
+      const shift = parseInt(shiftEl.value, 10);
+      let img = clone(CLEAN);
+      img = boxBlur(img, blur);
+      img = addNoise(img, sigma, 12345);
+      img = shiftX(img, shift);
+      return { img, sigma, blur, shift };
+    }
+
+    function draw() {
+      const { img, sigma, blur, shift } = process();
+      const m = mse(img, CLEAN);
+      const p = psnrFromMse(m);
+      const pStr = Number.isFinite(p) ? p.toFixed(2) + " dB" : "∞";
+
+      sigmaOut.textContent = sigma.toFixed(2);
+      blurOut.textContent = String(blur);
+      shiftOut.textContent = String(shift);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      panel(36, 36, CLEAN, "干净参考\nMSE=0", TEAL);
+      panel(360, 36, img, "当前结果\n对参考的误差见右侧", WAVE);
+
+      // metrics card
+      const bx = 690;
+      const by = 36;
+      ctx.fillStyle = "#e5f3f1";
+      ctx.strokeStyle = TEAL;
+      ctx.lineWidth = 1.5;
+      roundRect(bx, by, 180, 210, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = INK;
+      ctx.font = "bold 14px Microsoft YaHei, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("即时指标", bx + 16, by + 28);
+      ctx.font = "13px Microsoft YaHei, sans-serif";
+      ctx.fillStyle = MUTED;
+      ctx.fillText("σ = " + sigma.toFixed(2), bx + 16, by + 58);
+      ctx.fillText("模糊核 = " + blur, bx + 16, by + 80);
+      ctx.fillText("平移 = " + shift + " px", bx + 16, by + 102);
+      ctx.fillStyle = INK;
+      ctx.fillText("MSE = " + m.toFixed(5), bx + 16, by + 136);
+      ctx.fillStyle = WAVE;
+      ctx.font = "bold 16px Microsoft YaHei, sans-serif";
+      ctx.fillText("PSNR", bx + 16, by + 168);
+      ctx.fillText(pStr, bx + 16, by + 192);
+
+      let tip = "MSE=" + m.toFixed(5) + "，PSNR=" + pStr + "。";
+      if (shift >= 3 && sigma < 0.05) {
+        tip += " 平移大、噪声小：轮廓还在，分数却容易很难看。";
+      } else if (blur >= 7 && sigma < 0.05) {
+        tip += " 过糊时分数可能仍体面，但竖边 / 棋盘已经发肉。";
+      } else if (sigma >= 0.12 && blur <= 1) {
+        tip += " 纯加噪：沙子变多，分数下降——这是 PSNR 的舒适区。";
+      } else if (m < 1e-8) {
+        tip += " 几乎与参考相同。";
+      } else {
+        tip += " 对照左图，问自己：更在意分数，还是更在意边和纹？";
+      }
+      readout.textContent = tip;
+    }
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function setPreset(name) {
+      if (name === "clean") {
+        sigmaEl.value = "0";
+        blurEl.value = "1";
+        shiftEl.value = "0";
+      } else if (name === "sand") {
+        sigmaEl.value = "0.16";
+        blurEl.value = "1";
+        shiftEl.value = "0";
+      } else if (name === "blur") {
+        sigmaEl.value = "0.02";
+        blurEl.value = "9";
+        shiftEl.value = "0";
+      } else if (name === "shift") {
+        sigmaEl.value = "0.01";
+        blurEl.value = "1";
+        shiftEl.value = "4";
+      }
+      draw();
+    }
+
+    ["input", "change"].forEach((ev) => {
+      sigmaEl.addEventListener(ev, draw);
+      blurEl.addEventListener(ev, draw);
+      shiftEl.addEventListener(ev, draw);
+    });
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => setPreset(btn.getAttribute("data-preset")));
+    });
+
+    draw();
+  })();
+  </script>
+</body>
+</html>

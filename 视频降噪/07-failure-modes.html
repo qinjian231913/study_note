@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 7 篇 · 糊、闪、拖影：三种翻车对照</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        视频降噪 · 去沙留纹
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="06-bm3d-family.html">第 6 篇</a>
+        <a href="07-failure-modes.html" aria-current="page">第 7 篇</a>
+        <a href="08-metrics.html">第 8 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 7 篇 · 三种翻车 · 约 50 分钟</p>
+    <h1>糊、闪、拖影：三种翻车对照</h1>
+    <p class="lede">前面几篇教你怎么去沙：空域刷、时域叠、对齐融、块匹配。这一篇反过来——看拧过头会怎样。工程里最常见的三种翻车是：强度太大把边抹成粥（糊）、帧与帧处理不一致一明一暗（闪）、运动没对齐硬叠出残影（拖影）。本篇用同一套旋钮对照：强度、时域窗口、运动置信；并点一句和锐化的关系。</p>
+    <div class="meta">
+      <span class="pill">先读：第 6 篇 · BM3D 家族</span>
+      <span class="pill">下一篇：怎么评价好坏</span>
+      <span class="pill">糊 · 闪 · 拖影</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：去沙成功了，画面却更难受</a></li>
+        <li><a href="#map">白话：三种翻车，各管一颗旋钮</a></li>
+        <li><a href="#blur">翻车① 过平滑 → 糊</a></li>
+        <li><a href="#flicker">翻车② 时域不一致 → 闪</a></li>
+        <li><a href="#smear">翻车③ 运动处理失败 → 拖影</a></li>
+        <li><a href="#knobs">旋钮对照表</a></li>
+        <li><a href="#sharpen">和锐化的关系（先记一句）</a></li>
+        <li><a href="#formula">公式墙（配人话）</a></li>
+        <li><a href="#try">交互：拧三颗旋钮看翻车</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：去沙成功了，画面却更难受</h2>
+    <p>你把夜景视频丢进降噪，沙子确实少了。可观众还是皱眉：</p>
+    <ul>
+      <li>人脸像涂了油——睫毛、发丝没了，这叫<strong>糊</strong>；</li>
+      <li>墙面在「呼吸」，一帧干净一帧又糊——这叫<strong>闪</strong>；</li>
+      <li>走路的人拖出半透明尾巴——这叫<strong>拖影</strong>。</li>
+    </ul>
+    <p>这三种都不一定是「算法坏了」，更常是<strong>旋钮拧错方向</strong>。沙子下去了，结构却受伤了。观众对结构错误的容忍度，往往低于对一点点颗粒的容忍度——第 5 篇说过「假影比沙子更刺眼」，本篇把这条工程直觉钉死。</p>
+    <div class="callout note">
+      <p>生活类比：擦桌子。湿布太用力，污渍没了，木纹也没了（糊）；每擦一下换一块干湿不同的布，桌面反光忽明忽暗（闪）；两张没对齐的桌布叠着擦，污渍拖出一道道（拖影）。去沙和擦桌子一样，力气、次数、对齐都要配对。</p>
+    </div>
+    <figure>
+      <img src="assets/figures/ch07_three_failures.png" alt="三种翻车一眼对照：过平滑、帧间差、硬叠拖影">
+      <figcaption>图 7-1　同一条含噪竖条。过平滑 → 边软、棋盘没；帧间处理不一致 → 差图里「闪」出来；硬叠运动帧 → 拖影。下面逐个拆开拧旋钮。</figcaption>
+    </figure>
+
+    <h2 id="map">白话：三种翻车，各管一颗旋钮</h2>
+    <p>先把对应关系记成一张小表，后面每节只放大其中一行：</p>
+    <ul>
+      <li><strong>强度</strong>（空域 / 块匹配力度）拧太大 → <strong>过平滑 → 糊</strong>；</li>
+      <li><strong>时域窗口</strong>（借几帧）太大，或帧间参数不稳 → <strong>时域闪烁 → 闪</strong>；</li>
+      <li><strong>运动置信</strong>（对齐结果信几成）太低或估错 → <strong>运动拖影 / 假影</strong>。</li>
+    </ul>
+    <p>它们可以同时发生。本篇先分开认脸，再在交互里一起拧。</p>
+
+    <h2 id="blur">翻车① 过平滑 → 糊</h2>
+    <p>强度，就是「刷子有多狠」。均值、高斯、双边的 σ、NLM 的 h、BM3D 的噪声估计偏大……名字不同，后果同类：<strong>沙少了，细节一起被当成沙冲掉</strong>。</p>
+    <p>怎么认「糊」？盯三样：</p>
+    <ul>
+      <li>竖边 / 字迹变软，像涂了凡士林；</li>
+      <li>细纹理（发丝、墙砖、棋盘格）对比度塌掉；</li>
+      <li>平坦区确实更干净——所以肉眼容易误以为「降噪成功了」。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch07_oversmooth.png" alt="强度从轻到重：过平滑把边和棋盘抹掉">
+      <figcaption>图 7-2　旋钮①强度阶梯。轻度：沙少、边在。中度：开始软。过平滑：棋盘糊成一团——去沙也去纹。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>口诀：沙子少了不等于好看。先看<strong>边还在不在</strong>，再看沙。平坦区永远比边缘「耐拧」——别只盯墙面判成功。</p>
+    </div>
+
+    <h2 id="flicker">翻车② 时域不一致 → 闪</h2>
+    <p>「闪」不是单帧糊，而是<strong>时间轴上忽好忽坏</strong>。常见成因：</p>
+    <ul>
+      <li>每帧单独估噪声、单独拧强度，估飘了 → 这一帧轻、下一帧重；</li>
+      <li>时域窗口忽大忽小（场景切换、自适应不稳定）；</li>
+      <li>有的帧走时域、有的帧退回空域，策略跳变。</li>
+    </ul>
+    <p>单帧截图可能都还行；一播放，墙面、天空就会「呼吸」「眨眼」。教学里我们用「同一场景、故意每帧换强度」来复现：棋盘对比度忽高忽低，曲线抖一下，你就懂闪是什么感觉。</p>
+    <figure>
+      <img src="assets/figures/ch07_flicker.png" alt="强度固定平稳 vs 强度乱跳导致闪烁曲线">
+      <figcaption>图 7-3　上：稳定管线两帧差不多；乱拧时一帧轻一帧重。下：棋盘对比度曲线——固定强度平稳，乱跳就闪。旋钮②要的不只是「窗口多大」，还有「帧与帧是否一致」。</figcaption>
+    </figure>
+    <p>窗口越大，理想静止时 √N 赚得越多；可一旦参数不稳或运动没对齐，窗口越大，闪和拖的舞台也越大。所以工程上常说：<strong>先求稳，再求猛</strong>。</p>
+
+    <h2 id="smear">翻车③ 运动处理失败 → 拖影</h2>
+    <p>第 4、5 篇已经演示过：物体在动，还在同一坐标硬平均 → 拖影。本篇把它升格成旋钮语言：</p>
+    <p class="formula">运动置信低 ≈ 不信对齐 ≈ 退回硬叠 ≈ 欢迎拖影</p>
+    <p>白话：置信是保险丝。信得过对齐，就用对齐后的邻帧赚 √N；信不过，就少融甚至不融。置信拧到 0，等于把保险丝拔了硬叠——运动场景必拖。</p>
+    <figure>
+      <img src="assets/figures/ch07_smear.png" alt="硬叠拖影 vs 高置信对齐融合">
+      <figcaption>图 7-4　同样在动。置信≈0：硬叠出拖影。置信=1：对齐后再融，竖条回正。旋钮③拧的是「信不信对齐」，不是「有没有运动」。</figcaption>
+    </figure>
+    <p>还有另一头：置信很高，但光流估错了——那是第 5 篇的假影。本篇对照表记两边：</p>
+    <ul>
+      <li>置信太低 + 有运动 → <strong>拖影</strong>（本篇主戏）；</li>
+      <li>置信太高 + 流估错 → <strong>假影</strong>（回看第 5 篇）。</li>
+    </ul>
+
+    <h2 id="knobs">旋钮对照表</h2>
+    <p>把三颗旋钮放在一张图上，以后调参就翻这一页。</p>
+    <figure>
+      <img src="assets/figures/ch07_knobs.png" alt="强度、时域窗口、运动置信三旋钮对照，含锐化提醒">
+      <figcaption>图 7-5　工程旋钮对照。①强度管糊；②窗口管闪（也放大拖的风险）；③运动置信管拖影 / 假影。底下那句锐化提醒，下一节展开。</figcaption>
+    </figure>
+    <p>调参顺序建议（零基础版）：</p>
+    <ol>
+      <li>先把<strong>强度</strong>拧到「边还在、沙可接受」——宁可沙多一点，也不要粥；</li>
+      <li>再开<strong>时域窗口</strong>，从 3 帧试起，看播放是否闪；</li>
+      <li>有运动就盯<strong>运动置信</strong>：拖影 → 提高对齐质量或降低不可信邻帧权重；假影 → 降置信、敢弃邻帧。</li>
+    </ol>
+
+    <h2 id="sharpen">和锐化的关系（先记一句）</h2>
+    <p>很多管线喜欢「降噪完再锐化」找回清晰感。可以，但有一句硬规矩：</p>
+    <p class="formula">降噪后再猛锐 → 残余噪声会被一起放大</p>
+    <p>白话：锐化是在放大「细节差」。残余沙子也是高频差的一部分。降噪没擦干净时猛抛光，灰会被抹成一道道——看起来像「降噪白做了」，其实是后级把沙又喊回来了。</p>
+    <figure>
+      <img src="assets/figures/ch07_sharpen_trap.png" alt="轻度降噪后轻锐 OK，猛锐把沙子喊回">
+      <figcaption>图 7-6　含噪 → 轻度降噪 → 轻锐尚可 → 猛锐沙子回流。第 9 篇流水线还会再碰到；这里先建立「后级能毁掉前级」的直觉。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>实用口诀：锐化量要跟残余噪声匹配。沙还明显时，先把降噪旋钮拧对，再谈锐；别用猛锐去「补」过平滑造成的糊——那会同时放大沙。</p>
+    </div>
+
+    <h2 id="formula">公式墙（配人话）</h2>
+    <p>观测仍用第 1 篇的 AWGN：</p>
+    <p class="formula">I = I<sub>0</sub> + n，　n ~ 大致 N(0, σ²)</p>
+    <p>白话：看见的 = 干净画面 + 乱跳的沙。</p>
+    <p>过平滑（教学替身：高斯模糊）：</p>
+    <p class="formula">Î<sub>blur</sub> = G<sub>s</sub> * I　（s 太大 → 边被摊开）</p>
+    <p>白话：s 是强度旋钮。s 大，沙被抹平，边和细纹也跟着平。</p>
+    <p>时域闪烁（强度随帧乱跳）：</p>
+    <p class="formula">Î<sub>t</sub> = Denoise(I<sub>t</sub>; θ<sub>t</sub>)，　θ<sub>t</sub> 乱跳 → 画面「呼吸」</p>
+    <p>白话：算法可以每帧都对，但参数 θ 帧间不一致，播放就会闪。</p>
+    <p>运动置信融合（接第 5 篇）：</p>
+    <p class="formula">Î = c · Î<sub>aligned</sub> + (1−c) · Î<sub>naive</sub>，　c ∈ [0, 1]</p>
+    <p>白话：c=1 全信对齐；c=0 退回硬平均。有运动时 c 太低 → 拖影。</p>
+    <p>理想静止对齐时仍记口诀：</p>
+    <p class="formula">σ<sub>avg</sub> ≈ σ / √N</p>
+    <p>白话：窗口 N 赚的是 √N；翻车时你赚不到，还可能买来闪和拖。</p>
+
+    <h2 id="try">交互：拧三颗旋钮看翻车</h2>
+    <p>下面画布合成含噪竖条 + 左下棋盘。拧<strong>强度</strong>、<strong>时域窗口 N</strong>、<strong>运动置信</strong>，并可改运动量。四列：干净、含噪、只拧强度、完整管线。</p>
+    <div class="playground">
+      <canvas id="fm-demo" class="demo stack" width="860" height="380" aria-label="三种翻车交互"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="ok">温和可用</button>
+        <button type="button" data-preset="blur">过平滑（糊）</button>
+        <button type="button" data-preset="flicker">大窗口不稳（闪）</button>
+        <button type="button" data-preset="smear">低置信拖影</button>
+      </div>
+      <div class="controls">
+        <label for="fm-strength">强度 σ</label>
+        <input id="fm-strength" type="range" min="0" max="4" step="0.1" value="1.0">
+        <output id="fm-strength-out" for="fm-strength">1.0</output>
+        <label for="fm-n">时域窗口 N</label>
+        <input id="fm-n" type="range" min="1" max="9" step="2" value="3">
+        <output id="fm-n-out" for="fm-n">3</output>
+        <label for="fm-conf">运动置信</label>
+        <input id="fm-conf" type="range" min="0" max="1" step="0.05" value="0.85">
+        <output id="fm-conf-out" for="fm-conf">0.85</output>
+        <label for="fm-motion">运动（px/帧）</label>
+        <input id="fm-motion" type="range" min="0" max="10" step="1" value="5">
+        <output id="fm-motion-out" for="fm-motion">5</output>
+        <label for="fm-sigma">噪声 σ</label>
+        <input id="fm-sigma" type="range" min="0.04" max="0.22" step="0.02" value="0.12">
+        <output id="fm-sigma-out" for="fm-sigma">0.12</output>
+        <label for="fm-jitter">帧间强度抖动（演示闪）</label>
+        <input id="fm-jitter" type="checkbox">
+      </div>
+      <p class="readout" id="fm-readout" aria-live="polite">拖动滑块，观察糊 / 闪 / 拖影。</p>
+    </div>
+    <p>建议顺序：</p>
+    <ul>
+      <li>点「温和可用」：边在、沙可接受，当作基线。</li>
+      <li>点「过平滑」：只把强度拧爆，看棋盘和竖边消失。</li>
+      <li>勾选「帧间强度抖动」：模拟闪——完整管线列会随内部抖动变糊变清（看提示语）。</li>
+      <li>点「低置信拖影」：运动大、置信低、窗口大 → 拖影。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 视频降噪
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch07_failure_modes.py</code></pre>
+      <p>Windows PowerShell（若本主题尚未建 .venv，可暂时借用邻主题环境）：</p>
+      <pre class="terminal"><code>cd 视频降噪
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+..\3D视频\.venv\Scripts\python.exe code\ch07_failure_modes.py</code></pre>
+      <p>会重画 <code>ch07_three_failures.png</code>、<code>ch07_oversmooth.png</code>、<code>ch07_flicker.png</code>、<code>ch07_smear.png</code>、<code>ch07_knobs.png</code>、<code>ch07_sharpen_trap.png</code>，以及你的 <code>ch07_my_fail.png</code>。结尾打印三种翻车的数值对照，并输出「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch07_failure_modes.py"><code>code/ch07_failure_modes.py</code></a>，只改文件顶部「改这里」里的参数。课文对照图按固定参数重画，不跟它们走。</p>
+    <figure>
+      <img src="assets/figures/ch07_my_fail.png" alt="改这里默认：强度、窗口、置信组合的翻车实验">
+      <figcaption>图 7-7　改这里的默认：强度 2.2、N=5、运动 5、置信 0.2——故意偏「糊 + 拖」一侧。改完再运行，只有这张「我的翻车」会变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>设 <code>MY_STRENGTH = 0.8</code>、<code>MY_MOTION_CONF = 1.0</code>、<code>MY_TEMPORAL_N = 3</code>。应接近「温和」。</li>
+        <li>只改 <code>MY_STRENGTH = 3.5</code>。棋盘应糊掉——单独制造「糊」。</li>
+        <li>改回强度 1.0，设 <code>MY_MOTION = 6</code>、<code>MY_MOTION_CONF = 0.0</code>、<code>MY_TEMPORAL_N = 7</code>。应看到拖影。</li>
+        <li>设 <code>MY_MOTION_CONF = 1.0</code> 保持运动。拖影应明显减轻——体会置信保险丝。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 过平滑（糊）主要由哪颗旋钮拧过头引起？怎么用肉眼确认？</summary>
+      <p>主要由<strong>强度</strong>（空域 / 块匹配力度）太大引起。肉眼先看边缘是否变软、细纹理/棋盘对比是否塌掉；别只盯平坦区「沙子少了」就判成功。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 时域闪烁和「单帧很糊」有什么不同？窗口越大一定越好吗？</summary>
+      <p>闪是<strong>时间轴上忽好忽坏</strong>（参数/策略帧间不一致），不是单纯某一帧糊。窗口越大，理想静止时 √N 收益越大，但参数不稳或未对齐时，闪和拖的风险也越大——先求稳，再求猛。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 运动置信拧到 0，在运动场景里会发生什么？置信很高但光流估错呢？</summary>
+      <p>置信≈0 等于不信对齐、退回硬平均 → 运动时出现<strong>拖影</strong>。置信很高但流估错 → warp 方向错，出现<strong>假影</strong>（第 5 篇）。两边都是运动处理失败，表现不同。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 为什么说「降噪后再猛锐」可能把沙子喊回来？</summary>
+      <p>锐化放大的是高频细节差；残余噪声也是高频的一部分。降噪不彻底时猛锐，等于把沙一起放大。应先把降噪旋钮拧对，再匹配地轻锐；别用猛锐去补过平滑造成的糊。</p>
+    </details>
+
+    <p>下一篇换一把尺子：PSNR 等简单误差怎么用于教学，以及为什么「指标高不等于好看」——边缘、纹理、时域闪烁，肉眼清单怎么列。</p>
+    <p><a href="08-metrics.html">下一篇：怎么评价好坏 · 指标与肉眼 →</a></p>
+
+    <nav class="crumbs" aria-label="上下篇">
+      <a href="06-bm3d-family.html">← 第 6 篇 · BM3D 家族</a>
+      <a href="index.html">目录</a>
+      <a href="08-metrics.html">第 8 篇 · 评价指标 →</a>
+    </nav>
+
+    <footer class="site-foot">
+      <p>视频降噪 · 第 7 篇 · 糊、闪、拖影</p>
+    </footer>
+  </div>
+
+  <script>
+  (function () {
+    const WAVE = "#c24d28";
+    const TEAL = "#0e6b66";
+    const INK = "#1c1915";
+    const MUTED = "#5c564c";
+    const PAPER = "#fffdf8";
+
+    const canvas = document.getElementById("fm-demo");
+    const ctx = canvas.getContext("2d");
+    const strengthEl = document.getElementById("fm-strength");
+    const nEl = document.getElementById("fm-n");
+    const confEl = document.getElementById("fm-conf");
+    const motionEl = document.getElementById("fm-motion");
+    const sigmaEl = document.getElementById("fm-sigma");
+    const jitterEl = document.getElementById("fm-jitter");
+    const strengthOut = document.getElementById("fm-strength-out");
+    const nOut = document.getElementById("fm-n-out");
+    const confOut = document.getElementById("fm-conf-out");
+    const motionOut = document.getElementById("fm-motion-out");
+    const sigmaOut = document.getElementById("fm-sigma-out");
+    const readout = document.getElementById("fm-readout");
+
+    const W = 120;
+    const H = 80;
+    let seed = 42;
+    let flickerPhase = 0;
+
+    function mulberry32(a) {
+      return function () {
+        let t = (a += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function gauss(rng) {
+      let u = 0, v = 0;
+      while (u === 0) u = rng();
+      while (v === 0) v = rng();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function makeClean(barX) {
+      const img = new Float32Array(W * H);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let v = 0.4;
+          if (
+            y === (H / 5 | 0) ||
+            y === ((2 * H) / 5 | 0) ||
+            y === ((3 * H) / 5 | 0) ||
+            y === ((4 * H) / 5 | 0)
+          ) {
+            v *= 0.78;
+          }
+          if (x >= barX && x < barX + 12) v = 0.92;
+          // 左下棋盘
+          if (y >= H - 28 && y < H - 6 && x >= 4 && x < 28) {
+            const tile = 4;
+            v = (((y / tile) | 0) + ((x / tile) | 0)) % 2 === 0 ? 0.22 : 0.58;
+          }
+          img[y * W + x] = v;
+        }
+      }
+      return img;
+    }
+
+    function addNoise(clean, sigma, rng) {
+      const out = new Float32Array(W * H);
+      for (let i = 0; i < out.length; i++) {
+        out[i] = Math.min(1, Math.max(0, clean[i] + sigma * gauss(rng)));
+      }
+      return out;
+    }
+
+    function shiftImage(img, dx) {
+      const sx = Math.round(dx);
+      const out = new Float32Array(W * H);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let srcX = x - sx;
+          if (srcX < 0) srcX = 0;
+          if (srcX >= W) srcX = W - 1;
+          out[y * W + x] = img[y * W + srcX];
+        }
+      }
+      return out;
+    }
+
+    function gaussianKernel(sigma) {
+      if (sigma < 0.05) return null;
+      const radius = Math.max(1, Math.ceil(sigma * 2.5));
+      const size = radius * 2 + 1;
+      const k = new Float32Array(size);
+      let sum = 0;
+      for (let i = 0; i < size; i++) {
+        const x = i - radius;
+        k[i] = Math.exp(-(x * x) / (2 * sigma * sigma));
+        sum += k[i];
+      }
+      for (let i = 0; i < size; i++) k[i] /= sum;
+      return { k, radius };
+    }
+
+    function gaussianBlur(img, sigma) {
+      const ker = gaussianKernel(sigma);
+      if (!ker) return img.slice(0);
+      const { k, radius } = ker;
+      const tmp = new Float32Array(W * H);
+      const out = new Float32Array(W * H);
+      // 水平
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let s = 0;
+          for (let i = -radius; i <= radius; i++) {
+            let xx = x + i;
+            if (xx < 0) xx = 0;
+            if (xx >= W) xx = W - 1;
+            s += k[i + radius] * img[y * W + xx];
+          }
+          tmp[y * W + x] = s;
+        }
+      }
+      // 垂直
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let s = 0;
+          for (let i = -radius; i <= radius; i++) {
+            let yy = y + i;
+            if (yy < 0) yy = 0;
+            if (yy >= H) yy = H - 1;
+            s += k[i + radius] * tmp[yy * W + x];
+          }
+          out[y * W + x] = s;
+        }
+      }
+      return out;
+    }
+
+    function meanFrames(frames) {
+      const out = new Float32Array(W * H);
+      const n = frames.length;
+      for (let i = 0; i < out.length; i++) {
+        let s = 0;
+        for (let t = 0; t < n; t++) s += frames[t][i];
+        out[i] = s / n;
+      }
+      return out;
+    }
+
+    function alignedFuse(frames, motion, conf) {
+      const n = frames.length;
+      const mid = (n / 2) | 0;
+      const warped = [];
+      for (let t = 0; t < n; t++) {
+        const dx = -(t - mid) * motion;
+        warped.push(shiftImage(frames[t], dx));
+      }
+      const good = meanFrames(warped);
+      const bad = meanFrames(frames);
+      const c = Math.min(1, Math.max(0, conf));
+      const out = new Float32Array(W * H);
+      for (let i = 0; i < out.length; i++) {
+        out[i] = c * good[i] + (1 - c) * bad[i];
+      }
+      return out;
+    }
+
+    function chessContrast(img) {
+      let sum = 0, sum2 = 0, n = 0;
+      for (let y = H - 28; y < H - 6; y++) {
+        for (let x = 4; x < 28; x++) {
+          const v = img[y * W + x];
+          sum += v;
+          sum2 += v * v;
+          n++;
+        }
+      }
+      const mean = sum / n;
+      return Math.sqrt(Math.max(0, sum2 / n - mean * mean));
+    }
+
+    function toImageData(img) {
+      const data = ctx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) {
+        const g = Math.round(img[i] * 255);
+        const j = i * 4;
+        data.data[j] = g;
+        data.data[j + 1] = g;
+        data.data[j + 2] = g;
+        data.data[j + 3] = 255;
+      }
+      return data;
+    }
+
+    function drawPanel(img, dx, dy, scale, title, tip) {
+      const id = toImageData(img);
+      const tmp = document.createElement("canvas");
+      tmp.width = W;
+      tmp.height = H;
+      tmp.getContext("2d").putImageData(id, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(tmp, dx, dy, W * scale, H * scale);
+      ctx.strokeStyle = MUTED;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(dx + 0.5, dy + 0.5, W * scale - 1, H * scale - 1);
+      ctx.fillStyle = INK;
+      ctx.font = "13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+      ctx.fillText(title, dx, dy - 8);
+      if (tip) {
+        ctx.fillStyle = tip.color;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText(tip.text, dx, dy + H * scale + 16);
+      }
+    }
+
+    function advice(strength, n, conf, motion, jitter) {
+      const risks = [];
+      if (strength >= 2.8) risks.push("强度过大 → 糊");
+      if (jitter) risks.push("帧间抖动 → 闪");
+      if (motion > 0 && conf < 0.45 && n >= 3) risks.push("低置信 + 运动 → 拖影");
+      if (n >= 7 && motion > 0 && conf < 0.7) risks.push("大窗口放大拖/闪风险");
+      if (risks.length === 0) {
+        if (strength < 0.4) return "决策：强度偏弱，沙可能还在。可略加大强度。";
+        return "决策：参数相对温和。对比四列，确认边在、无明显拖影。";
+      }
+      return "决策：" + risks.join("；") + "。试试对应预设对照。";
+    }
+
+    function render() {
+      const strength = Number(strengthEl.value);
+      const n = Number(nEl.value);
+      const conf = Number(confEl.value);
+      const motion = Number(motionEl.value);
+      const sigma = Number(sigmaEl.value);
+      const jitter = jitterEl.checked;
+
+      strengthOut.textContent = strength.toFixed(1);
+      nOut.textContent = String(n);
+      confOut.textContent = conf.toFixed(2);
+      motionOut.textContent = String(motion);
+      sigmaOut.textContent = sigma.toFixed(2);
+
+      const rng = mulberry32(seed);
+      const mid = (n / 2) | 0;
+      const baseX = Math.round(W / 2 - 6 - mid * motion);
+      const noisies = [];
+      let cleanMid = null;
+
+      for (let t = 0; t < n; t++) {
+        const clean = makeClean(baseX + t * motion);
+        if (t === mid) cleanMid = clean;
+        noisies.push(addNoise(clean, sigma, rng));
+      }
+      if (n === 1) cleanMid = makeClean(baseX);
+
+      const cur = noisies[mid];
+      let useStrength = strength;
+      if (jitter) {
+        // 演示闪：在强度上叠加周期抖动
+        useStrength = Math.max(0, strength + 1.6 * Math.sin(flickerPhase));
+      }
+
+      const spatOnly = gaussianBlur(cur, strength);
+      let fused;
+      if (n === 1) {
+        fused = gaussianBlur(cur, useStrength);
+      } else {
+        fused = alignedFuse(noisies, motion, conf);
+        fused = gaussianBlur(fused, useStrength);
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const scale = 2;
+      const gap = 22;
+      const panelW = W * scale;
+      const y0 = 36;
+      const x0 = 22;
+
+      const chessC = chessContrast(fused);
+      drawPanel(cleanMid, x0, y0, scale, "干净当前帧", null);
+      drawPanel(cur, x0 + panelW + gap, y0, scale, "含噪当前帧", {
+        text: "σ = " + sigma.toFixed(2),
+        color: MUTED,
+      });
+      drawPanel(spatOnly, x0 + 2 * (panelW + gap), y0, scale, "只拧强度", {
+        text: strength >= 2.8 ? "过平滑风险" : "空域结果",
+        color: strength >= 2.8 ? WAVE : TEAL,
+      });
+      drawPanel(fused, x0 + 3 * (panelW + gap), y0, scale, "完整管线", {
+        text: jitter
+          ? "抖动中 σ≈" + useStrength.toFixed(1)
+          : "棋盘对比 " + chessC.toFixed(3),
+        color:
+          (motion > 0 && conf < 0.45 && n >= 3) || strength >= 2.8 || jitter
+            ? WAVE
+            : TEAL,
+      });
+
+      const msg = advice(strength, n, conf, motion, jitter);
+      readout.textContent = msg;
+      ctx.fillStyle = TEAL;
+      if ((motion > 0 && conf < 0.45 && n >= 3) || strength >= 2.8 || jitter) {
+        ctx.fillStyle = WAVE;
+      }
+      ctx.font = "13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+      ctx.fillText(
+        "强度 " +
+          strength.toFixed(1) +
+          "  ·  N=" +
+          n +
+          "  ·  置信 " +
+          conf.toFixed(2) +
+          "  ·  运动 " +
+          motion +
+          " px/帧" +
+          (jitter ? "  ·  闪烁演示开" : ""),
+        22,
+        340
+      );
+    }
+
+    strengthEl.addEventListener("input", render);
+    nEl.addEventListener("input", render);
+    confEl.addEventListener("input", render);
+    motionEl.addEventListener("input", render);
+    sigmaEl.addEventListener("input", render);
+    jitterEl.addEventListener("change", render);
+
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = btn.getAttribute("data-preset");
+        jitterEl.checked = false;
+        if (p === "ok") {
+          strengthEl.value = "1.0";
+          nEl.value = "3";
+          confEl.value = "0.9";
+          motionEl.value = "4";
+          sigmaEl.value = "0.12";
+        } else if (p === "blur") {
+          strengthEl.value = "3.5";
+          nEl.value = "1";
+          confEl.value = "1";
+          motionEl.value = "0";
+          sigmaEl.value = "0.12";
+        } else if (p === "flicker") {
+          strengthEl.value = "1.2";
+          nEl.value = "7";
+          confEl.value = "0.7";
+          motionEl.value = "2";
+          sigmaEl.value = "0.12";
+          jitterEl.checked = true;
+        } else if (p === "smear") {
+          strengthEl.value = "0.8";
+          nEl.value = "7";
+          confEl.value = "0.1";
+          motionEl.value = "7";
+          sigmaEl.value = "0.12";
+        }
+        render();
+      });
+    });
+
+    // 勾选抖动时轻微动画，方便看见「闪」
+    function tick() {
+      if (jitterEl.checked) {
+        flickerPhase += 0.12;
+        render();
+      }
+      requestAnimationFrame(tick);
+    }
+    render();
+    requestAnimationFrame(tick);
+  })();
+  </script>
+</body>
+</html>

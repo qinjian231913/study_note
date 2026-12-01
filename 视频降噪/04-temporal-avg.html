@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 4 篇 · 时域平均：多帧叠在一起</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        视频降噪 · 去沙留纹
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="03-spatial-filters.html">第 3 篇</a>
+        <a href="04-temporal-avg.html" aria-current="page">第 4 篇</a>
+        <a href="05-flow-fuse.html">第 5 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 4 篇 · 时域平均 · 约 50 分钟</p>
+    <h1>时域平均：多帧叠在一起</h1>
+    <p class="lede">上一篇在空域里刷邻居；这一篇把刷子转到时间轴上——把前后几帧<strong>同一位置</strong>叠起来取平均。教学口诀钉死：独立噪声、N 帧平均，噪声标准差大约变成原来的 <strong>1/√N</strong>。静止时很赚；一平移，硬叠就会拖影。本篇把「为什么赚、为什么翻车」看清，下一篇再教「先对齐再平均」。</p>
+    <div class="meta">
+      <span class="pill">先读：第 3 篇 · 空域滤波</span>
+      <span class="pill">下一篇：光流对齐融合</span>
+      <span class="pill">1/√N · 静止 · 拖影</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：多拍几张叠一起，沙淡了</a></li>
+        <li><a href="#idea">白话：同一格、不同时刻，投票</a></li>
+        <li><a href="#sqrtn">口诀锁定：约降为 1/√N</a></li>
+        <li><a href="#still">静止：干净得像换了 ISO</a></li>
+        <li><a href="#motion">平移：平均变成拖影</a></li>
+        <li><a href="#align">出路：先对齐，再享受 √N</a></li>
+        <li><a href="#formula">公式墙（配人话）</a></li>
+        <li><a href="#try">交互：拧 N 与运动量</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：多拍几张叠一起，沙淡了</h2>
+    <p>夜景里你把手机架在三脚架上，连拍九张几乎一样的照片。每一张都有细沙；把它们<strong>像素对像素</strong>加起来再除以 9，沙子会明显淡下去，墙面、招牌边往往还在。</p>
+    <p>视频降噪里的「时域平均」就是同一件事，只不过「多张照片」换成了「前后几帧」：</p>
+    <ul>
+      <li>相机、物体都几乎没动 → 同一坐标对应<strong>同一个真实点</strong>；</li>
+      <li>噪声却在乱跳 → 这一帧偏亮一点，下一帧偏暗一点；</li>
+      <li>叠起来平均 → 真亮度留下来，乱跳互相抵消。</li>
+    </ul>
+    <div class="callout note">
+      <p>生活类比：称一袋米。称一次，指针抖一点；称九次取平均，抖幅大概变成三分之一。米的重量（真信号）没变；抖的是秤（噪声）。前提是：你每次称的是<strong>同一袋米</strong>——别第一次称米、第二次称土豆还硬平均。</p>
+    </div>
+    <p>第 2 篇已经用「两把刷子」对比过空域与时域。本篇把时域刷拆开讲透：公式怎么来、N 怎么拧、运动怎么翻车。</p>
+
+    <h2 id="idea">白话：同一格、不同时刻，投票</h2>
+    <p>固定一个像素坐标 <em>(x, y)</em>。打开第 <em>t−1</em>、<em>t</em>、<em>t+1</em>……共 N 帧，把<strong>这一格</strong>的亮度拿出来，加总再除以 N。这就是最简时域平均。</p>
+    <figure>
+      <img src="assets/figures/ch04_stack_idea.png" alt="示意：前后帧同一格叠平均，沙子被冲淡">
+      <figcaption>图 4-1　左：时间轴上的几帧，圈出「同一格」。右：平均之后，乱跳被冲淡。口诀写在卡片上——独立噪声、N 帧平均 → 约 1/√N。</figcaption>
+    </figure>
+    <p>它<strong>没有</strong>去碰左右邻居，所以不像空域均值那样容易把竖条边抹成灰带。它抹的是「时间上的自己」。这也是静止场景里时域往往更护边缘的原因（第 2 篇已演示过）。</p>
+    <p>但有一个硬前提，后面翻车全从这儿来：</p>
+    <p class="formula">同一坐标，在这 N 帧里，必须仍是同一个真实点</p>
+    <p>白话：你以为在给同一袋米称九次；若米袋被人挪走了，你还在同一秤盘位置硬平均——平均对象已经不是「同一真实亮度」。</p>
+
+    <h2 id="sqrtn">口诀锁定：约降为 1/√N</h2>
+    <p>教学噪声用加性高斯白噪声（AWGN）：每一帧的噪声彼此大致独立、均值约 0、标准差为 σ。独立噪声平均时，方差按 N 往下掉，标准差按 √N 往下掉：</p>
+    <p class="formula">σ<sub>avg</sub> ≈ σ / √N</p>
+    <p>白话（本专题锁定口诀）：</p>
+    <ul>
+      <li>N = 4 → √4 = 2 → 抖幅大约<strong>减半</strong>；</li>
+      <li>N = 9 → √9 = 3 → 大约变成原来的<strong>三分之一</strong>；</li>
+      <li>N = 16 → √16 = 4 → 大约变成原来的<strong>四分之一</strong>。</li>
+    </ul>
+    <p>注意：是 <strong>1/√N</strong>，不是 1/N。帧数翻四倍，噪声大概减半，不是变成四分之一。想再减半，还得再翻四倍帧数——收益越来越贵。</p>
+    <figure>
+      <img src="assets/figures/ch04_sqrt_n.png" alt="左：理论与实测 1/√N 曲线；右：N=1/4/16 视觉对比">
+      <figcaption>图 4-2　左：理论曲线 σ/√N 与平坦区实测标准差贴在一起——口诀不是口号。右：同一静止竖条，N 从 1→4→16，沙子肉眼可见地淡下去。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>口诀生效的三个前提（缺一就打折）：① 噪声大致独立；② 信号已对齐（同一格仍是同一真实点）；③ 噪声均值约 0。本篇先在「完全静止」里让口诀成立；运动破坏的是前提 ②。</p>
+    </div>
+
+    <h2 id="still">静止：干净得像换了 ISO</h2>
+    <p>把竖条钉死在画面中间，每帧只加随机沙子（AWGN），再做 N=1 / 4 / 9 的时域平均。你会看到：</p>
+    <ul>
+      <li>单帧：平坦区沙很粗；</li>
+      <li>N=4：大约减半，已经舒服很多；</li>
+      <li>N=9：大约三分之一，边还在——因为我们没横向抹邻居。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch04_still_clean.png" alt="静止：干净、单帧、N=4、N=9 四宫格">
+      <figcaption>图 4-3　静止场景。从单帧到 N=9，平坦区沙子按 √N 往下掉；竖条轮廓没有被空域那样糊掉。图注里的「平坦区 std」是脚本实测，用来对照口诀。</figcaption>
+    </figure>
+    <p>监控里的空走廊、三脚架锁死的夜景访谈背景、几乎不动的产品静物——都是时域平均的舒适区。这时多借几帧，往往比在本帧里猛糊更划算。</p>
+
+    <h2 id="motion">平移：平均变成拖影</h2>
+    <p>现在让竖条<strong>每帧往右挪几个像素</strong>，仍然在同一坐标硬平均——不做任何对齐。</p>
+    <p>发生了什么？</p>
+    <ol>
+      <li>第 t−2 帧，亮条在偏左；</li>
+      <li>第 t 帧，亮条在中间；</li>
+      <li>第 t+2 帧，亮条在偏右；</li>
+      <li>同一 x 上，有的帧是「条」，有的帧是「灰底」——平均后每个位置都沾一点亮 → <strong>拖影 / 鬼影</strong>。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch04_motion_ghost.png" alt="运动：未对齐平均出现拖影，N 越大拖影越长">
+      <figcaption>图 4-4　竖条在平移。N=3 拖影已露头；N=9 拖得更长、更淡。噪声是下去了，但结构错了——这往往比沙子更刺眼。</figcaption>
+    </figure>
+    <p>更糟的是：N 越大，1/√N 在纸面上越好看，未对齐时拖影窗口也越长。静止时「多叠几帧」是金矿；运动时「多叠几帧」可能是拖影矿。</p>
+    <p class="formula">未对齐的时域平均 ≈ 欢迎拖影</p>
+    <p>白话：口诀 1/√N 只管噪声抖幅；它不管你有没有把错位的结构叠在一起。结构误差一上来，公式就不再保你的观感。</p>
+
+    <h2 id="align">出路：先对齐，再享受 √N</h2>
+    <p>时域平均本身没错，错的是「没对齐还硬叠」。工程上常见三条路：</p>
+    <figure>
+      <img src="assets/figures/ch04_need_align.png" alt="三条出路：硬平均、先对齐再平均、少叠或退空域">
+      <figcaption>图 4-5　三条出路。本篇已经演示了①硬平均的坑；②「先对齐再平均」是下一篇主角；③运动很大时缩短 N、降权或退回空域，也是常用保底。</figcaption>
+    </figure>
+    <ol>
+      <li><strong>先对齐再平均</strong>：用光流 / 块运动，把邻帧拧到当前帧，让「同一真实点」重新叠在一起，再享受 1/√N（第 5 篇；光流细节见「视频图片拼接防抖」专题）。</li>
+      <li><strong>运动大就少用时域</strong>：缩短时间窗口、对可疑邻居降权，甚至暂时只用空域。</li>
+      <li><strong>去邻帧里找相似块</strong>：不只盯同一坐标（第 6 篇 BM3D 家族）。</li>
+    </ol>
+    <p>本篇只要先怕这件事，并记住：<strong>想安全地用 1/√N，先保证对齐</strong>。</p>
+
+    <h2 id="formula">公式墙（配人话）</h2>
+    <p>观测模型沿用第 1 篇：</p>
+    <p class="formula">I(x, y, t) = I<sub>0</sub>(x, y, t) + n(x, y, t)</p>
+    <p>白话：看见的 = 干净 + 噪声。教学默认 n 是 AWGN，不同帧大致独立。</p>
+    <p>未对齐的最简时域平均（坐标锁死）：</p>
+    <p class="formula">Î(x, y, t) = (1/N) Σ<sub>k∈K</sub> I(x, y, t+k)</p>
+    <p>白话：把相对偏移集合 K（例如 {−4,…,4}）里每一帧的同一格加起来除以 N。N = |K|。</p>
+    <p>理想静止（I<sub>0</sub> 在窗口内几乎不变）+ 独立噪声时：</p>
+    <p class="formula">σ<sub>avg</sub> ≈ σ / √N　　（口诀：1/√N）</p>
+    <p>白话：方差除以 N，标准差除以 √N。帧数翻 4 倍，抖幅约减半。</p>
+    <p>若物体平移，真实信号变成 I<sub>0</sub>(x − v·k, y, t) 一类，硬平均混进错位结构，误差主导项从「噪声」变成「拖影」——此时再谈 1/√N 没有指导意义。</p>
+
+    <h2 id="try">交互：拧 N 与运动量</h2>
+    <p>下面画布合成一条含噪竖条。拧<strong>时域帧数 N</strong>和<strong>每帧平移量</strong>：静止时看沙子按 √N 变淡；慢慢加大运动，看拖影什么时候压过收益。右侧读数会显示「理想降噪因子 1/√N」——记住它只在静止/对齐时靠谱。</p>
+    <div class="playground">
+      <canvas id="ta-demo" class="demo stack" width="840" height="380" aria-label="时域平均交互"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="still9">静止 N=9</button>
+        <button type="button" data-preset="still4">静止 N=4</button>
+        <button type="button" data-preset="mild">轻移</button>
+        <button type="button" data-preset="ghost">快移拖影</button>
+      </div>
+      <div class="controls">
+        <label for="nframes">时域帧数 N</label>
+        <input id="nframes" type="range" min="1" max="16" step="1" value="9">
+        <output id="nframes-out" for="nframes">9</output>
+        <label for="motion">运动（px/帧）</label>
+        <input id="motion" type="range" min="0" max="10" step="1" value="0">
+        <output id="motion-out" for="motion">0</output>
+        <label for="sigma">噪声 σ</label>
+        <input id="sigma" type="range" min="0.05" max="0.25" step="0.01" value="0.15">
+        <output id="sigma-out" for="sigma">0.15</output>
+      </div>
+      <p class="readout" id="ta-readout" aria-live="polite">拖动滑块，观察 1/√N 与拖影。</p>
+    </div>
+    <p>建议顺序：</p>
+    <ul>
+      <li>点「静止 N=9」：看平均结果多干净，对照读数 ≈0.33。</li>
+      <li>改成「静止 N=4」：沙子略粗一点，对照 ≈0.50——体会「不是 1/N」。</li>
+      <li>点「轻移」：结构开始发虚，口诀数字还在，但画面已经在说谎。</li>
+      <li>点「快移拖影」：N 再大也救不了未对齐——引出下一篇对齐。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 视频降噪
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch04_temporal_avg.py</code></pre>
+      <p>Windows PowerShell（若本主题尚未建 .venv，可暂时借用邻主题环境）：</p>
+      <pre class="terminal"><code>cd 视频降噪
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+..\3D视频\.venv\Scripts\python.exe code\ch04_temporal_avg.py</code></pre>
+      <p>会重画 <code>ch04_stack_idea.png</code>、<code>ch04_sqrt_n.png</code>、<code>ch04_still_clean.png</code>、<code>ch04_motion_ghost.png</code>、<code>ch04_need_align.png</code>，以及你的 <code>ch04_my_stack.png</code>。结尾打印 1/√N 与静止/运动误差对比，并输出「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch04_temporal_avg.py"><code>code/ch04_temporal_avg.py</code></a>，只改文件顶部「改这里」里的三个数。课文五张对照图按固定参数重画，不跟它们走。</p>
+    <figure>
+      <img src="assets/figures/ch04_my_stack.png" alt="改这里默认：静止九帧叠平均">
+      <figcaption>图 4-6　改这里的默认：N=9、运动 0、σ=0.15。改完再运行，只有这张「我的叠帧」会变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持 <code>MY_MOTION = 0</code>，把 <code>MY_N_FRAMES</code> 依次改成 1、4、9、16。对照标题里的 1/√N，看沙子淡多少。</li>
+        <li>改成 <code>MY_MOTION = 5</code>、<code>MY_N_FRAMES = 9</code>。应出现明显拖影——口诀数字再好看也救不了结构。</li>
+        <li>运动仍为 5，把 N 降到 3。拖影会短一些：体会「窗口越长，错位代价越大」。</li>
+        <li>回到静止，试 <code>MY_SIGMA = 0.22</code>、<code>MY_N_FRAMES = 16</code>：粗沙 + 大 N，肉眼接近「换了低 ISO」。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 教学口诀「1/√N」到底在说什么？N=9 时噪声标准差大约变成原来的几分之几？</summary>
+      <p>在独立噪声、已对齐的前提下，N 帧平均后噪声标准差大约变成原来的 1/√N。N=9 时 √9=3，大约变成原来的三分之一。注意是 1/√N，不是 1/N。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 为什么完全静止时，时域平均往往能降噪还不像空域均值那样糊边？</summary>
+      <p>时域平均只把「同一格在不同时刻」的值平均，不把左右像素搅在一起；边缘两侧各自跟自己的时间邻居投票。空域均值的窗口会同时吃到亮侧和暗侧，更容易糊成灰带。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 物体每帧明显平移、却仍在同一坐标硬平均，会出现什么？N 加大时拖影通常怎样？</summary>
+      <p>会出现拖影 / 鬼影：不同时刻的物体位置被叠在同一坐标上。N 越大，参与错位的帧越多，拖影往往更长（即使噪声数字上更小）。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 「想安全地用 1/√N」下一步通常该做什么？本专题哪一篇讲？</summary>
+      <p>先对齐再平均：用光流或块运动把邻帧拧到当前帧，让同一真实点重新叠在一起，再做加权/平均。第 5 篇讲对齐融合；光流细节指向拼接防抖专题。</p>
+    </details>
+
+    <p>下一篇进入「拧齐再叠」：光流（或块运动）把邻帧 warp 到当前帧，再融合；并认清遮挡与错误流场会造出什么样的假影。</p>
+    <p><a href="05-flow-fuse.html">下一篇：对齐后再融合 · 光流帮你找对应点 →</a></p>
+
+    <nav class="crumbs" aria-label="上下篇">
+      <a href="03-spatial-filters.html">← 第 3 篇 · 空域滤波</a>
+      <a href="index.html">目录</a>
+      <a href="05-flow-fuse.html">第 5 篇 · 光流对齐 →</a>
+    </nav>
+
+    <footer class="site-foot">
+      <p>视频降噪 · 第 4 篇 · 时域平均</p>
+    </footer>
+  </div>
+
+  <script>
+  (function () {
+    const WAVE = "#c24d28";
+    const TEAL = "#0e6b66";
+    const INK = "#1c1915";
+    const MUTED = "#5c564c";
+    const PAPER = "#fffdf8";
+
+    const canvas = document.getElementById("ta-demo");
+    const ctx = canvas.getContext("2d");
+    const nEl = document.getElementById("nframes");
+    const motionEl = document.getElementById("motion");
+    const sigmaEl = document.getElementById("sigma");
+    const nOut = document.getElementById("nframes-out");
+    const motionOut = document.getElementById("motion-out");
+    const sigmaOut = document.getElementById("sigma-out");
+    const readout = document.getElementById("ta-readout");
+
+    const W = 120;
+    const H = 80;
+    let seed = 42;
+
+    function mulberry32(a) {
+      return function () {
+        let t = (a += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function gauss(rng) {
+      let u = 0, v = 0;
+      while (u === 0) u = rng();
+      while (v === 0) v = rng();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function makeClean(barX) {
+      const img = new Float32Array(W * H);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let v = 0.40;
+          if (x >= barX && x < barX + 14) v = 0.90;
+          if (y === Math.floor(H / 5) || y === (H >> 1) || y === Math.floor((4 * H) / 5)) v *= 0.82;
+          img[y * W + x] = v;
+        }
+      }
+      return img;
+    }
+
+    function addNoise(clean, sigma, rng) {
+      const out = new Float32Array(W * H);
+      for (let i = 0; i < out.length; i++) {
+        out[i] = Math.min(1, Math.max(0, clean[i] + sigma * gauss(rng)));
+      }
+      return out;
+    }
+
+    function temporalMean(frames) {
+      const out = new Float32Array(W * H);
+      const n = frames.length;
+      for (let i = 0; i < out.length; i++) {
+        let s = 0;
+        for (let t = 0; t < n; t++) s += frames[t][i];
+        out[i] = s / n;
+      }
+      return out;
+    }
+
+    function flatStd(img) {
+      let s = 0, s2 = 0, n = 0;
+      for (let y = 8; y < 40; y++) {
+        for (let x = 4; x < 28; x++) {
+          const v = img[y * W + x];
+          s += v;
+          s2 += v * v;
+          n++;
+        }
+      }
+      const mean = s / n;
+      return Math.sqrt(Math.max(0, s2 / n - mean * mean));
+    }
+
+    function toImageData(img) {
+      const data = ctx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) {
+        const g = Math.round(img[i] * 255);
+        const j = i * 4;
+        data.data[j] = g;
+        data.data[j + 1] = g;
+        data.data[j + 2] = g;
+        data.data[j + 3] = 255;
+      }
+      return data;
+    }
+
+    function drawPanel(img, dx, dy, scale, title, tip) {
+      const id = toImageData(img);
+      const tmp = document.createElement("canvas");
+      tmp.width = W;
+      tmp.height = H;
+      tmp.getContext("2d").putImageData(id, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(tmp, dx, dy, W * scale, H * scale);
+      ctx.strokeStyle = MUTED;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(dx + 0.5, dy + 0.5, W * scale - 1, H * scale - 1);
+      ctx.fillStyle = INK;
+      ctx.font = "13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+      ctx.fillText(title, dx, dy - 8);
+      if (tip) {
+        ctx.fillStyle = tip.color;
+        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+        ctx.fillText(tip.text, dx, dy + H * scale + 16);
+      }
+    }
+
+    function advice(motion, n, factor) {
+      if (motion === 0) {
+        return n === 1
+          ? "静止但 N=1：没有时间邻居可借，只是单帧含噪。"
+          : "静止对齐 → 口诀靠谱。理想因子 1/√" + n + " ≈ " + factor.toFixed(2) + "。看右边沙子淡了、边还在。";
+      }
+      if (motion <= 2) {
+        return "轻移：结构开始发虚。数字 1/√" + n + "≈" + factor.toFixed(2) + " 仍写着，但画面已在说谎——准备对齐。";
+      }
+      return "快移未对齐：拖影压过收益。别再加 N 硬叠；下一篇先对齐再融合。";
+    }
+
+    function render() {
+      const n = Number(nEl.value);
+      const motion = Number(motionEl.value);
+      const sigma = Number(sigmaEl.value);
+      nOut.textContent = String(n);
+      motionOut.textContent = String(motion);
+      sigmaOut.textContent = sigma.toFixed(2);
+
+      const rng = mulberry32(seed);
+      const mid = Math.floor(n / 2);
+      const baseX = Math.round(W / 2 - 7 - mid * motion);
+      const noisies = [];
+      let cleanMid = null;
+      for (let t = 0; t < n; t++) {
+        const clean = makeClean(baseX + t * motion);
+        if (t === mid) cleanMid = clean;
+        noisies.push(addNoise(clean, sigma, rng));
+      }
+
+      const avg = temporalMean(noisies);
+      const factor = 1 / Math.sqrt(n);
+      const std1 = flatStd(noisies[mid]);
+      const stdN = flatStd(avg);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const scale = 2.2;
+      const gap = 28;
+      const panelW = W * scale;
+      const y0 = 40;
+      const x0 = 36;
+      drawPanel(cleanMid, x0, y0, scale, "干净当前帧", null);
+      drawPanel(noisies[mid], x0 + panelW + gap, y0, scale, "含噪当前帧", {
+        text: "平坦区 std≈" + std1.toFixed(3),
+        color: MUTED,
+      });
+      drawPanel(avg, x0 + 2 * (panelW + gap), y0, scale, "时域平均 N=" + n, {
+        text: motion === 0
+          ? "实测 std≈" + stdN.toFixed(3) + "（理想×" + factor.toFixed(2) + "）"
+          : "未对齐 → 拖影",
+        color: motion === 0 ? TEAL : WAVE,
+      });
+
+      // 底部口诀条
+      ctx.fillStyle = motion === 0 ? TEAL : WAVE;
+      ctx.font = "13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+      ctx.fillText(
+        "口诀 1/√N ≈ " + factor.toFixed(3) +
+          (motion === 0 ? "　·　静止：公式可用" : "　·　运动：公式不保观感"),
+        36,
+        340
+      );
+
+      readout.textContent = advice(motion, n, factor);
+    }
+
+    nEl.addEventListener("input", render);
+    motionEl.addEventListener("input", render);
+    sigmaEl.addEventListener("input", render);
+
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = btn.getAttribute("data-preset");
+        if (p === "still9") {
+          motionEl.value = "0";
+          nEl.value = "9";
+          sigmaEl.value = "0.15";
+        } else if (p === "still4") {
+          motionEl.value = "0";
+          nEl.value = "4";
+          sigmaEl.value = "0.15";
+        } else if (p === "mild") {
+          motionEl.value = "2";
+          nEl.value = "9";
+          sigmaEl.value = "0.12";
+        } else if (p === "ghost") {
+          motionEl.value = "7";
+          nEl.value = "9";
+          sigmaEl.value = "0.12";
+        }
+        seed = (seed + 19) % 100000;
+        render();
+      });
+    });
+
+    render();
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 1 篇 · 噪声模型：高斯白噪声先当尺子</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        视频降噪 · 去沙留纹
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="00-grain.html">第 0 篇</a>
+        <a href="01-noise-model.html" aria-current="page">第 1 篇</a>
+        <a href="02-spatial-temporal.html">第 2 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 1 篇 · 噪声模型 · 约 45 分钟</p>
+    <h1>噪声模型：高斯白噪声先当尺子</h1>
+    <p class="lede">上一篇看见「画面上有沙子」。这一篇把沙子写成一句话：观测 = 干净信号 + 噪声。教学里默认用加性高斯白噪声（AWGN），用一个数 σ 描述「沙有多粗」。真实相机还有泊松、色度、压缩噪声——先点到，不展开推导。先有统一尺子，后面比算法才公平。</p>
+    <div class="meta">
+      <span class="pill">先读：第 0 篇 · 沙子与雪花</span>
+      <span class="pill">下一篇：空域还是时域</span>
+      <span class="pill">I = I₀ + n · σ · AWGN</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一张底，为什么有的沙更粗</a></li>
+        <li><a href="#model">白话：观测 = 干净 + 噪声</a></li>
+        <li><a href="#sigma">σ 是什么：直方图有多胖</a></li>
+        <li><a href="#awgn">AWGN：本专题的默认尺子</a></li>
+        <li><a href="#others">点到：泊松、色度、压缩</a></li>
+        <li><a href="#formula">公式墙（配人话）</a></li>
+        <li><a href="#try">交互：拧 σ 看沙子</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一张底，为什么有的沙更粗</h2>
+    <p>想象两段夜景视频：</p>
+    <ul>
+      <li>一段 ISO 拧得很猛，暗部像撒了粗盐；</li>
+      <li>一段曝光更足，同样场景只剩细细一层霜。</li>
+    </ul>
+    <p>场景差不多，光线差不多，差别主要在「叠在干净画面上的随机扰动有多大」。若你只会说「好吵」「还行」，后面没法拧旋钮、也没法比算法。需要一把<strong>数字尺子</strong>：用一个数描述「沙有多粗」。</p>
+    <p>本篇就把这把尺子钉死。先别管降噪怎么做——只问：噪声在公式里怎么写？σ 读起来是什么意思？为什么笔记默认用高斯白噪声，而不是一上来堆真实相机的全部物理？</p>
+    <div class="callout note">
+      <p>先记住一句：<strong>观测画面 = 我们想要的干净亮度 + 一层随机沙子</strong>。教学沙子默认叫 AWGN；σ 越大，沙子越粗。</p>
+    </div>
+
+    <h2 id="model">白话：观测 = 干净 + 噪声</h2>
+    <p>把某一帧、某一个像素的亮度想成两样东西叠在一起：</p>
+    <ol>
+      <li><strong>干净信号 I₀</strong>：假如传感器、增益、压缩都完美，这一格「该」是多少亮；</li>
+      <li><strong>噪声 n</strong>：这一格实际多出来或少掉的那一点点随机偏差。</li>
+    </ol>
+    <p>眼睛看见的是它们的和：</p>
+    <p class="formula">I = I₀ + n</p>
+    <p>白话：观测 I 等于干净 I₀ 加上噪声 n。「加性」就是这个加号——沙子是<strong>叠上去</strong>的，不是把整张图乘糊。</p>
+    <p>生活类比：白墙上贴了一张清晰海报（I₀）。有人往墙上撒了一把半透明盐粒（n）。你拍照得到的是「海报 + 盐」叠在一起（I）。降噪想做的事，粗讲就是：尽量抹掉盐，别把海报上的字一起抹糊。</p>
+    <figure>
+      <img src="assets/figures/ch01_clean_vs_noisy.png" alt="左：干净示意；右：叠了高斯白噪声的观测">
+      <figcaption>图 1-1　左是干净信号 I₀（合成示意），右是叠了 AWGN 之后的观测 I。竖条细纹还在，但被沙子盖了一层霜。</figcaption>
+    </figure>
+    <p>读图时抓住三句：</p>
+    <ul>
+      <li>左边不是「已经降噪过」，而是我们在电脑里<strong>事先知道</strong>的真值——方便教学对比；</li>
+      <li>右边才是「相机交出来的那一帧」的简化版；</li>
+      <li>真正干活时，I₀ 往往拿不到，只能从 I 去猜——所以才需要模型与算法。</li>
+    </ul>
+
+    <h2 id="sigma">σ 是什么：直方图有多胖</h2>
+    <p>噪声 n 不是固定一个数，而是<strong>每个像素各自乱跳</strong>。跳得有多厉害？用一个常用统计量描述：</p>
+    <p class="formula">σ　（读作「西格玛」）</p>
+    <p>白话：σ 是噪声的<strong>标准差</strong>——描写「偏离 0 有多散」。σ 小，大多数像素的 n 都贴着 0，画面只像细霜；σ 大，n 经常跳很远，看起来像粗盐。</p>
+    <p>若噪声大致服从「中间高、两边低」的钟形分布（高斯），还有两条好记的经验：</p>
+    <ul>
+      <li>大约 <strong>68%</strong> 的噪声值落在 −σ 到 +σ 之间；</li>
+      <li>大约 <strong>95%</strong> 落在 −2σ 到 +2σ 之间。</li>
+    </ul>
+    <p>类比：班里同学身高围绕平均身高上下晃。标准差小，大家差不多高；标准差大，特别高和特别矮的都更多。噪声的 σ 就是「晃得有多凶」。</p>
+    <figure>
+      <img src="assets/figures/ch01_sigma_hist.png" alt="左：噪声随像素乱跳与±σ带；右：直方图与高斯曲线">
+      <figcaption>图 1-2　左：把很多像素的噪声值排成一条线，在 ±σ、±2σ 带子里乱跳。右：堆成直方图，形状贴近高斯钟形；钟越胖，σ 越大。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>本专题里，亮度默认按 <strong>0～1</strong> 理解（也可以想成 0～255 再除以 255）。写 σ = 0.08，意思是「相对满量程大约 8% 量级的抖动」——方便脚本与网页滑块统一，不在这里抠相机原始 ADU。</p>
+    </div>
+    <figure>
+      <img src="assets/figures/ch01_sigma_ladder.png" alt="同一干净图在四种σ下的观感">
+      <figcaption>图 1-3　同一张干净底，σ 从 0.02 拧到 0.20。旋钮只动一个数，沙子从细霜变成粗盐——后面算法对比时，请先问清「在哪个 σ 下比的」。</figcaption>
+    </figure>
+
+    <h2 id="awgn">AWGN：本专题的默认尺子</h2>
+    <p><strong>AWGN</strong> 是 Additive White Gaussian Noise 的缩写，拆开三块记：</p>
+    <ul>
+      <li><strong>Additive（加性）</strong>：写成 I = I₀ + n，沙子是加上去的；</li>
+      <li><strong>Gaussian（高斯）</strong>：n 的直方图接近钟形，由均值和 σ 描述；教学里均值取 0；</li>
+      <li><strong>White（白）</strong>：口语上指「各像素、各时刻的噪声彼此差不多独立乱跳」，没有固定条纹图案。像白光包含各种频率——白噪声也「哪儿都有一点点」，没有偏爱某一条花纹。</li>
+    </ul>
+    <p>为什么教学默认它？</p>
+    <ol>
+      <li><strong>一个旋钮就够讲清故事</strong>：拧 σ，立刻看见粗细变化；</li>
+      <li><strong>方便公平对比</strong>：论文和教材里大量合成实验用 AWGN，你复现时尺子一致；</li>
+      <li><strong>数学好说话</strong>：后面时域平均会碰到「独立噪声叠 N 次，标准差大约变成 1/√N」——在 AWGN、静止对齐的理想条件下最好懂。</li>
+    </ol>
+    <p>它<strong>不是</strong>声称「真实夜景只有 AWGN」。它是一把<strong>教学与评测用的标准尺</strong>：先把算法在尺子上比明白，再谈真实噪声有多刁钻。</p>
+    <figure>
+      <img src="assets/figures/ch01_formula_card.png" alt="公式卡片：I=I0+n，n服从均值0方差σ²的高斯">
+      <figcaption>图 1-4　本专题锁定的教学卡片。看见 σ，就把它翻译成「沙有多粗」；看见 AWGN，就翻译成「加性 + 高斯 + 白」。</figcaption>
+    </figure>
+
+    <h2 id="others">点到：泊松、色度、压缩</h2>
+    <p>真实链路里，沙子往往不止一种。这里只<strong>点名认脸</strong>，公式不抢戏：</p>
+    <ul>
+      <li><strong>泊松 / 光子噪声</strong>：光本身是一粒一粒来的。暗部光子少，相对起伏更明显——常觉得「暗处更吵」。严格模型与亮度有关，不是处处同一个 σ。</li>
+      <li><strong>色度噪声</strong>：不只灰沙子，还有红绿蓝乱跳的彩点，夜景放大后特别扎眼。</li>
+      <li><strong>压缩噪声</strong>：H.264 / HEVC 一类编码会引入块效应、振铃，看起来像方格接缝或蚊噪，和传感器随机沙不完全一样。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch01_other_noise_peek.png" alt="四种噪声外观示意：AWGN、泊松味、色度、压缩块">
+      <figcaption>图 1-5　四种外观示意（合成夸张）。左上 AWGN 是本专题默认；其余三种后面篇章会再碰头，但评估脚本仍常先用 AWGN 统一尺子。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>读到这里的正确姿势：能指着图说出「这像哪种脸」即可。不必背泊松公式。第 9 篇会从拍摄到压缩再串一遍噪声从哪进门。</p>
+    </div>
+
+    <h2 id="formula">公式墙（配人话）</h2>
+    <p>加性模型：</p>
+    <p class="formula">I = I₀ + n</p>
+    <p>白话：你看见的 = 想要的 + 沙子。</p>
+    <p>高斯白噪声（均值 0，方差 σ²）：</p>
+    <p class="formula">n ∼ 𝒩(0, σ²)</p>
+    <p>白话：噪声围绕 0 跳；σ² 是方差，σ 是标准差。钟越胖，沙越粗。</p>
+    <p>教学量程约定：</p>
+    <p class="formula">I, I₀ ∈ [0, 1]　　（也可先按 0–255 再 ÷255）</p>
+    <p>白话：本笔记脚本默认把亮度放到 0～1。看见 σ = 0.08，就按「大约一成满量程」的抖动来建立直觉。</p>
+    <p>和后面篇章的接头（先记口号）：</p>
+    <p class="formula">理想静止对齐时，N 帧平均 → 噪声标准差 ≈ σ / √N</p>
+    <p>白话：独立乱跳的沙子叠多帧再平均，会变细——但人一动、相机一抖，这句就打折。第 2、4、5 篇专门挖这个坑。</p>
+
+    <h2 id="try">交互：拧 σ 看沙子</h2>
+    <p>下面左侧是干净示意，中间是叠了 AWGN 的观测，右侧是残差（观测减干净，颜色夸大）。拖动 σ，看沙子从细霜变粗盐；顺带读一下「样本标准差」是否跟着走。</p>
+    <div class="playground">
+      <canvas id="noise-demo" class="demo stack" width="840" height="360" aria-label="σ 与 AWGN 交互示意"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="fine">细霜（0.02）</button>
+        <button type="button" data-preset="mid">常用教学（0.08）</button>
+        <button type="button" data-preset="coarse">粗盐（0.18）</button>
+        <button type="button" data-preset="reroll">换一把沙子</button>
+      </div>
+      <div class="controls">
+        <label for="sigma">σ（相对 0–1）</label>
+        <input id="sigma" type="range" min="0" max="0.28" step="0.01" value="0.08">
+        <output id="sigma-out" for="sigma">0.08</output>
+      </div>
+      <p class="readout" id="noise-readout" aria-live="polite">拖动滑块，观察沙子粗细。</p>
+    </div>
+    <p>建议顺序：</p>
+    <ul>
+      <li>点「细霜」：细节还在，沙几乎要凑近看；</li>
+      <li>点「常用教学」：本专题后面很多对比会落在这一档附近；</li>
+      <li>点「粗盐」：竖条细纹开始被淹没——体会「去沙」和「留纹」为什么会打架；</li>
+      <li>点「换一把沙子」：σ 不变，只换随机实现——噪声是随机的，不是固定贴图。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 视频降噪
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch01_noise_model.py</code></pre>
+      <p>Windows PowerShell：</p>
+      <pre class="terminal"><code>cd 视频降噪
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+python code/ch01_noise_model.py</code></pre>
+      <p>会重画 <code>ch01_clean_vs_noisy.png</code>、<code>ch01_sigma_hist.png</code>、<code>ch01_sigma_ladder.png</code>、<code>ch01_other_noise_peek.png</code>、<code>ch01_formula_card.png</code>，以及你的 <code>ch01_my_sigma.png</code>。结尾打印 MY_SIGMA 与样本标准差，并输出「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch01_noise_model.py"><code>code/ch01_noise_model.py</code></a>，只改文件顶部「改这里」里的 <code>MY_SIGMA</code>（可选改 <code>MY_SEED</code>）。课文对照图按固定参数重画，不跟这两个数走。</p>
+    <figure>
+      <img src="assets/figures/ch01_my_sigma.png" alt="改这里默认：干净、观测、残差三列">
+      <figcaption>图 1-6　改这里的默认：MY_SIGMA = 0.08。改完再运行，只有这张练习图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认 <code>MY_SIGMA = 0.08</code>，确认终端里样本标准差大约靠近 0.08，并看到「自检通过」。</li>
+        <li>改成 <code>MY_SIGMA = 0.02</code>，再运行：练习图应明显更干净，残差图更「平」。</li>
+        <li>改成 <code>MY_SIGMA = 0.18</code>：沙子变粗，竖条纹更难认。</li>
+        <li>只改 <code>MY_SEED = 99</code>（σ 仍 0.18）：粗细相近，但沙粒图案换了一版——体会「白噪声是随机实现，不是一张固定贴图」。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 公式 I = I₀ + n 里，哪一项是眼睛直接看见的？「加性」指什么？</summary>
+      <p>眼睛看见的是观测 I。加性指噪声是叠加上去的（加号），不是把整幅亮度整体乘糊。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. σ 变大时，噪声直方图与画面观感分别怎么变？</summary>
+      <p>直方图的钟形变胖（更散）；画面上沙子变粗、更明显。σ 是标准差，描写偏离 0 有多厉害。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. AWGN 三个字母大致对应哪三层意思？为什么教学先用它？</summary>
+      <p>Additive 加性、White 白（独立乱跳、无固定花纹）、Gaussian 高斯钟形。教学用它，是因为一个 σ 旋钮就够讲故事，且方便和常见实验对齐；不等于真实相机只有这一种噪声。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 泊松噪声、色度噪声、压缩块噪声，各自最抢眼的「脸」是什么？（点到即可）</summary>
+      <p>泊松味：暗部相对更吵。色度：彩色沙粒。压缩：方格接缝 / 块效应一类。本专题评估仍常先用 AWGN 当统一尺子。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>尺子有了：沙子是 I₀ 上叠的 n，粗细看 σ。下一篇问另一件关键事——抹沙子时，你是只刷<strong>这一帧的邻居</strong>（空域），还是借用<strong>前后帧</strong>（时域）？两把刷子手感完全不同，运动场景还会挖出拖影的坑。</p>
+
+    <p><a href="02-spatial-temporal.html">第 2 篇 · 空域还是时域：两把刷子</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="00-grain.html">上一篇</a>
+      <a href="02-spatial-temporal.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fffdf8";
+
+      var canvas = document.getElementById("noise-demo");
+      var slider = document.getElementById("sigma");
+      var out = document.getElementById("sigma-out");
+      var readout = document.getElementById("noise-readout");
+      if (!canvas || !slider) return;
+
+      var ctx = canvas.getContext("2d");
+      var W = 84;
+      var H = 56;
+      var clean = new Float64Array(W * H);
+      var seed = 7;
+
+      function mulberry32(a) {
+        return function () {
+          var t = (a += 0x6d2b79f5);
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function randn(rng) {
+        var u = 0, v = 0;
+        while (u === 0) u = rng();
+        while (v === 0) v = rng();
+        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+      }
+
+      function buildClean() {
+        for (var y = 0; y < H; y++) {
+          for (var x = 0; x < W; x++) {
+            var yy = y / (H - 1);
+            var xx = x / (W - 1);
+            var v = 0.22 + 0.55 * (1 - yy);
+            if (yy > 0.35) v += 0.12 * Math.sin(2 * Math.PI * x / 7);
+            v += 0.28 * Math.exp(-((xx - 0.72) * (xx - 0.72) + (yy - 0.28) * (yy - 0.28)) / 0.04);
+            v -= 0.18 * Math.exp(-((xx - 0.28) * (xx - 0.28) + (yy - 0.72) * (yy - 0.72)) / 0.06);
+            if (Math.abs((y - 8) - 0.55 * (x - 12)) < 0.9) v += 0.32;
+            clean[y * W + x] = Math.max(0, Math.min(1, v));
+          }
+        }
+      }
+
+      function drawPanel(img, x0, y0, cell, title, colorize) {
+        ctx.fillStyle = MUTED;
+        ctx.font = "13px Microsoft YaHei, PingFang SC, sans-serif";
+        ctx.fillText(title, x0, y0 - 8);
+        for (var y = 0; y < H; y++) {
+          for (var x = 0; x < W; x++) {
+            var t = img[y * W + x];
+            if (colorize) {
+              // coolwarm-ish residual：负偏蓝绿，正偏橙
+              var r, g, b;
+              if (t >= 0) {
+                r = Math.round(255 * Math.min(1, t));
+                g = Math.round(180 * (1 - t));
+                b = Math.round(120 * (1 - t));
+              } else {
+                var u = -t;
+                r = Math.round(100 * (1 - u));
+                g = Math.round(160 * (1 - 0.3 * u));
+                b = Math.round(255 * Math.min(1, u));
+              }
+              ctx.fillStyle = "rgb(" + r + "," + g + "," + b + ")";
+            } else {
+              var g8 = Math.round(255 * Math.max(0, Math.min(1, t)));
+              ctx.fillStyle = "rgb(" + g8 + "," + g8 + "," + g8 + ")";
+            }
+            ctx.fillRect(x0 + x * cell, y0 + y * cell, cell, cell);
+          }
+        }
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x0 + 0.5, y0 + 0.5, W * cell - 1, H * cell - 1);
+      }
+
+      function draw() {
+        var sigma = parseFloat(slider.value);
+        out.textContent = sigma.toFixed(2);
+        var rng = mulberry32(seed);
+        var noisy = new Float64Array(W * H);
+        var resid = new Float64Array(W * H);
+        var sum = 0, sum2 = 0;
+        for (var i = 0; i < clean.length; i++) {
+          var n = sigma * randn(rng);
+          var v = clean[i] + n;
+          if (v < 0) v = 0;
+          if (v > 1) v = 1;
+          noisy[i] = v;
+          resid[i] = v - clean[i];
+          sum += n;
+          sum2 += n * n;
+        }
+        var mean = sum / clean.length;
+        var emp = Math.sqrt(Math.max(0, sum2 / clean.length - mean * mean));
+        var scale = Math.max(3 * sigma, 0.02);
+        for (var j = 0; j < resid.length; j++) resid[j] = resid[j] / scale;
+
+        var w = canvas.width;
+        var h = canvas.height;
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, w, h);
+
+        var cell = Math.floor(Math.min((w - 80) / (3 * W), (h - 70) / H));
+        var panelW = W * cell;
+        var gap = Math.floor((w - 3 * panelW) / 4);
+        var y0 = 36;
+        drawPanel(clean, gap, y0, cell, "干净 I₀", false);
+        drawPanel(noisy, gap * 2 + panelW, y0, cell, "观测 I = I₀ + n", false);
+        drawPanel(resid, gap * 3 + panelW * 2, y0, cell, "残差（颜色夸大）", true);
+
+        readout.textContent =
+          "σ = " +
+          sigma.toFixed(2) +
+          "（0–1 亮度）· 样本标准差 ≈ " +
+          emp.toFixed(3) +
+          " · 约 68% 噪声落在 ±σ 内。种子 " +
+          seed +
+          "。";
+      }
+
+      slider.addEventListener("input", draw);
+      document.querySelectorAll("[data-preset]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var p = btn.getAttribute("data-preset");
+          if (p === "fine") slider.value = "0.02";
+          else if (p === "mid") slider.value = "0.08";
+          else if (p === "coarse") slider.value = "0.18";
+          else if (p === "reroll") seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+          draw();
+        });
+      });
+
+      buildClean();
+      draw();
+    })();
+  </script>
+</body>
+</html>

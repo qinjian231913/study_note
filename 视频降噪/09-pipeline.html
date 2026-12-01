@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 9 篇 · 噪声从哪进门：拍摄到压缩</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        视频降噪 · 去沙留纹
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="08-metrics.html">第 8 篇</a>
+        <a href="09-pipeline.html" aria-current="page">第 9 篇</a>
+        <a href="10-deep-overview.html">第 10 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 9 篇 · 拍摄到压缩 · 约 50 分钟</p>
+    <h1>噪声从哪进门：拍摄到压缩</h1>
+    <p class="lede">前面你已经会去沙、会对齐、也会用 PSNR 和肉眼两把尺子。这一篇把镜头拉开：沙子不是只在「后期软件」里突然出现的——它从传感器进门，被增益抬粗，在 ISP 里被烤进成片，再被二次压缩叠上一层块效应。你会知道：降噪放在链路哪一段更划算，以及为什么别和锐化死磕。</p>
+    <div class="meta">
+      <span class="pill">先读：第 8 篇 · PSNR 与肉眼</span>
+      <span class="pill">下一篇：深度方法鸟瞰</span>
+      <span class="pill">传感器 · 增益 · ISP · 压缩</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一段夜景，五道门各进一点沙</a></li>
+        <li><a href="#map">白话：五段链路地图</a></li>
+        <li><a href="#sensor">① 传感器：噪声的第一道门</a></li>
+        <li><a href="#gain">② 增益 / ISO：信号和沙一起抬</a></li>
+        <li><a href="#isp">③ ISP：把沙「烤」进成片</a></li>
+        <li><a href="#encode">④⑤ 成片与二次压缩</a></li>
+        <li><a href="#where">降噪放哪一段更划算</a></li>
+        <li><a href="#sharpen">别和锐化死磕</a></li>
+        <li><a href="#formula">公式墙（配人话）</a></li>
+        <li><a href="#try">交互：拧链路看终局</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一段夜景，五道门各进一点沙</h2>
+    <p>你拍了一段夜景：</p>
+    <ul>
+      <li>取景器里已经有细沙——传感器进门了；</li>
+      <li>一抬 ISO，墙面颗粒突然变粗——增益把门开大了；</li>
+      <li>相机「美颜锐化」一开，沙像被描了边——ISP 在加工；</li>
+      <li>导出成片，沙已经写进文件；</li>
+      <li>传到平台再转一码，平坦区出现方块和蚊噪——二次压缩又叠一层。</li>
+    </ul>
+    <p>这时你才打开「视频降噪」软件。能救，但已经偏晚：噪声不再是松散的教学 AWGN，而是被锐化、量化和块效应「冻」过的混合物。</p>
+    <div class="callout note">
+      <p>生活类比：厨房油烟。抽油烟机装在灶台上方（源头）最划算；等油烟飘满客厅再开空气净化器，也能吸一点，但墙面已经熏黄了。降噪也一样——越靠近进门处处理，通常越省力。</p>
+    </div>
+
+    <h2 id="map">白话：五段链路地图</h2>
+    <p>先把整条路画成一张地图。后面每一节只放大其中一格。</p>
+    <figure>
+      <img src="assets/figures/ch09_pipeline_map.png" alt="传感器到二次压缩五段链路">
+      <figcaption>图 9-1　噪声进门的五段：传感器 → 增益 → ISP → 成片 → 二次压缩。箭头越往后，沙子越「烤」进像素。</figcaption>
+    </figure>
+    <p>记住一句总纲：</p>
+    <ul>
+      <li><strong>进门早</strong>：噪声还比较「松」，形状接近独立颗粒（教学里用 AWGN 近似）；</li>
+      <li><strong>出口晚</strong>：噪声已经和锐化边缘、压缩块、色度斑缠在一起，算法更难、副作用更大。</li>
+    </ul>
+
+    <h2 id="sensor">① 传感器：噪声的第一道门</h2>
+    <p>光线打到感光元件，电荷被读出来，变成数字。这一步至少有两类「沙」的来源（名字不用死记，先建立直觉）：</p>
+    <ul>
+      <li><strong>光子本身的随机性</strong>——光弱时，到达的光子数像「今天客流少，人数波动大」，画面暗部更容易粒粒的；</li>
+      <li><strong>读出电路的底噪</strong>——就算完全遮光，电路自己也会抖一点点。</li>
+    </ul>
+    <p>本专题教学默认仍用 <strong>AWGN</strong> 近似这些入口噪声：独立、高斯、到处散开。真实相机还会有色度斑、坏点等——第 1 篇提过「可展示，但不抢戏」。本篇重点是：<strong>入口之后，后面每一级都会改噪声的长相</strong>。</p>
+
+    <h2 id="gain">② 增益 / ISO：信号和沙一起抬</h2>
+    <p>天太黑，曝光时间又不敢太长（怕糊），摄影师常拧大 <strong>ISO / 增益</strong>。白话：把微弱信号「音量」拧大。</p>
+    <p>麻烦在于：音量旋钮不分青红皂白——<strong>信号大了，噪声也大了</strong>。</p>
+    <figure>
+      <img src="assets/figures/ch09_gain_amplify.png" alt="增益越大沙子越粗">
+      <figcaption>图 9-2　同一张教学图，增益从 ×1 拧到 ×8：亮度抬回来了，有效噪声标准差也近似按增益变大。沙不是「新长出来的」，是旧沙被一起放大。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>拍摄口诀：能补光就补光，能稳曝光就少盲抬 ISO。源头少进沙，后期少受罪——这往往比任何神级降噪都划算。</p>
+    </div>
+
+    <h2 id="isp">③ ISP：把沙「烤」进成片</h2>
+    <p><strong>ISP</strong>（Image Signal Processor）是相机里的「小厨房」：去马赛克、自动白平衡、降噪、锐化、调色……一串工序把原始数据做成好看的预览 / 成片。</p>
+    <p>和降噪相关的两件关键事：</p>
+    <ol>
+      <li>很多 ISP <strong>自带降噪</strong>——你以为「相机直出很干净」，其实已经在机内刷过一遍；</li>
+      <li>ISP 还常 <strong>锐化</strong>——边更利，但残余沙也会被描边放大。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch09_isp_bake.png" alt="ISP 与成片把噪声烤进文件">
+      <figcaption>图 9-3　干净 → 传感器+增益 → ISP 猛锐 → 成片落盘。锐化和编码会把沙「冻」进文件；越晚再救，越像在刮已经烤糊的锅。</figcaption>
+    </figure>
+    <p>所以工程上常说：能碰 <strong>raw / 机内更早节点</strong>，比只拿最终 MP4 硬刷，选择更多。消费级流程里你未必拿得到 raw，但心里要有这张地图——知道自己在救哪一段的产物。</p>
+
+    <h2 id="encode">④⑤ 成片与二次压缩</h2>
+    <p><strong>成片</strong>：主编码写入磁盘（相机机内、剪辑导出）。编码器会扔掉它认为「不重要」的细节。松散的沙子有时被当成细节咬一口——于是噪声的形状开始变形。</p>
+    <p><strong>二次压缩</strong>：上传平台、转封装、再导出一份给客户……又压一轮。常见后果：</p>
+    <ul>
+      <li>平坦区出现 <strong>方块</strong>（块效应）；</li>
+      <li>边缘附近爬出细碎 <strong>蚊噪</strong>；</li>
+      <li>若上一轮还留着沙，沙 + 块叠在一起，观感特别脏。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch09_recompress_stack.png" alt="二次压缩与降噪先后对照">
+      <figcaption>图 9-4　左：不降噪再压；中：压完再降噪；右：早降噪再压。教学示意：二次压缩叠在沙上更难受；能先去沙再交给编码器，通常更划算。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>和编码器做朋友：降噪后再压，比特率更容易花在真正的边上，而不是花在随机沙子上。这是「放哪一段」的经济账，不只是观感账。</p>
+    </div>
+
+    <h2 id="where">降噪放哪一段更划算</h2>
+    <p>同一套增益、锐化、二次压缩，只改「降噪插在哪」，终局可以差一截：</p>
+    <figure>
+      <img src="assets/figures/ch09_where_denoise.png" alt="降噪插在不同段落的终局">
+      <figcaption>图 9-5　降噪分别放在：传感器后 / ISP 中 / 成片后 / 二次压缩后。标题里的 MSE 是相对「同链路无噪参考」——越早处理，通常越接近理想成片。</figcaption>
+    </figure>
+    <p>实用排序（教学版，不是绝对教条）：</p>
+    <ol>
+      <li><strong>拍摄侧少抬增益、补光</strong>——少进门，永远第一名；</li>
+      <li><strong>raw / ISP 前段降噪</strong>——噪声还松，算法好做；</li>
+      <li><strong>成片导出前降噪</strong>——你能掌控的最后一道「干净输入」；</li>
+      <li><strong>平台转码后再降噪</strong>——可以救急，但常在和块效应缠斗，容易糊。</li>
+    </ol>
+    <p>拿到手里的只有「已被二次压缩的成片」时怎么办？仍可降噪，但预期要改：强度宁小勿大，盯住第 7 篇的糊 / 闪 / 拖影，再用第 8 篇肉眼清单终审——别指望数字一条龙刷满分。</p>
+
+    <h2 id="sharpen">别和锐化死磕</h2>
+    <p>第 7 篇记过一句，这里钉进链路：</p>
+    <p><strong>降噪后再猛锐，等于把残余沙子一起放大。</strong></p>
+    <figure>
+      <img src="assets/figures/ch09_sharpen_vs_nr.png" alt="降噪后猛锐导致沙子回潮">
+      <figcaption>图 9-6　含噪 → 轻度降噪 → 轻锐（还行）→ 猛锐（沙回潮）。锐化放大的是「高频差」；残余噪声也是高频的一部分。</figcaption>
+    </figure>
+    <p>链路里的正确搭法大概是：</p>
+    <ul>
+      <li>先把降噪旋钮拧到「沙可接受、边还在」；</li>
+      <li>再匹配地<strong>轻锐</strong>；</li>
+      <li>别用猛锐去「补」过平滑造成的糊——那会同时把沙喊回来，两头不讨好。</li>
+    </ul>
+    <div class="callout note">
+      <p>ISP 也常「先降噪再锐化」。你在后期重复一套时，先问：机内是不是已经锐过一轮？再猛锐，等于二次放大。</p>
+    </div>
+
+    <h2 id="formula">公式墙（配人话）</h2>
+    <figure>
+      <img src="assets/figures/ch09_formula_card.png" alt="有效噪声约等于基础噪声乘增益">
+      <figcaption>图 9-7　教学卡片：有效噪声标准差 ≈ 基础噪声标准差 × 增益 G。</figcaption>
+    </figure>
+    <p class="formula">σ<sub>eff</sub> ≈ σ<sub>base</sub> × G</p>
+    <p>白话拆开：</p>
+    <ul>
+      <li>σ<sub>base</sub>：传感器入口附近的基础噪声强度（教学里用 AWGN 的 σ）；</li>
+      <li>G：增益 / ISO 的相对倍数（本课交互里 ×1、×2、×4…）；</li>
+      <li>σ<sub>eff</sub>：你在抬亮后的画面上「感觉到的」沙子粗细。</li>
+    </ul>
+    <p>欠曝再抬 ISO 的直觉版：</p>
+    <p class="formula">暗场 ≈ 干净 / G　→　加噪　→　再 × G 抬回</p>
+    <p>抬回后，信号大约回来了，噪声却被乘过一遍——所以暗光高 ISO 特别沙。公式是简化教学模型，真实传感器还有随亮度变化的成分；本专题不让那些细节抢戏。</p>
+
+    <h2 id="try">交互：拧链路看终局</h2>
+    <p>下面画布模拟一条缩小版链路。拧增益、选降噪插入点、调锐化与二次压缩，看终局如何变脏或变干净。建议先「早降噪轻锐」，再对比「晚降噪猛锐重压」。</p>
+    <div class="playground">
+      <canvas id="pl-demo" class="demo stack" width="920" height="400" aria-label="拍摄到压缩链路交互"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="early">早降噪轻锐</button>
+        <button type="button" data-preset="late">晚降噪重压</button>
+        <button type="button" data-preset="sharp">猛锐回潮</button>
+        <button type="button" data-preset="iso">高 ISO 不救</button>
+      </div>
+      <div class="controls">
+        <label for="pl-gain">增益 G</label>
+        <input id="pl-gain" type="range" min="1" max="8" step="1" value="4">
+        <output id="pl-gain-out" for="pl-gain">4</output>
+        <label for="pl-stage">降噪位置</label>
+        <input id="pl-stage" type="range" min="0" max="3" step="1" value="0">
+        <output id="pl-stage-out" for="pl-stage">传感器后</output>
+        <label for="pl-sharp">锐化</label>
+        <input id="pl-sharp" type="range" min="0" max="2.4" step="0.1" value="0.5">
+        <output id="pl-sharp-out" for="pl-sharp">0.5</output>
+        <label for="pl-re">二次压缩</label>
+        <input id="pl-re" type="range" min="0" max="0.8" step="0.05" value="0.35">
+        <output id="pl-re-out" for="pl-re">0.35</output>
+      </div>
+      <p class="readout" id="pl-readout" aria-live="polite">拖动滑块，观察增益、降噪位置、锐化与二次压缩如何改终局。</p>
+    </div>
+    <p>建议顺序：</p>
+    <ul>
+      <li>「早降噪轻锐」：G=3，降噪在传感器后，锐化约 0.4——终局通常最稳；</li>
+      <li>「晚降噪重压」：同样增益，降噪挪到二次压缩后，压缩拧大——看块效应与糊的拉扯；</li>
+      <li>「猛锐回潮」：轻度位置降噪，但锐化拧满——沙被描边喊回；</li>
+      <li>「高 ISO 不救」：G=8，不指望后期奇迹——体会源头进沙有多贵。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 视频降噪
+MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch09_pipeline.py</code></pre>
+      <p>Windows PowerShell（若本主题尚未建 .venv，可暂时借用邻主题环境）：</p>
+      <pre class="terminal"><code>cd 视频降噪
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"
+..\3D视频\.venv\Scripts\python.exe code\ch09_pipeline.py</code></pre>
+      <p>会重画 <code>ch09_pipeline_map.png</code>、<code>ch09_formula_card.png</code>、<code>ch09_gain_amplify.png</code>、<code>ch09_isp_bake.png</code>、<code>ch09_where_denoise.png</code>、<code>ch09_recompress_stack.png</code>、<code>ch09_sharpen_vs_nr.png</code>，以及你的 <code>ch09_my_pipeline.png</code>。结尾打印对照数字，并输出「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch09_pipeline.py"><code>code/ch09_pipeline.py</code></a>，只改文件顶部「改这里」里的参数。课文对照图按固定参数重画，不跟它们走。</p>
+    <figure>
+      <img src="assets/figures/ch09_my_pipeline.png" alt="改这里默认：我的链路对照">
+      <figcaption>图 9-8　改这里的默认：增益=4，降噪在传感器后，锐化=0.6，二次压缩=0.35。四列是干净 / 增益后 / ISP 后 / 终局。改完再运行，只有这张「我的链路对照」会变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>保持默认，看四列：增益后沙变粗，终局是否仍留边。</li>
+        <li>改 <code>MY_DENOISE_STAGE = 3</code>：降噪挪到二次压缩后，对比终局是否更糊或更脏。</li>
+        <li>改回 <code>MY_DENOISE_STAGE = 0</code>，设 <code>MY_SHARPEN = 2.2</code>：看猛锐是否把沙喊回。</li>
+        <li>设 <code>MY_GAIN = 8</code>、<code>MY_SHARPEN = 0.3</code>：体会高增益进门有多贵。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 噪声大约会从哪几道「门」进画面？各用一句话。</summary>
+      <p>传感器（光子/读出进门）→ 增益/ISO（信号和沙一起放大）→ ISP（降噪/锐化等加工，可能把沙烤变形）→ 成片编码 → 二次压缩（块效应、蚊噪再叠一层）。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 为什么说「σ_eff ≈ σ_base × G」？对拍摄有什么直接启发？</summary>
+      <p>教学模型里，欠曝加噪再乘增益抬亮，噪声标准差近似按 G 放大。启发：能补光、能稳住曝光就少盲抬 ISO——源头少进沙，往往比后期猛降噪更划算。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 降噪放在「二次压缩之后」通常有什么麻烦？更推荐的落点思路是什么？</summary>
+      <p>此时噪声已和块效应缠在一起，算法难做，容易糊。更推荐：拍摄少抬增益 → 尽量在 raw/ISP 前段或成片导出前处理 → 把较干净的信号交给编码器；压后再降噪只作救急。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 「别和锐化死磕」是什么意思？正确顺序大概怎样？</summary>
+      <p>降噪不彻底时猛锐，会把残余高频噪声一起放大，沙子像回潮。应先把降噪拧到沙可接受、边还在，再匹配地轻锐；别用猛锐去补过平滑造成的糊。</p>
+    </details>
+
+    <p>下一篇抬头看一眼「深度方法」：神经网络降噪大概在干什么、和本专题经典路线怎么对照——不训练、不下载大权重，只建立地图。</p>
+    <p><a href="10-deep-overview.html">下一篇：深度方法鸟瞰 →</a></p>
+
+    <nav class="crumbs" aria-label="上下篇">
+      <a href="08-metrics.html">← 第 8 篇 · PSNR 与肉眼</a>
+      <a href="index.html">目录</a>
+      <a href="10-deep-overview.html">第 10 篇 · 深度鸟瞰 →</a>
+    </nav>
+
+    <footer class="site-foot">
+      <p>视频降噪 · 第 9 篇 · 拍摄到压缩</p>
+    </footer>
+  </div>
+
+  <script>
+  (function () {
+    const WAVE = "#c24d28";
+    const TEAL = "#0e6b66";
+    const INK = "#1c1915";
+    const MUTED = "#5c564c";
+    const PAPER = "#fffdf8";
+    const GOLD = "#b8860b";
+
+    const canvas = document.getElementById("pl-demo");
+    const ctx = canvas.getContext("2d");
+    const gainEl = document.getElementById("pl-gain");
+    const stageEl = document.getElementById("pl-stage");
+    const sharpEl = document.getElementById("pl-sharp");
+    const reEl = document.getElementById("pl-re");
+    const gainOut = document.getElementById("pl-gain-out");
+    const stageOut = document.getElementById("pl-stage-out");
+    const sharpOut = document.getElementById("pl-sharp-out");
+    const reOut = document.getElementById("pl-re-out");
+    const readout = document.getElementById("pl-readout");
+
+    const STAGE_NAMES = ["传感器后", "ISP 中", "成片后", "二次压缩后"];
+    const W = 130;
+    const H = 90;
+    const BASE_SIGMA = 0.04;
+
+    function makeClean() {
+      const img = new Float64Array(W * H);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let v = 0.40 + 0.055 * Math.sin((x + y) * 0.42);
+          if (x >= 46 && x < 56) v = 0.90;
+          if (y === (H >> 2) || y === (H >> 1) || y === ((3 * H) >> 2)) v *= 0.55;
+          if (x >= W - 42 && x < W - 8 && y >= (H / 3) && y < (2 * H) / 3) {
+            const ty = Math.floor(y / 6);
+            const tx = Math.floor(x / 6);
+            v = ((ty + tx) % 2 === 0) ? 0.78 : 0.22;
+          }
+          img[y * W + x] = Math.min(1, Math.max(0, v));
+        }
+      }
+      return img;
+    }
+
+    const CLEAN = makeClean();
+
+    function clone(src) {
+      return Float64Array.from(src);
+    }
+
+    function mulberry(seed) {
+      let s = seed >>> 0;
+      return function () {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    function gauss(rnd) {
+      const u = Math.max(rnd(), 1e-9);
+      const v = rnd();
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    }
+
+    function addAwgn(src, sigma, seed) {
+      const out = clone(src);
+      if (sigma <= 0) return out;
+      const rnd = mulberry(seed);
+      for (let i = 0; i < out.length; i++) {
+        out[i] = Math.min(1, Math.max(0, out[i] + sigma * gauss(rnd)));
+      }
+      return out;
+    }
+
+    function boxBlur(src, k) {
+      k = k | 0;
+      if (k <= 1) return clone(src);
+      if (k % 2 === 0) k += 1;
+      const pad = (k - 1) >> 1;
+      const TW = W + 2 * pad;
+      const TH = H + 2 * pad;
+      const tmp = new Float64Array(TW * TH);
+      for (let y = 0; y < TH; y++) {
+        const sy = Math.min(H - 1, Math.max(0, y - pad));
+        for (let x = 0; x < TW; x++) {
+          const sx = Math.min(W - 1, Math.max(0, x - pad));
+          tmp[y * TW + x] = src[sy * W + sx];
+        }
+      }
+      const out = new Float64Array(W * H);
+      const area = k * k;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let s = 0;
+          for (let dy = 0; dy < k; dy++) {
+            const row = (y + dy) * TW;
+            for (let dx = 0; dx < k; dx++) s += tmp[row + (x + dx)];
+          }
+          out[y * W + x] = s / area;
+        }
+      }
+      return out;
+    }
+
+    function softDenoise(src, strength) {
+      const k = strength < 1.8 ? 3 : 5;
+      const blur = boxBlur(src, k);
+      const alpha = Math.min(0.85, Math.max(0.35, 0.35 + 0.25 * strength));
+      const out = clone(src);
+      for (let i = 0; i < out.length; i++) {
+        out[i] = Math.min(1, Math.max(0, (1 - alpha) * src[i] + alpha * blur[i]));
+      }
+      return out;
+    }
+
+    function sharpen(src, amount) {
+      if (amount <= 0) return clone(src);
+      const blur = boxBlur(src, 3);
+      const out = clone(src);
+      for (let i = 0; i < out.length; i++) {
+        out[i] = Math.min(1, Math.max(0, src[i] + amount * (src[i] - blur[i])));
+      }
+      return out;
+    }
+
+    function recompress(src, strength, seed) {
+      strength = Math.min(1, Math.max(0, strength));
+      if (strength <= 0.02) return clone(src);
+      const out = clone(src);
+      const bs = 8;
+      const step = 0.02 + 0.22 * strength;
+      for (let y0 = 0; y0 < H; y0 += bs) {
+        for (let x0 = 0; x0 < W; x0 += bs) {
+          for (let y = y0; y < Math.min(H, y0 + bs); y++) {
+            for (let x = x0; x < Math.min(W, x0 + bs); x++) {
+              const i = y * W + x;
+              out[i] = Math.round(out[i] / step) * step;
+            }
+          }
+        }
+      }
+      const rnd = mulberry(seed);
+      const amp = strength * 0.04;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          if (y % bs === 0 || x % bs === 0) {
+            const i = y * W + x;
+            out[i] = Math.min(1, Math.max(0, out[i] + amp * gauss(rnd)));
+          }
+        }
+      }
+      return out;
+    }
+
+    function applyGain(signal, sigma, gain, seed) {
+      const g = Math.max(gain, 1);
+      const dark = clone(signal);
+      for (let i = 0; i < dark.length; i++) dark[i] = Math.min(1, Math.max(0, signal[i] / g));
+      const noisyDark = addAwgn(dark, sigma, seed);
+      const boosted = clone(noisyDark);
+      for (let i = 0; i < boosted.length; i++) {
+        boosted[i] = Math.min(1, Math.max(0, noisyDark[i] * g));
+      }
+      return { img: boosted, sigmaEff: sigma * g };
+    }
+
+    function runPipeline(gain, stage, sharpAmt, reAmt) {
+      const { img: afterGain, sigmaEff } = applyGain(CLEAN, BASE_SIGMA, gain, 7);
+      let x = clone(afterGain);
+      let didNr = false;
+
+      function maybe(cur, id) {
+        if (stage === id) {
+          didNr = true;
+          return softDenoise(cur, id <= 1 ? 1.7 : 1.35);
+        }
+        return cur;
+      }
+
+      x = maybe(x, 0);
+      for (let i = 0; i < x.length; i++) {
+        x[i] = Math.min(1, Math.max(0, (x[i] - 0.5) * 1.06 + 0.5));
+      }
+      x = maybe(x, 1);
+      const sharpUse = sharpAmt * (didNr ? 0.45 : 1.0);
+      x = sharpen(x, sharpUse);
+      const afterIsp = clone(x);
+
+      x = recompress(x, 0.10, 11);
+      x = maybe(x, 2);
+      x = recompress(x, reAmt, 13);
+      x = maybe(x, 3);
+
+      return { afterGain, afterIsp, final: x, sigmaEff, sharpUse };
+    }
+
+    function toTmp(img) {
+      const id = ctx.createImageData(W, H);
+      for (let i = 0; i < img.length; i++) {
+        const g = Math.round(Math.min(1, Math.max(0, img[i])) * 255);
+        const j = i * 4;
+        id.data[j] = g;
+        id.data[j + 1] = g;
+        id.data[j + 2] = g;
+        id.data[j + 3] = 255;
+      }
+      const tmp = document.createElement("canvas");
+      tmp.width = W;
+      tmp.height = H;
+      tmp.getContext("2d").putImageData(id, 0, 0);
+      return tmp;
+    }
+
+    function panel(x, y, img, title, border) {
+      const scale = 2;
+      const tmp = toTmp(img);
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(x - 4, y - 28, W * scale + 8, H * scale + 52);
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x - 1, y - 1, W * scale + 2, H * scale + 2);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(tmp, x, y, W * scale, H * scale);
+      ctx.fillStyle = INK;
+      ctx.font = "12px Microsoft YaHei, sans-serif";
+      ctx.textAlign = "center";
+      title.split("\n").forEach((line, i) => {
+        ctx.fillText(line, x + (W * scale) / 2, y + H * scale + 16 + i * 14);
+      });
+    }
+
+    function draw() {
+      const gain = parseInt(gainEl.value, 10);
+      const stage = parseInt(stageEl.value, 10);
+      const sharp = parseFloat(sharpEl.value);
+      const re = parseFloat(reEl.value);
+      const { afterGain, afterIsp, final, sigmaEff, sharpUse } = runPipeline(gain, stage, sharp, re);
+
+      gainOut.textContent = String(gain);
+      stageOut.textContent = STAGE_NAMES[stage];
+      sharpOut.textContent = sharp.toFixed(1);
+      reOut.textContent = re.toFixed(2);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      panel(24, 40, CLEAN, "干净参考", TEAL);
+      panel(300, 40, afterGain, "增益后\nσ≈" + sigmaEff.toFixed(3), WAVE);
+      panel(576, 40, final, "终局\n降噪@" + STAGE_NAMES[stage], stage <= 1 ? TEAL : WAVE);
+
+      // side card
+      const bx = 740;
+      const by = 40;
+      ctx.fillStyle = "#e5f3f1";
+      ctx.strokeStyle = TEAL;
+      ctx.lineWidth = 1.5;
+      roundRect(bx, by, 160, 220, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = INK;
+      ctx.font = "bold 13px Microsoft YaHei, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("链路读数", bx + 14, by + 26);
+      ctx.font = "12px Microsoft YaHei, sans-serif";
+      ctx.fillStyle = MUTED;
+      ctx.fillText("G = ×" + gain, bx + 14, by + 54);
+      ctx.fillText("σ_eff ≈ " + sigmaEff.toFixed(3), bx + 14, by + 76);
+      ctx.fillText("降噪@" + STAGE_NAMES[stage], bx + 14, by + 98);
+      ctx.fillText("锐化设定 " + sharp.toFixed(1), bx + 14, by + 120);
+      ctx.fillText("实际锐化 " + sharpUse.toFixed(2), bx + 14, by + 142);
+      ctx.fillText("二次压缩 " + re.toFixed(2), bx + 14, by + 164);
+      ctx.fillStyle = stage <= 1 ? TEAL : WAVE;
+      ctx.font = "bold 12px Microsoft YaHei, sans-serif";
+      ctx.fillText(stage <= 1 ? "偏早 · 较划算" : "偏晚 · 易吃亏", bx + 14, by + 198);
+
+      let tip = "增益×" + gain + "，降噪在「" + STAGE_NAMES[stage] + "」，锐化=" + sharp.toFixed(1) + "，二次压缩=" + re.toFixed(2) + "。";
+      if (gain >= 7 && stage >= 2) {
+        tip += " 高 ISO 又降噪偏晚：源头沙贵，后期难救。";
+      } else if (sharp >= 1.8 && stage <= 1) {
+        tip += " 虽已早降噪，猛锐仍可能把残余沙描边喊回。";
+      } else if (stage === 3 && re >= 0.5) {
+        tip += " 压完再降噪：在和块效应缠斗，注意别糊。";
+      } else if (stage === 0 && sharp <= 0.6 && re <= 0.4) {
+        tip += " 早降噪 + 轻锐：链路较健康的一种搭法。";
+      } else {
+        tip += " 对照左中右：问自己沙是在哪一道门变粗的。";
+      }
+      readout.textContent = tip;
+      void afterIsp;
+    }
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function setPreset(name) {
+      if (name === "early") {
+        gainEl.value = "3";
+        stageEl.value = "0";
+        sharpEl.value = "0.4";
+        reEl.value = "0.3";
+      } else if (name === "late") {
+        gainEl.value = "4";
+        stageEl.value = "3";
+        sharpEl.value = "0.6";
+        reEl.value = "0.7";
+      } else if (name === "sharp") {
+        gainEl.value = "4";
+        stageEl.value = "0";
+        sharpEl.value = "2.2";
+        reEl.value = "0.35";
+      } else if (name === "iso") {
+        gainEl.value = "8";
+        stageEl.value = "2";
+        sharpEl.value = "0.8";
+        reEl.value = "0.45";
+      }
+      draw();
+    }
+
+    ["input", "change"].forEach((ev) => {
+      gainEl.addEventListener(ev, draw);
+      stageEl.addEventListener(ev, draw);
+      sharpEl.addEventListener(ev, draw);
+      reEl.addEventListener(ev, draw);
+    });
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => setPreset(btn.getAttribute("data-preset")));
+    });
+
+    draw();
+  })();
+  </script>
+</body>
+</html>
