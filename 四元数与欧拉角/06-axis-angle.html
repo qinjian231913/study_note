@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 6 篇 · 轴角：一根轴 + 一个角</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        四元数 · 欧拉角
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="05-gimbal-lock.html">第 5 篇</a>
+        <a href="06-axis-angle.html" aria-current="page">第 6 篇</a>
+        <a href="07-quaternion.html">第 7 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 6 篇 · 通往四元数的桥 · 约 55 分钟</p>
+    <h1>轴角：一根轴 + 一个角</h1>
+    <p class="lede">欧拉角有三个旋钮，还会撞死锁。换一种说法：任意一次三维转向，都能写成「绕某根固定轴转一个角」。轴只要两个方向参数，角只要一个——合起来仍是三个自由度，却没有万向节那种奇异点。本篇把单位轴 \(\hat{n}\)、角 \(\theta\)、Rodrigues 人话钉牢，并搭到四元数半角配方上。</p>
+    <div class="meta">
+      <span class="pill">先读：第 5 篇 · 万向节死锁</span>
+      <span class="pill">下一篇：四元数是什么</span>
+      <span class="pill">主动 · 右手</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：拧瓶盖只需一根轴</a></li>
+        <li><a href="#plain">白话：单位轴 + 一个角</a></li>
+        <li><a href="#look">图示：绕轴扫一圈</a></li>
+        <li><a href="#rodrigues">Rodrigues 人话</a></li>
+        <li><a href="#bridge">桥接四元数：半角配方</a></li>
+        <li><a href="#try">交互：拖轴与角</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：拧瓶盖只需一根轴</h2>
+    <p>拿起一瓶水，拧瓶盖。你的手指绕着<strong>同一根竖直轴</strong>转——不是先 yaw 再 pitch 再 roll 三下。眼睛看到的「一次拧」，数学上也可以只记两样东西：</p>
+    <ul>
+      <li><strong>绕哪根轴</strong>；</li>
+      <li><strong>转了多少度</strong>。</li>
+    </ul>
+    <p>飞机翻滚、手机转屏、VR 里抬头，本质上都是「某根轴 + 一个角」。欧拉角把这件事拆成三次绕坐标轴的拧；轴角则<strong>一次说完</strong>。上一篇死锁来自「三轴套环」的奇异点；轴角不走那条套环，所以<strong>没有那种俯仰 ±90° 丢自由度</strong>的毛病。</p>
+    <div class="callout note">
+      <p>教学默认仍是<strong>主动旋转、右手系</strong>：世界坐标架钉住，转的是物体 / 向量。正角方向：右手拇指沿轴 \(\hat{n}\)，四指弯曲的方向就是 \(\theta\) 增加的方向。\(\pi\) rad = 180°。</p>
+    </div>
+
+    <h2 id="plain">白话：单位轴 + 一个角</h2>
+    <p>记旋转轴为单位向量 \(\hat{n}=(n_x,n_y,n_z)\)，满足</p>
+    <p class="formula">
+      \(\|\hat{n}\| = \sqrt{n_x^2+n_y^2+n_z^2} = 1\)
+    </p>
+    <p>白话：轴只关心<strong>方向</strong>，不关心长短。长度为 1 的叫单位轴，后面公式里的 \(\sin,\cos\) 才干净。若你给的是任意非零向量 \(\mathbf{a}\)，先除以长度：\(\hat{n}=\mathbf{a}/\|\mathbf{a}\|\)。</p>
+    <p>再记转过的角 \(\theta\)（界面用<strong>度</strong>，公式里常写弧度）。整次转向就编码成一对：</p>
+    <p class="formula">
+      轴角 \(= (\hat{n},\,\theta)\)
+    </p>
+    <p>自由度怎么数？单位球面上的方向有 2 个自由度（经纬度那种感觉），再加上 1 个角，一共 <strong>3</strong>——和「三维旋转需要三个数」对得上。和欧拉角不同：这里没有「第三个旋钮碰巧和第一个抢轴」的死锁几何。</p>
+    <figure>
+      <img src="assets/figures/ch06_axis_theta.png" alt="三维空间中单位轴与绕轴转过的向量圆弧">
+      <figcaption>图 6-1　陶土色粗箭头是单位轴 \(\hat{n}\)；虚线向量是转前，青绿是转后；中间弧就是 \(\theta\)。世界轴淡淡画着，方便对照——主动旋转时它们不动。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>生活类比：门合页规定了「只能绕这一根轴转」；你拧开的角度是 \(\theta\)。合页 = \(\hat{n}\)，开合角度 = \(\theta\)。三维里合页可以指向任意方向，不只是竖直。</p>
+    </div>
+    <p>两个小约定（后面换算会碰到）：</p>
+    <ul>
+      <li>\((\hat{n},\theta)\) 与 \((-\hat{n},-\theta)\) 是<strong>同一次</strong>转向（轴反过来、角也反过来）。</li>
+      <li>\(\theta\) 与 \(\theta+360^\circ\) 几何上同一圈；通常把 \(\theta\) 收到 \([0,180^\circ]\) 或 \((-180^\circ,180^\circ]\)，需要时再配符号。</li>
+    </ul>
+
+    <h2 id="look">图示：绕轴扫一圈</h2>
+    <p>固定 \(\hat{n}\)，只加大 \(\theta\)：向量尖端在垂直于轴的平面里画出圆弧。角越大，扫得越远——这就是「一根轴 + 一个角」最直观的画面。</p>
+    <figure>
+      <img src="assets/figures/ch06_sweep.png" alt="同一单位轴下不同转角时向量尖端扫出的弧">
+      <figcaption>图 6-2　同一根轴，\(\theta=0^\circ\to 40^\circ\to 80^\circ\to 120^\circ\)。起点虚线，终点陶土色。右手拇指沿轴，四指弯曲方向就是这些弧的走向。</figcaption>
+    </figure>
+    <p>若向量本来就<strong>平行于轴</strong>，绕自己转等于没转——尖端不动。若<strong>垂直于轴</strong>，则整根向量都在垂直平面里转圈，最「好看」。一般情况是两者的混合，下一节 Rodrigues 专门拆开讲。</p>
+
+    <h2 id="rodrigues">Rodrigues 人话</h2>
+    <p>已知 \((\hat{n},\theta)\)，怎么把任意向量 \(\mathbf{v}\) 转成 \(\mathbf{v}'\)？Rodrigues 公式给人话版：</p>
+    <ol>
+      <li>把 \(\mathbf{v}\) 拆成<strong>贴着轴</strong>的平行分量 \(\mathbf{v}_\parallel\)，和<strong>垂直于轴</strong>的 \(\mathbf{v}_\perp\)。</li>
+      <li>\(\mathbf{v}_\parallel\) 绕轴转——等于没动。</li>
+      <li>\(\mathbf{v}_\perp\) 在垂直平面里转过 \(\theta\)。</li>
+      <li>再拼回去：\(\mathbf{v}'=\mathbf{v}_\parallel+\mathbf{v}_\perp'\)。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch06_rodrigues.png" alt="左侧拆分平行与垂直分量，右侧垂直分量绕轴旋转后拼回">
+      <figcaption>图 6-3　左：拆分量。右：只有垂直分量转，平行分量钉住，拼回得到 \(\mathbf{v}'\)。记住这四步，公式就不吓人了。</figcaption>
+    </figure>
+    <p>写成一条式子（弧度；主动、列向量）：</p>
+    <p class="formula">
+      \(\mathbf{v}' = \mathbf{v}\cos\theta + (\hat{n}\times\mathbf{v})\sin\theta + \hat{n}(\hat{n}\cdot\mathbf{v})(1-\cos\theta)\)
+    </p>
+    <p>白话对照：</p>
+    <ul>
+      <li>\(\mathbf{v}\cos\theta\)：垂直部分「缩一点」的余弦项；</li>
+      <li>\((\hat{n}\times\mathbf{v})\sin\theta\)：垂直平面里「往旁边拧」的正弦项（叉乘给出垂直于 \(\hat{n}\) 与 \(\mathbf{v}\) 的方向）；</li>
+      <li>最后一项：把平行分量 \(\hat{n}(\hat{n}\cdot\mathbf{v})\) 用 \((1-\cos\theta)\) 补回去，保证贴轴部分不动。</li>
+    </ul>
+    <p>等价的矩阵写法（同一回事）：</p>
+    <p class="formula">
+      \(R = I\cos\theta + [\hat{n}]_\times\sin\theta + \hat{n}\hat{n}^{\top}(1-\cos\theta),\quad \mathbf{v}'=R\mathbf{v}\)
+    </p>
+    <p>其中 \([\hat{n}]_\times\) 是反对称矩阵，作用就是叉乘：\([\hat{n}]_\times\mathbf{v}=\hat{n}\times\mathbf{v}\)。得到的 \(R\) 仍是旋转矩阵：正交且 \(\det R=+1\)。轴角是「好想」的编码；乘点时往往先化成 \(R\) 或下一节的四元数。</p>
+    <div class="callout note">
+      <p>验算一口：\(\hat{n}=(0,0,1)\)，\(\theta=90^\circ\)。则 \(R=R_z(90^\circ)\)，把 \((1,0,0)\) 转到 \((0,1,0)\)——和第 2、3 篇绕 \(z\) 的结论一致。脚本 <code>self_check</code> 锁住绕 \(x/y/z\) 各 90° 的情形。</p>
+    </div>
+
+    <h2 id="bridge">桥接四元数：半角配方</h2>
+    <p>轴角已经三个自由度、无死锁，为什么还要四元数？因为插值、连乘、数值归一化时，四个数的单位四元数往往更稳、更省事。好消息：两者有<strong>直接配方</strong>，不用绕欧拉角。</p>
+    <p class="formula">
+      \(q = \bigl(\cos(\theta/2),\; \hat{n}\sin(\theta/2)\bigr) = (w,\,x,\,y,\,z)\)
+    </p>
+    <p>白话：</p>
+    <ul>
+      <li>标量 \(w=\cos(\theta/2)\)；</li>
+      <li>向量部分 \((x,y,z)=\hat{n}\sin(\theta/2)\)；</li>
+      <li>本专题默认顺序<strong>标量在前</strong> \((w,x,y,z)\)。有些库用 <code>xyzw</code>，对接时对一下文档即可。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch06_to_quat.png" alt="轴角经半角配方得到单位四元数的三步示意">
+      <figcaption>图 6-4　轴角 → 半角配方 → 单位四元数。\(\|q\|=1\) 自动满足（因为 \(\cos^2+\sin^2=1\) 且 \(\|\hat{n}\|=1\)）。下一篇会讲 \(q\) 与 \(-q\) 表示同一姿态。</figcaption>
+    </figure>
+    <p>为什么是<strong>半角</strong> \(\theta/2\)，不是 \(\theta\)？剧透一句：用四元数转向量时写作 \(q\,\mathbf{v}\,q^{-1}\)，左右各「贡献」一半角，合起来才是 \(\theta\)。详细乘法留到第 7–8 篇；本篇只要会从 \((\hat{n},\theta)\) 写出 \(q\)。</p>
+    <div class="callout try">
+      <p>口算练习：绕 \(z\) 转 \(90^\circ\)。则 \(w=\cos 45^\circ=\sqrt{2}/2\)，\((x,y,z)=(0,0,\sqrt{2}/2)\)，所以 \(q=(\sqrt{2}/2,\,0,\,0,\,\sqrt{2}/2)\)。交互区改角时，读数会同步显示这四个分量。</p>
+    </div>
+
+    <h2 id="try">交互：拖轴与角</h2>
+    <p>拖三个轴分量（脚本会在内部单位化）和转角 \(\theta\)，看向量如何绕轴扫弧，并读出对应的单位四元数。画布可拖动改视角。</p>
+    <div class="playground">
+      <canvas id="axis-demo" class="demo tall" width="860" height="440" aria-label="拖轴与角看 Rodrigues 旋转"></canvas>
+      <div class="controls">
+        <label for="nx">轴分量 n<sub>x</sub></label>
+        <input id="nx" type="range" min="-100" max="100" step="1" value="20">
+        <output id="nx-out" for="nx">0.20</output>
+
+        <label for="ny">轴分量 n<sub>y</sub></label>
+        <input id="ny" type="range" min="-100" max="100" step="1" value="30">
+        <output id="ny-out" for="ny">0.30</output>
+
+        <label for="nz">轴分量 n<sub>z</sub></label>
+        <input id="nz" type="range" min="-100" max="100" step="1" value="100">
+        <output id="nz-out" for="nz">1.00</output>
+
+        <label for="theta">转角 θ（度）</label>
+        <input id="theta" type="range" min="0" max="180" step="1" value="70">
+        <output id="theta-out" for="theta">70°</output>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="btn-z90">绕 Z 转 90°</button>
+        <button type="button" id="btn-y90">绕 Y 转 90°</button>
+        <button type="button" id="btn-x90">绕 X 转 90°</button>
+        <button type="button" id="btn-reset">复位</button>
+        <button type="button" id="btn-view">复位视角</button>
+      </div>
+      <p class="readout" id="axis-readout" aria-live="polite">拖轴分量与转角，观察向量与四元数。</p>
+    </div>
+    <p>建议这样玩：</p>
+    <ul>
+      <li>点「绕 Z 转 90°」：机头 / \(+x\) 应走到 \(+y\)；读数里 \(q\approx(0.707,0,0,0.707)\)。</li>
+      <li>点「绕 Y 转 90°」：\(+x\) 应走到 \(-z\)。</li>
+      <li>把 \(\theta\) 从 0 慢慢拖到 180：弧越来越长；四个 \(q\) 分量跟着变，但 \(\|q\|\) 始终约等于 1。</li>
+      <li>把轴拧歪（三个分量都非零），体会「任意方向的合页」。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 四元数与欧拉角
+.venv\Scripts\python code\ch06_axis_angle.py</code></pre>
+      <p>会重画 <code>ch06_axis_theta.png</code>、<code>ch06_rodrigues.png</code>、<code>ch06_sweep.png</code>、<code>ch06_to_quat.png</code>，以及你的 <code>ch06_my_axis_angle.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch06_axis_angle.py"><code>code/ch06_axis_angle.py</code></a>，只改文件顶部「改这里」里的轴分量与角度。课文对照图用固定参数，不跟这几个量走。</p>
+    <figure>
+      <img src="assets/figures/ch06_my_axis_angle.png" alt="改这里默认绕 z 轴转 70 度">
+      <figcaption>图 6-5　改这里的默认：轴约 \((0,0,1)\)，\(\theta=70^\circ\)。标题给出单位化后的 \(\hat{n}\) 与对应 \(q=(w,x,y,z)\)。灰虚线是转前的 \(+x\)，青绿是转后。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>设轴为 \(z\)（0,0,1），<code>MY_THETA_DEG = 90</code>。标题中 \(q\) 应接近 \((0.707, 0, 0, 0.707)\)。</li>
+        <li>设 <code>MY_THETA_DEG = 0</code>。转前转后重合，\(q\) 应接近 \((1,0,0,0)\)。</li>
+        <li>设轴为 \((1,1,0)\)（脚本会单位化），角 180°。观察 \(+x\) 被转到哪里，并核对 \(\|q\|=1\)。</li>
+        <li>把轴改成 \((0,1,0)\)、角 90°：\(+x\) 应到 \(-z\)（右手绕 \(y\)）。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. 轴角用哪两样东西描述一次三维转向？单位轴为什么要「长度为 1」？</summary>
+      <p>单位轴 \(\hat{n}\)（只表方向）+ 转角 \(\theta\)。长度为 1，是为了让 \(\sin/\cos\) 与四元数半角配方干净，也方便把任意非零轴向量先单位化再代入公式。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. Rodrigues 的人话四步是什么？贴着轴的分量会怎样？</summary>
+      <p>拆成平行 / 垂直 → 平行分量不动 → 垂直分量绕轴转 \(\theta\) → 拼回去。贴着轴的 \(\mathbf{v}_\parallel\) 绕自己转，等于没动。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 从轴角到四元数的半角配方怎么写？分量顺序默认是？</summary>
+      <p>\(q=(\cos(\theta/2),\,\hat{n}\sin(\theta/2))=(w,x,y,z)\)。本专题默认标量在前 \((w,x,y,z)\)。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 绕 \(z\) 主动转 90°，对应的单位四元数是什么？\(+x\) 转到哪？</summary>
+      <p>\(q=(\sqrt{2}/2,\,0,\,0,\,\sqrt{2}/2)\)。右手绕 \(z\)：\(+x\) 转到 \(+y\)。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 轴角有没有欧拉角那种俯仰 ±90° 的万向节死锁？自由度还是三个吗？</summary>
+      <p>没有那种三轴套环奇异点。单位球面上的轴方向 2 个自由度 + 角 1 个 = 3，与三维旋转自由度一致。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>轴角这座桥搭好了。下一篇正式打开四个数：\(w,x,y,z\) 各自什么意思、为什么要单位长度、为什么 \(q\) 与 \(-q\) 是同一姿态，以及和本篇半角配方如何对表。</p>
+    <p><a href="07-quaternion.html">第 7 篇 · 四元数是什么</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="05-gimbal-lock.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="07-quaternion.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GRID = "#e6dccb";
+
+      var canvas = document.getElementById("axis-demo");
+      var nxEl = document.getElementById("nx");
+      var nyEl = document.getElementById("ny");
+      var nzEl = document.getElementById("nz");
+      var thEl = document.getElementById("theta");
+      var nxOut = document.getElementById("nx-out");
+      var nyOut = document.getElementById("ny-out");
+      var nzOut = document.getElementById("nz-out");
+      var thOut = document.getElementById("theta-out");
+      var readout = document.getElementById("axis-readout");
+
+      var elev = 0.42;
+      var azim = -0.95;
+      var dragging = false;
+      var lastX = 0;
+      var lastY = 0;
+
+      function deg2rad(d) { return d * Math.PI / 180; }
+
+      function dot(a, b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+      function norm(a) { return Math.sqrt(dot(a, a)); }
+      function scale(a, s) { return { x: a.x * s, y: a.y * s, z: a.z * s }; }
+      function add(a, b) { return { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }; }
+      function sub(a, b) { return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }; }
+      function cross(a, b) {
+        return {
+          x: a.y * b.z - a.z * b.y,
+          y: a.z * b.x - a.x * b.z,
+          z: a.x * b.y - a.y * b.x
+        };
+      }
+      function normalize(a) {
+        var n = norm(a);
+        if (n < 1e-9) return { x: 0, y: 0, z: 1 };
+        return scale(a, 1 / n);
+      }
+
+      function axisFromSliders() {
+        return normalize({
+          x: Number(nxEl.value) / 100,
+          y: Number(nyEl.value) / 100,
+          z: Number(nzEl.value) / 100
+        });
+      }
+
+      function rotateVec(n, theta, v) {
+        var c = Math.cos(theta), s = Math.sin(theta);
+        var parallel = scale(n, dot(n, v));
+        var term1 = scale(v, c);
+        var term2 = scale(cross(n, v), s);
+        var term3 = scale(parallel, 1 - c);
+        return add(add(term1, term2), term3);
+      }
+
+      function toQuat(n, theta) {
+        var half = 0.5 * theta;
+        var s = Math.sin(half);
+        return {
+          w: Math.cos(half),
+          x: n.x * s,
+          y: n.y * s,
+          z: n.z * s
+        };
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 440;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function project(p, W, H) {
+        var ce = Math.cos(elev), se = Math.sin(elev);
+        var ca = Math.cos(azim), sa = Math.sin(azim);
+        var x1 = p.x * ca + p.z * sa;
+        var y1 = p.y;
+        var z1 = -p.x * sa + p.z * ca;
+        var y2 = y1 * ce - z1 * se;
+        var z2 = y1 * se + z1 * ce;
+        var scaleP = Math.min(W, H) * 0.28;
+        var depth = 2.8;
+        var f = scaleP * (depth / (depth - z2));
+        return { x: W * 0.38 + x1 * f, y: H * 0.55 - y2 * f, z: z2 };
+      }
+
+      function drawLine(ctx, a, b, color, lw) {
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw || 2;
+        ctx.stroke();
+      }
+
+      function drawArrow(ctx, o, tip, color, label, lw) {
+        drawLine(ctx, o, tip, color, lw || 2.5);
+        var ang = Math.atan2(tip.y - o.y, tip.x - o.x);
+        var s = 9;
+        ctx.beginPath();
+        ctx.moveTo(tip.x, tip.y);
+        ctx.lineTo(tip.x - s * Math.cos(ang - 0.4), tip.y - s * Math.sin(ang - 0.4));
+        ctx.lineTo(tip.x - s * Math.cos(ang + 0.4), tip.y - s * Math.sin(ang + 0.4));
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        if (label) {
+          ctx.fillStyle = color;
+          ctx.font = "600 13px sans-serif";
+          ctx.fillText(label, tip.x + 6, tip.y - 4);
+        }
+      }
+
+      function drawArc(ctx, n, v0, theta, W, H, color) {
+        var parallel = scale(n, dot(n, v0));
+        var perp = sub(v0, parallel);
+        var r = norm(perp);
+        if (r < 1e-6) return;
+        var u = scale(perp, 1 / r);
+        var w = cross(n, u);
+        var i, t, pt, pr;
+        ctx.beginPath();
+        for (i = 0; i <= 48; i++) {
+          t = (i / 48) * theta;
+          pt = add(parallel, add(scale(u, Math.cos(t) * r), scale(w, Math.sin(t) * r)));
+          pr = project(pt, W, H);
+          if (i === 0) ctx.moveTo(pr.x, pr.y);
+          else ctx.lineTo(pr.x, pr.y);
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      }
+
+      function fmt(n, d) {
+        return (Math.round(n * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d);
+      }
+
+      function setAxisSliders(x, y, z) {
+        nxEl.value = String(Math.round(x * 100));
+        nyEl.value = String(Math.round(y * 100));
+        nzEl.value = String(Math.round(z * 100));
+      }
+
+      function draw() {
+        var raw = {
+          x: Number(nxEl.value) / 100,
+          y: Number(nyEl.value) / 100,
+          z: Number(nzEl.value) / 100
+        };
+        var n = normalize(raw);
+        var thetaDeg = Number(thEl.value);
+        var theta = deg2rad(thetaDeg);
+
+        nxOut.textContent = fmt(n.x, 2);
+        nyOut.textContent = fmt(n.y, 2);
+        nzOut.textContent = fmt(n.z, 2);
+        thOut.textContent = thetaDeg.toFixed(0) + "°";
+
+        var v0 = { x: 1, y: 0, z: 0 };
+        var v1 = rotateVec(n, theta, v0);
+        var q = toQuat(n, theta);
+        var qn = Math.sqrt(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+        var origin = project({ x: 0, y: 0, z: 0 }, W, H);
+
+        drawArrow(ctx, origin, project({ x: 1.05, y: 0, z: 0 }, W, H), "rgba(194,77,40,0.28)", "", 1.2);
+        drawArrow(ctx, origin, project({ x: 0, y: 1.05, z: 0 }, W, H), "rgba(14,107,102,0.28)", "", 1.2);
+        drawArrow(ctx, origin, project({ x: 0, y: 0, z: 1.05 }, W, H), "rgba(28,25,21,0.28)", "", 1.2);
+
+        // 轴贯穿
+        var nNeg = scale(n, -1.15);
+        var nPos = scale(n, 1.15);
+        drawLine(ctx, project(nNeg, W, H), project(nPos, W, H), "rgba(28,25,21,0.45)", 1.4);
+        drawArrow(ctx, origin, project(scale(n, 1.2), W, H), WAVE, "n̂", 3.0);
+
+        drawArrow(ctx, origin, project(v0, W, H), MUTED, "v", 2.0);
+        drawArrow(ctx, origin, project(v1, W, H), TEAL, "v'", 2.6);
+        drawArc(ctx, n, v0, theta, W, H, TEAL);
+
+        // 读数面板
+        var px = W * 0.68;
+        var py = 28;
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.fillText("轴角 · Rodrigues", 14, 24);
+        ctx.font = "12px sans-serif";
+        ctx.fillStyle = MUTED;
+        ctx.fillText("拖动画布改视角；滑块改轴与角", 14, 44);
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("单位四元数 q", px, py);
+        ctx.font = "12px sans-serif";
+        ctx.fillStyle = MUTED;
+        ctx.fillText("w = " + fmt(q.w, 3), px, py + 22);
+        ctx.fillText("x = " + fmt(q.x, 3), px, py + 40);
+        ctx.fillText("y = " + fmt(q.y, 3), px, py + 58);
+        ctx.fillText("z = " + fmt(q.z, 3), px, py + 76);
+        ctx.fillStyle = TEAL;
+        ctx.font = "600 12px sans-serif";
+        ctx.fillText("|q| ≈ " + fmt(qn, 4), px, py + 98);
+
+        readout.textContent =
+          "n̂≈(" + fmt(n.x, 3) + ", " + fmt(n.y, 3) + ", " + fmt(n.z, 3) + ")，θ=" + thetaDeg.toFixed(0) + "°。" +
+          "q≈(" + fmt(q.w, 3) + ", " + fmt(q.x, 3) + ", " + fmt(q.y, 3) + ", " + fmt(q.z, 3) + ")，|q|≈" + fmt(qn, 4) + "。" +
+          "主动右手：拇指沿 n̂，四指弯曲为正。";
+      }
+
+      function onPointerDown(e) {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      }
+      function onPointerMove(e) {
+        if (!dragging) return;
+        var dx = e.clientX - lastX;
+        var dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        azim += dx * 0.01;
+        elev += dy * 0.01;
+        elev = Math.max(-1.2, Math.min(1.2, elev));
+        draw();
+      }
+      function onPointerUp(e) {
+        dragging = false;
+        try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      }
+
+      nxEl.addEventListener("input", draw);
+      nyEl.addEventListener("input", draw);
+      nzEl.addEventListener("input", draw);
+      thEl.addEventListener("input", draw);
+
+      document.getElementById("btn-z90").addEventListener("click", function () {
+        setAxisSliders(0, 0, 1);
+        thEl.value = "90";
+        draw();
+      });
+      document.getElementById("btn-y90").addEventListener("click", function () {
+        setAxisSliders(0, 1, 0);
+        thEl.value = "90";
+        draw();
+      });
+      document.getElementById("btn-x90").addEventListener("click", function () {
+        setAxisSliders(1, 0, 0);
+        thEl.value = "90";
+        draw();
+      });
+      document.getElementById("btn-reset").addEventListener("click", function () {
+        setAxisSliders(0.2, 0.3, 1);
+        thEl.value = "70";
+        draw();
+      });
+      document.getElementById("btn-view").addEventListener("click", function () {
+        elev = 0.42;
+        azim = -0.95;
+        draw();
+      });
+
+      canvas.addEventListener("pointerdown", onPointerDown);
+      canvas.addEventListener("pointermove", onPointerMove);
+      canvas.addEventListener("pointerup", onPointerUp);
+      canvas.addEventListener("pointercancel", onPointerUp);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

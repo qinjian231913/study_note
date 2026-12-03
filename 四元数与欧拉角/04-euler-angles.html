@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 4 篇 · 欧拉角：三个角，顺序要命</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        四元数 · 欧拉角
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="03-rotation-matrix.html">第 3 篇</a>
+        <a href="04-euler-angles.html" aria-current="page">第 4 篇</a>
+        <a href="05-gimbal-lock.html">第 5 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 4 篇 · 三种写法 · 约 55 分钟</p>
+    <h1>欧拉角：三个角，顺序要命</h1>
+    <p class="lede">飞机姿态、相机朝向、游戏角色转身——人嘴里常说「偏航、俯仰、滚转」三个数。好懂，但有个硬规矩：<strong>先后顺序必须钉死</strong>。同一组数字，换一种拧法，机头会指到别处。本篇把 yaw / pitch / roll、默认 ZYX、内旋与外旋说清楚；万向节死锁留到下一篇。</p>
+    <div class="meta">
+      <span class="pill">先读：第 3 篇 · 旋转矩阵</span>
+      <span class="pill">下一篇：万向节死锁</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：三个旋钮，拧的顺序不同</a></li>
+        <li><a href="#names">三个角：yaw / pitch / roll</a></li>
+        <li><a href="#zyx">默认顺序 ZYX</a></li>
+        <li><a href="#formula">公式：R = Rz Ry Rx</a></li>
+        <li><a href="#order">换顺序，结果不同</a></li>
+        <li><a href="#intrinsic">内旋与外旋（白话）</a></li>
+        <li><a href="#try">交互：拖三个角，对照两种顺序</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：三个旋钮，拧的顺序不同</h2>
+    <p>想象桌上有一架纸飞机。你有三个旋钮：</p>
+    <ul>
+      <li>第一个：在水平面里「摇头」——改朝哪飞。</li>
+      <li>第二个：抬头或低头。</li>
+      <li>第三个：机身往左或往右侧倾。</li>
+    </ul>
+    <p>三个旋钮各拧 30°。问题来了：先摇头再抬头，和先抬头再摇头，机头最终指向一样吗？</p>
+    <p><strong>不一样。</strong>三维旋转不可交换：\(A\) 再 \(B\)，一般不等于 \(B\) 再 \(A\)。欧拉角把一次姿态拆成「绕三根轴各转一次」——所以<strong>顺序是约定的一部分</strong>，不是可有可无的注释。</p>
+    <div class="callout note">
+      <p>生活类比：先向右转再抬头看星星，和先抬头再向右转，眼睛看到的天区通常不同。三个角本身没错，错在「没说谁先谁后」。</p>
+    </div>
+
+    <h2 id="names">三个角：yaw / pitch / roll</h2>
+    <p>本专题沿用航空/游戏里最常见的三个名字（角度界面用<strong>度</strong>）：</p>
+    <ul>
+      <li><strong>yaw（偏航）</strong>：绕「上下」那根轴转。像摇头，改水平朝向。</li>
+      <li><strong>pitch（俯仰）</strong>：绕「左右」那根轴转。像点头，抬头或低头。</li>
+      <li><strong>roll（滚转）</strong>：绕「前后」那根轴转。像侧倾，机身往一边倒。</li>
+    </ul>
+    <p>在右手世界系里，这三根轴通常对应：</p>
+    <ul>
+      <li>yaw → 绕 \(Z\)</li>
+      <li>pitch → 绕 \(Y\)</li>
+      <li>roll → 绕 \(X\)</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch04_yaw_pitch_roll.png" alt="分别只做 yaw、pitch、roll 时纸飞机朝向的三幅对照">
+      <figcaption>图 4-1　三幅对照：灰片是未转；彩片只拧一种角。左：只 yaw；中：只 pitch；右：只 roll。陶土色尖头是「机头」方向。</figcaption>
+    </figure>
+    <p>单独拧一个角时很好懂。麻烦出在「三个角一起用」——必须回答：先拧谁？绕的是<strong>固定世界轴</strong>，还是<strong>跟着飞机走的轴</strong>？</p>
+
+    <h2 id="zyx">默认顺序 ZYX</h2>
+    <p>本专题全文默认：</p>
+    <div class="callout try">
+      <p><strong>ZYX（内旋读法）</strong>：先绕物体当前的 \(Z\) 做 <strong>yaw</strong>，再绕更新后的 \(Y\) 做 <strong>pitch</strong>，再绕更新后的 \(X\) 做 <strong>roll</strong>。口语：<strong>先偏航，再俯仰，再滚转</strong>。</p>
+    </div>
+    <p>为什么选这个？因为它和「开飞机」的语感接近：先决定朝哪飞（yaw），再决定爬升或俯冲（pitch），最后才侧倾（roll）。很多库（如 SciPy 的 <code>from_euler('ZYX', …)</code>、常见航电写法）也把 yaw-pitch-roll 对应到这条链。</p>
+    <figure>
+      <img src="assets/figures/ch04_zyx_steps.png" alt="ZYX 内旋三步：先 yaw，再 pitch，再 roll">
+      <figcaption>图 4-2　同一次姿态拆成三步。① 只做 yaw；② 在①基础上再 pitch；③ 再叠上 roll。每一步的物体轴 \(x'y'z'\) 都在更新——这就是「内旋」的感觉。</figcaption>
+    </figure>
+    <p>记住口诀：<strong>名字里的字母顺序 Z→Y→X，就是内旋时「先绕谁」的顺序</strong>；三个角按 (yaw, pitch, roll) 填进去。</p>
+
+    <h2 id="formula">公式：R = Rz Ry Rx</h2>
+    <p>主动旋转、左乘向量。默认 ZYX 的合成矩阵是：</p>
+    <p class="formula">
+      \(R = R_z(\psi)\,R_y(\theta)\,R_x(\phi)\)
+    </p>
+    <p>其中 \(\psi=\) yaw，\(\theta=\) pitch，\(\phi=\) roll（公式里可写弧度；\(\pi\) rad = 180°）。点或向量：</p>
+    <p class="formula">
+      \(\mathbf{p}' = R\,\mathbf{p} = R_z(\psi)\,R_y(\theta)\,R_x(\phi)\,\mathbf{p}\)
+    </p>
+    <p>白话拆开读：</p>
+    <ul>
+      <li>矩阵乘法<strong>从右往左</strong>作用到 \(\mathbf{p}\)：数学上先碰到 \(R_x\)（roll），再 \(R_y\)，再 \(R_z\)。</li>
+      <li>这和「内旋先 yaw 再 pitch 再 roll」<strong>不矛盾</strong>——内旋时轴在动，累乘写法恰好是左边先写 yaw 的 \(R_z\)。详见下一节「内旋 / 外旋」。</li>
+      <li>三个基本矩阵 \(R_x,R_y,R_z\) 就是第 2、3 篇那些；这里只是按规定顺序相乘。</li>
+    </ul>
+    <div class="callout note">
+      <p>验算一口：只 yaw = 90°、pitch = roll = 0 → \(R=R_z(90°)\)，机头 \((1,0,0)\) 走到 \((0,1,0)\)。只 pitch = 90° → 机头走到 \((0,0,-1)\)。脚本 <code>self_check</code> 锁住这些。</p>
+    </div>
+    <p>得到的 \(R\) 仍是旋转矩阵：正交，且 \(\det R = +1\)。欧拉角是「人好念的三个旋钮」；矩阵是「计算机好乘的九个数」。同一姿态，两种写法可以互译（第 9 篇再系统做）。</p>
+
+    <h2 id="order">换顺序，结果不同</h2>
+    <p>把同样的三个数，改用 <strong>XYZ</strong> 顺序（先绕 \(X\) 的 roll，再 \(Y\) 的 pitch，再 \(Z\) 的 yaw；对应 \(R = R_x R_y R_z\)），机头一般会指到另一个方向。</p>
+    <figure>
+      <img src="assets/figures/ch04_order_matter.png" alt="相同 yaw pitch roll 数值下 ZYX 与 XYZ 姿态对照">
+      <figcaption>图 4-3　左边 ZYX（默认），右边 XYZ（换序对照）。yaw / pitch / roll 数字完全一样，姿态却明显不同。标题里的「机头终点相差」就是两个机头向量的距离——不为零就说明不是同一朝向。</figcaption>
+    </figure>
+    <p>所以读文档、读代码时，看见「欧拉角 (30°, 20°, 10°)」不够，还要问：</p>
+    <ul>
+      <li>顺序是 ZYX、XYZ，还是别的？</li>
+      <li>角度单位是度还是弧度？</li>
+      <li>是内旋还是外旋？（下一节）</li>
+      <li>是主动转物体，还是被动转坐标系？（本专题默认主动）</li>
+    </ul>
+    <div class="callout try">
+      <p>工程教训：两个系统都说「yaw-pitch-roll」，一个按 ZYX，一个按 ZXY，对同一组数会对不齐。对接前先对一张「单位姿态表」（例如只 yaw=90° 时机头应到哪）。</p>
+    </div>
+
+    <h2 id="intrinsic">内旋与外旋（白话）</h2>
+    <p>同一串「先 Z 再 Y 再 X」，世上有两种听法：</p>
+    <ul>
+      <li><strong>内旋（intrinsic）</strong>：轴<strong>跟着物体走</strong>。先绕物体此刻的 \(Z\) 转 yaw；转完后物体的 \(Y\) 已经指向新方向，再绕这根<strong>新的</strong> \(Y\) 转 pitch；再绕更新后的 \(X\) 转 roll。图 4-2 就是这种感觉。</li>
+      <li><strong>外旋（extrinsic）</strong>：轴<strong>钉在世界上不动</strong>。每一次都绕同一套固定的 \(X/Y/Z\) 拧。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch04_intrinsic_extrinsic.png" alt="内旋轴跟着物体走与外旋轴钉在世界的对照示意">
+      <figcaption>图 4-4　左：内旋——物体轴 \(x'y'\) 跟着转走。右：外旋——世界轴钉死，只拧物体。两种是<strong>读法</strong>；同一姿态往往能用两种说法描述。</figcaption>
+    </figure>
+    <p>关键等价（本篇默认要记住的那条）：</p>
+    <div class="callout note">
+      <p><strong>内旋 ZYX</strong>（先 yaw 再 pitch 再 roll，轴跟着走）和<strong>外旋 XYZ</strong>（固定轴上先 roll，再 pitch，再 yaw）给出<strong>同一个</strong>矩阵 \(R = R_z R_y R_x\)。轴动不动换了一种说法，乘积却对上了。</p>
+    </div>
+    <p>因此：正文说「默认 ZYX、先 yaw…」时，默认按<strong>内旋</strong>理解；写公式就用 \(R=R_z R_y R_x\)。若某段改谈外旋，会显式标明，并提醒顺序字母往往会「反过来写」。</p>
+    <p>下一篇万向节死锁，会在「俯仰接近 ±90°」时出现——那是欧拉角这种三旋钮表示的硬伤，不是顺序写错那么简单。</p>
+
+    <h2 id="try">交互：拖三个角，对照两种顺序</h2>
+    <p>拖 yaw / pitch / roll，看纸飞机与物体轴。切换「顺序」为 XYZ，会用<strong>同一组角度数字</strong>按另一种乘法组合——读数里会显示两种顺序下机头终点差多少。画布可拖动改视角。</p>
+    <div class="playground">
+      <canvas id="euler-demo" class="demo tall" width="820" height="440" aria-label="欧拉角交互演示"></canvas>
+      <div class="controls">
+        <label for="order-sel">旋转顺序</label>
+        <select id="order-sel">
+          <option value="ZYX" selected>ZYX（默认：先 yaw）</option>
+          <option value="XYZ">XYZ（换序对照）</option>
+        </select>
+
+        <label for="yaw">yaw 偏航（绕 Z）</label>
+        <input id="yaw" type="range" min="-180" max="180" step="1" value="40">
+        <output id="yaw-out" for="yaw">40°</output>
+
+        <label for="pitch">pitch 俯仰（绕 Y）</label>
+        <input id="pitch" type="range" min="-90" max="90" step="1" value="25">
+        <output id="pitch-out" for="pitch">25°</output>
+
+        <label for="roll">roll 滚转（绕 X）</label>
+        <input id="roll" type="range" min="-180" max="180" step="1" value="15">
+        <output id="roll-out" for="roll">15°</output>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="reset-view">复位视角</button>
+        <button type="button" id="reset-ang">角度归零</button>
+        <button type="button" id="preset-demo">演示：同角换序</button>
+      </div>
+      <p class="readout" id="euler-readout" aria-live="polite">拖滑块改三个角；切换顺序看姿态差。</p>
+    </div>
+    <p>建议这样玩：</p>
+    <ul>
+      <li>顺序保持 ZYX，只拖 yaw 到 90°：机头应大致从 \(+x\) 转到 \(+y\)。</li>
+      <li>点「演示：同角换序」，再在 ZYX / XYZ 之间切换——飞机朝向跳一下，说明<strong>数字相同不等于姿态相同</strong>。</li>
+      <li>把 pitch 拖到 ±90° 附近多转两下：感觉会有点「怪」。下一篇专门讲这种怪——万向节死锁。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 四元数与欧拉角
+.venv\Scripts\python code\ch04_euler_angles.py</code></pre>
+      <p>会重画 <code>ch04_yaw_pitch_roll.png</code>、<code>ch04_zyx_steps.png</code>、<code>ch04_order_matter.png</code>、<code>ch04_intrinsic_extrinsic.png</code>，以及你的 <code>ch04_my_euler.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch04_euler_angles.py"><code>code/ch04_euler_angles.py</code></a>，只改文件顶部「改这里」里的三个角和顺序。课文四张对照图用固定参数，不跟这几个量走。</p>
+    <figure>
+      <img src="assets/figures/ch04_my_euler.png" alt="改这里默认欧拉角下的纸飞机姿态">
+      <figcaption>图 4-5　改这里的默认：ZYX，yaw=40°，pitch=25°，roll=15°。灰片未转，彩片是转完后的姿态；标题给出机头终点坐标。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>设 <code>MY_ORDER = "ZYX"</code>，<code>MY_YAW_DEG = 90</code>，pitch/roll = 0。机头应接近 <code>(0, 1, 0)</code>。</li>
+        <li>保持三个角为 40、25、15，把 <code>MY_ORDER</code> 改成 <code>"XYZ"</code>，再跑一遍——机头坐标应与 ZYX 那次不同。</li>
+        <li>只设 <code>MY_PITCH_DEG = 90</code>，其余为 0，顺序 ZYX。机头应接近 <code>(0, 0, -1)</code>。</li>
+        <li>三个角全 0：应与未转重合，机头 <code>(1, 0, 0)</code>。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. yaw、pitch、roll 分别通常绕哪根轴？各像生活里的什么动作？</summary>
+      <p>yaw 绕 \(Z\)（摇头 / 偏航）；pitch 绕 \(Y\)（点头 / 俯仰）；roll 绕 \(X\)（侧倾 / 滚转）。本专题右手系、角度滑块用度。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 本专题默认欧拉顺序是什么？「先应用谁」怎么说？合成矩阵怎么写？</summary>
+      <p>默认 ZYX 内旋：先 yaw（\(Z\)），再 pitch（\(Y\)），再 roll（\(X\)）。合成 \(R = R_z(\psi) R_y(\theta) R_x(\phi)\)。主动旋转，\(\mathbf{p}'=R\mathbf{p}\)。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 为什么说「顺序要命」？同三个数换成 XYZ 会怎样？</summary>
+      <p>三维旋转一般不可交换。同样的 yaw/pitch/roll 数字，按 XYZ（\(R=R_x R_y R_z\)）组合，通常得到另一个姿态。对接系统前必须对齐顺序约定。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 内旋和外旋差在哪？内旋 ZYX 和外旋的哪一种顺序矩阵相同？</summary>
+      <p>内旋：轴跟着物体走，每一步绕「当前物体轴」。外旋：轴钉在世界，每次绕固定轴。内旋 ZYX 与外旋 XYZ（固定轴上先 roll 再 pitch 再 yaw）给出同一矩阵 \(R_z R_y R_x\)。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 公式里从右往左先碰到 Rx，是不是和「先 yaw」打架了？</summary>
+      <p>不打架。矩阵左乘时右边先作用，这是外旋固定轴「先 roll…」的读法；内旋 ZYX 的累乘写法恰好是 \(R_z R_y R_x\)。两种读法描述同一乘法。正文以「内旋：先 yaw…」为口语默认，公式钉死 \(R=R_z R_y R_x\)。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>下一篇盯住欧拉角的硬伤：俯仰接近竖直时，两根轴几乎重合，少掉一个自由度——万向节死锁。你会看到为什么飞行和动画里怕它，以及后面为什么要上四元数。</p>
+    <p><a href="05-gimbal-lock.html">第 5 篇 · 万向节死锁：俯仰一竖，少了一度</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="03-rotation-matrix.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="05-gimbal-lock.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GRID = "#e6dccb";
+
+      var canvas = document.getElementById("euler-demo");
+      var orderEl = document.getElementById("order-sel");
+      var yawEl = document.getElementById("yaw");
+      var pitchEl = document.getElementById("pitch");
+      var rollEl = document.getElementById("roll");
+      var yawOut = document.getElementById("yaw-out");
+      var pitchOut = document.getElementById("pitch-out");
+      var rollOut = document.getElementById("roll-out");
+      var readout = document.getElementById("euler-readout");
+      var resetViewBtn = document.getElementById("reset-view");
+      var resetAngBtn = document.getElementById("reset-ang");
+      var presetBtn = document.getElementById("preset-demo");
+
+      var elev = 0.38;
+      var azim = -0.95;
+      var dragging = false;
+      var lastX = 0;
+      var lastY = 0;
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 440;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function deg2rad(d) { return d * Math.PI / 180; }
+
+      function matMul(A, B) {
+        var C = [
+          [0, 0, 0],
+          [0, 0, 0],
+          [0, 0, 0]
+        ];
+        var i, j, k;
+        for (i = 0; i < 3; i++) {
+          for (j = 0; j < 3; j++) {
+            C[i][j] = A[i][0] * B[0][j] + A[i][1] * B[1][j] + A[i][2] * B[2][j];
+          }
+        }
+        return C;
+      }
+
+      function matVec(M, v) {
+        return {
+          x: M[0][0] * v.x + M[0][1] * v.y + M[0][2] * v.z,
+          y: M[1][0] * v.x + M[1][1] * v.y + M[1][2] * v.z,
+          z: M[2][0] * v.x + M[2][1] * v.y + M[2][2] * v.z
+        };
+      }
+
+      function rotX(th) {
+        var c = Math.cos(th), s = Math.sin(th);
+        return [[1, 0, 0], [0, c, -s], [0, s, c]];
+      }
+      function rotY(th) {
+        var c = Math.cos(th), s = Math.sin(th);
+        return [[c, 0, s], [0, 1, 0], [-s, 0, c]];
+      }
+      function rotZ(th) {
+        var c = Math.cos(th), s = Math.sin(th);
+        return [[c, -s, 0], [s, c, 0], [0, 0, 1]];
+      }
+
+      function eulerR(yaw, pitch, roll, order) {
+        var Rx = rotX(deg2rad(roll));
+        var Ry = rotY(deg2rad(pitch));
+        var Rz = rotZ(deg2rad(yaw));
+        if (order === "XYZ") return matMul(Rx, matMul(Ry, Rz));
+        return matMul(Rz, matMul(Ry, Rx)); // ZYX
+      }
+
+      function project(p, W, H) {
+        var ce = Math.cos(elev), se = Math.sin(elev);
+        var ca = Math.cos(azim), sa = Math.sin(azim);
+        var x1 = p.x * ca + p.z * sa;
+        var y1 = p.y;
+        var z1 = -p.x * sa + p.z * ca;
+        var y2 = y1 * ce - z1 * se;
+        var z2 = y1 * se + z1 * ce;
+        var scale = Math.min(W, H) * 0.26;
+        var depth = 2.9;
+        var f = scale * (depth / (depth - z2));
+        return { x: W * 0.5 + x1 * f, y: H * 0.54 - y2 * f, z: z2, f: f };
+      }
+
+      function drawLine(ctx, a, b, color, lw) {
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw || 2;
+        ctx.stroke();
+      }
+
+      function drawArrow(ctx, o, tip, color, label) {
+        drawLine(ctx, o, tip, color, 2.3);
+        var ang = Math.atan2(tip.y - o.y, tip.x - o.x);
+        var s = 8;
+        ctx.beginPath();
+        ctx.moveTo(tip.x, tip.y);
+        ctx.lineTo(tip.x - s * Math.cos(ang - 0.4), tip.y - s * Math.sin(ang - 0.4));
+        ctx.lineTo(tip.x - s * Math.cos(ang + 0.4), tip.y - s * Math.sin(ang + 0.4));
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        if (label) {
+          ctx.fillStyle = color;
+          ctx.font = "600 13px sans-serif";
+          ctx.fillText(label, tip.x + 5, tip.y - 3);
+        }
+      }
+
+      function craftVerts(R) {
+        var local = [
+          { x: 0.75, y: 0.28, z: 0 },
+          { x: -0.55, y: 0.28, z: 0 },
+          { x: -0.55, y: -0.28, z: 0 },
+          { x: 0.75, y: -0.28, z: 0 },
+          { x: 1.05, y: 0, z: 0 }
+        ];
+        return local.map(function (p) { return matVec(R, p); });
+      }
+
+      function fillPoly(ctx, pts, fill, stroke) {
+        if (pts.length < 2) return;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+
+      function dist(a, b) {
+        var dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+      }
+
+      function fmt(p) {
+        return "(" + p.x.toFixed(3) + ", " + p.y.toFixed(3) + ", " + p.z.toFixed(3) + ")";
+      }
+
+      function draw() {
+        var order = orderEl.value;
+        var yaw = Number(yawEl.value);
+        var pitch = Number(pitchEl.value);
+        var roll = Number(rollEl.value);
+        yawOut.textContent = yaw.toFixed(0) + "°";
+        pitchOut.textContent = pitch.toFixed(0) + "°";
+        rollOut.textContent = roll.toFixed(0) + "°";
+
+        var R = eulerR(yaw, pitch, roll, order);
+        var Rother = eulerR(yaw, pitch, roll, order === "ZYX" ? "XYZ" : "ZYX");
+        var nose0 = { x: 1, y: 0, z: 0 };
+        var nose = matVec(R, nose0);
+        var noseOther = matVec(Rother, nose0);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+        var origin = project({ x: 0, y: 0, z: 0 }, W, H);
+
+        // 世界轴（淡）
+        drawArrow(ctx, origin, project({ x: 1.2, y: 0, z: 0 }, W, H), "rgba(194,77,40,0.35)", "X");
+        drawArrow(ctx, origin, project({ x: 0, y: 1.2, z: 0 }, W, H), "rgba(14,107,102,0.35)", "Y");
+        drawArrow(ctx, origin, project({ x: 0, y: 0, z: 1.2 }, W, H), "rgba(28,25,21,0.4)", "Z");
+
+        // 未转灰片
+        var gray = craftVerts([
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1]
+        ]).map(function (p) { return project(p, W, H); });
+        fillPoly(ctx, [gray[0], gray[1], gray[2], gray[3]], "rgba(230,220,203,0.35)", MUTED);
+
+        // 当前姿态飞机
+        var craft = craftVerts(R).map(function (p) { return project(p, W, H); });
+        // 深度简单排序：用平均 z
+        fillPoly(ctx, [craft[0], craft[1], craft[2], craft[3]], "rgba(14,107,102,0.55)", INK);
+        fillPoly(ctx, [craft[0], craft[3], craft[4]], "rgba(194,77,40,0.7)", INK);
+
+        // 物体轴
+        var bx = matVec(R, { x: 1.05, y: 0, z: 0 });
+        var by = matVec(R, { x: 0, y: 1.05, z: 0 });
+        var bz = matVec(R, { x: 0, y: 0, z: 1.05 });
+        drawArrow(ctx, origin, project(bx, W, H), WAVE, "x′");
+        drawArrow(ctx, origin, project(by, W, H), TEAL, "y′");
+        drawArrow(ctx, origin, project(bz, W, H), INK, "z′");
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.fillText("顺序 " + order + " · R = " + (order === "ZYX" ? "Rz Ry Rx" : "Rx Ry Rz"), 14, 24);
+        ctx.font = "12px sans-serif";
+        ctx.fillStyle = MUTED;
+        ctx.fillText("拖动画布改视角；切换顺序用同一组角度", 14, 44);
+
+        var gap = dist(nose, noseOther);
+        readout.textContent =
+          "顺序 " + order + "：yaw=" + yaw.toFixed(0) + "°，pitch=" + pitch.toFixed(0) +
+          "°，roll=" + roll.toFixed(0) + "°。机头 → " + fmt(nose) +
+          "。与另一顺序机头相差 " + gap.toFixed(3) +
+          "（" + (gap < 1e-6 ? "相同姿态" : "不同姿态") + "）。";
+      }
+
+      function onPointerDown(e) {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      }
+      function onPointerMove(e) {
+        if (!dragging) return;
+        var dx = e.clientX - lastX;
+        var dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        azim += dx * 0.01;
+        elev += dy * 0.01;
+        elev = Math.max(-1.2, Math.min(1.2, elev));
+        draw();
+      }
+      function onPointerUp(e) {
+        dragging = false;
+        try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      }
+
+      orderEl.addEventListener("change", draw);
+      yawEl.addEventListener("input", draw);
+      pitchEl.addEventListener("input", draw);
+      rollEl.addEventListener("input", draw);
+      resetViewBtn.addEventListener("click", function () {
+        elev = 0.38;
+        azim = -0.95;
+        draw();
+      });
+      resetAngBtn.addEventListener("click", function () {
+        yawEl.value = "0";
+        pitchEl.value = "0";
+        rollEl.value = "0";
+        draw();
+      });
+      presetBtn.addEventListener("click", function () {
+        yawEl.value = "50";
+        pitchEl.value = "35";
+        rollEl.value = "20";
+        orderEl.value = "ZYX";
+        draw();
+      });
+      canvas.addEventListener("pointerdown", onPointerDown);
+      canvas.addEventListener("pointermove", onPointerMove);
+      canvas.addEventListener("pointerup", onPointerUp);
+      canvas.addEventListener("pointercancel", onPointerUp);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

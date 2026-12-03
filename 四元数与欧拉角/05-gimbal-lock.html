@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 5 篇 · 万向节死锁：俯仰一竖，少了一度</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        四元数 · 欧拉角
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="04-euler-angles.html">第 4 篇</a>
+        <a href="05-gimbal-lock.html" aria-current="page">第 5 篇</a>
+        <a href="06-axis-angle.html">第 6 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 5 篇 · 欧拉角的硬伤 · 约 55 分钟</p>
+    <h1>万向节死锁：俯仰一竖，少了一度</h1>
+    <p class="lede">上一篇三个旋钮（偏航 / 俯仰 / 滚转）很好说话。这一篇专门看它最怕的角落：俯仰一抬到接近 ±90°，两根轴会叠在一起，三个角突然只剩大约两个独立自由度。不是机器坏了，是「三个角」这种编码在奇异点少编了一度。</p>
+    <div class="meta">
+      <span class="pill">先读：第 4 篇 · 欧拉角顺序</span>
+      <span class="pill">下一篇：轴角</span>
+      <span class="pill">默认顺序 ZYX</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：机头朝天，旋钮失灵</a></li>
+        <li><a href="#plain">白话：两轴重合，少了一度</a></li>
+        <li><a href="#look">图示：正常 vs 死锁</a></li>
+        <li><a href="#math">公式旁的人话</a></li>
+        <li><a href="#fear">为什么飞行 / 动画怕它</a></li>
+        <li><a href="#try">交互：拖俯仰逼近 ±90°</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：机头朝天，旋钮失灵</h2>
+    <p>想象一架玩具飞机。平时你可以分别做三件事：</p>
+    <ul>
+      <li><strong>偏航 yaw</strong>：在水平面里左右扭机头（像摇头）；</li>
+      <li><strong>俯仰 pitch</strong>：抬头或低头（像点头）；</li>
+      <li><strong>滚转 roll</strong>：绕机头那根线拧（像侧身翻滚）。</li>
+    </ul>
+    <p>现在把俯仰拧到接近 90°——机头几乎竖直朝天。这时你再拧「偏航」和「滚转」，会发现：两下拧出来的动作<strong>长得几乎一样</strong>。本来以为有三个独立旋钮，忽然少了一个能单独管的方向。</p>
+    <p>游戏里镜头猛抬头、无人机做大机动、动画角色仰头到极限，都可能撞上这个角落。名字叫<strong>万向节死锁</strong>（gimbal lock）。听起来吓人，其实不是轴承卡死，而是<strong>欧拉角这种写法在某个角度附近失去了一个自由度</strong>。</p>
+    <div class="callout note">
+      <p>本专题默认顺序 <strong>ZYX</strong>：先绕 \(Z\)（偏航），再绕 \(Y\)（俯仰），再绕 \(X\)（滚转）。死锁出现在俯仰 \(\approx\pm 90^\circ\)。若换别的顺序，奇异点会挪到别的角上——「会锁」这件事躲不掉，只是换地方。</p>
+    </div>
+
+    <h2 id="plain">白话：两轴重合，少了一度</h2>
+    <p>把三个欧拉角想成三层套环（万向节）：</p>
+    <ul>
+      <li>最外环管偏航，轴一直沿着世界 \(+Z\)；</li>
+      <li>中环管俯仰，轴被外环带着转；</li>
+      <li>内环管滚转，轴再被中环抬起来。</li>
+    </ul>
+    <p>俯仰不大时，三根轴指向不同方向，各拧各的，互不顶替——这叫还有<strong>三个自由度</strong>。</p>
+    <p>俯仰抬到 90°，内环的滚转轴被抬得和世界竖直轴<strong>重合</strong>（或反向重合）。于是：</p>
+    <ul>
+      <li>拧偏航 = 绕竖直轴转；</li>
+      <li>拧滚转 = 也是绕（几乎）同一根竖直轴转。</li>
+    </ul>
+    <p>两个旋钮抢同一根轴，第三个独立方向没人管了。空间里旋转本来需要三个自由度；编码还写着三个数，但<strong>局部只剩大约两个独立旋钮</strong>——这就是「少了一度」。</p>
+    <figure>
+      <img src="assets/figures/ch05_dof_loss.png" alt="俯仰正常时三个旋钮独立，俯仰竖起时 yaw 与 roll 粘在一起">
+      <figcaption>图 5-1　左边：俯仰不大，三个旋钮各管一根轴。右边：俯仰 ≈ ±90°，yaw 与 roll 粘成一团，只剩俯仰还真正独立。不是硬件坏了，是三个角的编码撞上了奇异点。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>生活类比：三层转盘叠在一起。中间那层翻到竖直，最里层的转轴就和最外层叠在同一条线上——你再转里层或外层，看起来都像在拧同一根柱子。</p>
+    </div>
+
+    <h2 id="look">图示：正常 vs 死锁</h2>
+    <p>先看俯仰只有 25° 时：yaw 轴（墨色竖直）、pitch 轴（青绿）、roll 轴（陶土色）彼此分开。机头朝前下方一点，三环各有各的朝向。</p>
+    <figure>
+      <img src="assets/figures/ch05_axes_normal.png" alt="俯仰 25 度时三根万向节轴彼此分开">
+      <figcaption>图 5-2　正常姿态。标题里的 \(|\mathrm{yaw}\cdot\mathrm{roll}|\) 是两根轴方向的绝对点积：越接近 0 越「垂直、舒服」；越接近 1 越「平行、要锁死」。这里约 0.42，还健康。</figcaption>
+    </figure>
+    <p>再把俯仰拧到 90°——机头朝天。roll 轴扑到 yaw 轴上（图上标着 roll≈yaw）。点积变成约 1.00。</p>
+    <figure>
+      <img src="assets/figures/ch05_axes_lock.png" alt="俯仰 90 度时 yaw 轴与 roll 轴重合">
+      <figcaption>图 5-3　死锁瞬间。两轴重合不是画错，而是几何必然：中环把内环抬到与外环共线。此时改 yaw 或改 roll，机身绕世界竖直方向的效果纠缠在一起。</figcaption>
+    </figure>
+    <p>左右对照更直观：同一偏航，只抬高俯仰，看 roll 轴如何一步步扑向 yaw 轴。</p>
+    <figure>
+      <img src="assets/figures/ch05_compare.png" alt="左侧俯仰小三轴分开，右侧俯仰接近 90 度两轴重合">
+      <figcaption>图 5-4　对照。左：pitch=20°，三轴分开。右：pitch=88°，几乎锁死。交互区里你可以自己把滑块从 0 拖到 ±90，看点积条变红。</figcaption>
+    </figure>
+
+    <h2 id="math">公式旁的人话</h2>
+    <p>主动旋转、列向量、ZYX 时，组合矩阵是（先应用的写在右边）：</p>
+    <p class="formula">
+      \(R = R_x(\mathrm{roll})\,R_y(\mathrm{pitch})\,R_z(\mathrm{yaw})\)
+    </p>
+    <p>白话：先按偏航转世界 \(Z\)，再按俯仰转（被带着走的）\(Y\)，最后按滚转转（再被带着走的）\(X\)。网页滑块用<strong>度</strong>；公式里 \(\theta\) 若写弧度，记住 \(\pi\) rad = 180°。</p>
+    <p>三根「万向节轴」在世界系里可以这样想：</p>
+    <p class="formula">
+      \(\mathbf{e}_{\mathrm{yaw}} = (0,0,1),\quad
+      \mathbf{e}_{\mathrm{pitch}} = R_z(\mathrm{yaw})\,(0,1,0),\quad
+      \mathbf{e}_{\mathrm{roll}} = R_z(\mathrm{yaw})\,R_y(\mathrm{pitch})\,(1,0,0)\)
+    </p>
+    <p>白话：外环轴钉死在世界 \(Z\)；中环轴 = 外环转过之后的 \(Y\)；内环轴 = 再抬俯仰之后的 \(X\)。当 \(\mathrm{pitch}=\pm 90^\circ\) 时，</p>
+    <p class="formula">
+      \(\bigl|\mathbf{e}_{\mathrm{yaw}}\cdot\mathbf{e}_{\mathrm{roll}}\bigr| = 1\)
+    </p>
+    <p>白话：点积绝对值等于 1，就是两根单位轴完全平行（同向或反向）。平行 = 重合在一条线上 = 两个旋钮管同一件事。</p>
+    <div class="callout note">
+      <p>从欧拉角反解矩阵时，俯仰接近 ±90° 还会碰到 \(\cos(\mathrm{pitch})\approx 0\)，除法不稳定——数字上也会「炸」。第 9 篇互转时会再碰到；本篇先把几何直觉钉牢。</p>
+    </div>
+
+    <h2 id="fear">为什么飞行 / 动画怕它</h2>
+    <p>死锁本身不会让飞机从天上掉下来——物理旋转还在。可怕的是<strong>控制系统或动画曲线还在用三个角当旋钮</strong>，而旋钮已经失灵。</p>
+    <figure>
+      <img src="assets/figures/ch05_why_fear.png" alt="飞行、动画、欧拉角硬伤三块说明为什么怕万向节死锁">
+      <figcaption>图 5-5　三块怕点。飞行：大机动时偏航与滚转抢轴，指令拧巴。动画 / 游戏：镜头或脖子过顶，欧拉插值抽搐、翻面。硬伤：欧拉角适合给人看、给 UI，不适合单独扛「存姿态 + 过奇异点 + 插值」。</figcaption>
+    </figure>
+    <ul>
+      <li><strong>飞行 / 无人机：</strong>自动驾驶若输出「再偏航 5°、再滚转 5°」，死锁附近这两句可能变成同一种转法，第三方向补不出来。</li>
+      <li><strong>三维动画 / 游戏：</strong>镜头 pitch 插到 89°→91°，三个角可能突然跳号；角色脖子用欧拉键帧，过顶会「抽一下」。</li>
+      <li><strong>工程习惯：</strong>内部多存四元数或矩阵；需要给人看时再转成欧拉。不是永远禁用欧拉角，而是别让它独自过奇异点。</li>
+    </ul>
+    <p>后面第 6 篇起的轴角 / 四元数，正是为了换一种<strong>没有这种奇异点</strong>的编码。欧拉角仍然适合口头描述和调试面板——只是知道它的硬伤在哪。</p>
+
+    <h2 id="try">交互：拖俯仰逼近 ±90°</h2>
+    <p>拖「俯仰」滑块，看三根轴和三环如何靠拢。读数里的 \(|\mathrm{yaw}\cdot\mathrm{roll}|\) 接近 1 时，状态会变成「死锁」。也可拖偏航 / 滚转，体会锁死时两个旋钮效果纠缠。画布可拖动改视角。</p>
+    <div class="playground">
+      <canvas id="gimbal-demo" class="demo tall" width="860" height="440" aria-label="拖俯仰看万向节轴重合"></canvas>
+      <div class="controls">
+        <label for="yaw">偏航 yaw（绕 Z）</label>
+        <input id="yaw" type="range" min="-180" max="180" step="1" value="30">
+        <output id="yaw-out" for="yaw">30°</output>
+
+        <label for="pitch">俯仰 pitch（绕 Y）</label>
+        <input id="pitch" type="range" min="-89" max="89" step="1" value="20">
+        <output id="pitch-out" for="pitch">20°</output>
+
+        <label for="roll">滚转 roll（绕 X）</label>
+        <input id="roll" type="range" min="-180" max="180" step="1" value="15">
+        <output id="roll-out" for="roll">15°</output>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="btn-lock">俯仰拉到 89°（逼近死锁）</button>
+        <button type="button" id="btn-safe">俯仰回到 20°</button>
+        <button type="button" id="btn-reset">角度全零</button>
+        <button type="button" id="btn-view">复位视角</button>
+      </div>
+      <p class="readout" id="gimbal-readout" aria-live="polite">拖俯仰滑块，观察两轴是否重合。</p>
+    </div>
+    <p>建议这样玩：</p>
+    <ul>
+      <li>先把俯仰放在 0～30°，慢慢拧偏航和滚转——机头走向明显不同。</li>
+      <li>点「俯仰拉到 89°」，看 roll 轴扑向竖直的 yaw 轴；点积条变红。</li>
+      <li>死锁附近再分别只拧偏航、只拧滚转：机身绕竖直方向的变化很像，第三方向补不动。</li>
+      <li>把俯仰拖到 −89°，体会「低头死锁」同样会发生（点积一样接近 1）。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 四元数与欧拉角
+.venv\Scripts\python code\ch05_gimbal_lock.py</code></pre>
+      <p>会重画 <code>ch05_axes_normal.png</code>、<code>ch05_axes_lock.png</code>、<code>ch05_compare.png</code>、<code>ch05_dof_loss.png</code>、<code>ch05_why_fear.png</code>，以及你的 <code>ch05_my_gimbal.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch05_gimbal_lock.py"><code>code/ch05_gimbal_lock.py</code></a>，只改文件顶部「改这里」里的三个角。课文对照图用固定参数，不跟这三个量走。</p>
+    <figure>
+      <img src="assets/figures/ch05_my_gimbal.png" alt="改这里默认俯仰 75 度接近死锁">
+      <figcaption>图 5-6　改这里的默认：yaw=30°、pitch=75°、roll=20°。点积已经约 0.97，标题会提示「接近死锁」。把俯仰改成 90 可看到完全锁死。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>设 <code>MY_PITCH_DEG = 0</code>，另两个任意。运行后标题里 \(|\mathrm{yaw}\cdot\mathrm{roll}|\) 应接近 0（两轴垂直）。</li>
+        <li>设 <code>MY_PITCH_DEG = 90</code>（或 −90）。点积应接近 1，状态接近「死锁」。</li>
+        <li>俯仰固定 90，只改 <code>MY_YAW_DEG</code>：三环整体绕竖直轴转，但 yaw 与 roll 仍共线。</li>
+        <li>俯仰改回 30，对比机头方向与三轴张开程度。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. 万向节死锁是轴承卡住了吗？本专题默认 ZYX 时，大概在什么角附近出现？</summary>
+      <p>不是机械卡住，是欧拉角编码在奇异点少了一个独立自由度。ZYX 默认下，出现在俯仰 pitch ≈ ±90°（机头接近竖直朝天或朝地）。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 死锁时哪两根轴容易重合？还剩哪一个旋钮相对独立？</summary>
+      <p>偏航轴（世界 Z）与滚转轴重合（或反向重合）。俯仰轴往往还相对独立。所以看起来像「yaw 和 roll 拧成同一下」。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 用什么简单数字判断「有多锁」？等于 0 和等于 1 各代表什么？</summary>
+      <p>看 \(|\mathbf{e}_{\mathrm{yaw}}\cdot\mathbf{e}_{\mathrm{roll}}|\)。接近 0：两轴接近垂直，舒服；接近 1：两轴平行，死锁。交互区的色条就是它。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 为什么飞行控制和三维动画特别怕它？欧拉角是不是该彻底扔掉？</summary>
+      <p>因为控制指令和关键帧插值常直接拧三个角；死锁附近两角效果纠缠，曲线易抽搐、翻面。不必扔掉：适合人口头描述和 UI；存姿态、过 ±90°、做插值时，工程更常改用四元数或矩阵。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 主动 ZYX 的组合矩阵怎么写？pitch=90° 时，只绕 Z 的偏航和「滚转」为什么会抢同一根轴？</summary>
+      <p>\(R=R_x(\mathrm{roll})\,R_y(\mathrm{pitch})\,R_z(\mathrm{yaw})\)（先应用的在右边）。pitch=90° 时内环滚转轴被抬到与世界 Z 共线，于是改 yaw 与改 roll 都主要绕竖直方向转，少了一个独立方向。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>欧拉角的硬伤钉住了。下一篇换一条路：任意三维旋转都能写成「绕某根单位轴转一个角」。轴角是通往四元数的桥——没有万向节这种奇异点，公式也更干净。</p>
+    <p><a href="06-axis-angle.html">第 6 篇 · 轴角：一根轴 + 一个角</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="04-euler-angles.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="06-axis-angle.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GRID = "#e6dccb";
+
+      var canvas = document.getElementById("gimbal-demo");
+      var yawEl = document.getElementById("yaw");
+      var pitchEl = document.getElementById("pitch");
+      var rollEl = document.getElementById("roll");
+      var yawOut = document.getElementById("yaw-out");
+      var pitchOut = document.getElementById("pitch-out");
+      var rollOut = document.getElementById("roll-out");
+      var readout = document.getElementById("gimbal-readout");
+
+      var elev = 0.40;
+      var azim = -0.95;
+      var dragging = false;
+      var lastX = 0;
+      var lastY = 0;
+
+      function deg2rad(d) { return d * Math.PI / 180; }
+
+      function rotX(p, th) {
+        var c = Math.cos(th), s = Math.sin(th);
+        return { x: p.x, y: c * p.y - s * p.z, z: s * p.y + c * p.z };
+      }
+      function rotY(p, th) {
+        var c = Math.cos(th), s = Math.sin(th);
+        return { x: c * p.x + s * p.z, y: p.y, z: -s * p.x + c * p.z };
+      }
+      function rotZ(p, th) {
+        var c = Math.cos(th), s = Math.sin(th);
+        return { x: c * p.x - s * p.y, y: s * p.x + c * p.y, z: p.z };
+      }
+
+      function gimbalAxes(yawDeg, pitchDeg) {
+        var y = deg2rad(yawDeg);
+        var p = deg2rad(pitchDeg);
+        var yawAxis = { x: 0, y: 0, z: 1 };
+        var pitchAxis = rotZ({ x: 0, y: 1, z: 0 }, y);
+        var rollAxis = rotY({ x: 1, y: 0, z: 0 }, p);
+        rollAxis = rotZ(rollAxis, y);
+        return { yaw: yawAxis, pitch: pitchAxis, roll: rollAxis };
+      }
+
+      function applyZYX(yawDeg, pitchDeg, rollDeg, v) {
+        // p' = Rx Ry Rz p
+        var p = rotZ(v, deg2rad(yawDeg));
+        p = rotY(p, deg2rad(pitchDeg));
+        p = rotX(p, deg2rad(rollDeg));
+        return p;
+      }
+
+      function dot(a, b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+      function norm(a) { return Math.sqrt(dot(a, a)); }
+      function scale(a, s) { return { x: a.x * s, y: a.y * s, z: a.z * s }; }
+      function add(a, b) { return { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }; }
+      function cross(a, b) {
+        return {
+          x: a.y * b.z - a.z * b.y,
+          y: a.z * b.x - a.x * b.z,
+          z: a.x * b.y - a.y * b.x
+        };
+      }
+      function normalize(a) {
+        var n = norm(a) || 1;
+        return scale(a, 1 / n);
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 440;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function project(p, W, H) {
+        var ce = Math.cos(elev), se = Math.sin(elev);
+        var ca = Math.cos(azim), sa = Math.sin(azim);
+        var x1 = p.x * ca + p.z * sa;
+        var y1 = p.y;
+        var z1 = -p.x * sa + p.z * ca;
+        var y2 = y1 * ce - z1 * se;
+        var z2 = y1 * se + z1 * ce;
+        var scaleP = Math.min(W, H) * 0.26;
+        var depth = 2.8;
+        var f = scaleP * (depth / (depth - z2));
+        return { x: W * 0.38 + x1 * f, y: H * 0.55 - y2 * f, z: z2 };
+      }
+
+      function drawLine(ctx, a, b, color, lw) {
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw || 2;
+        ctx.stroke();
+      }
+
+      function drawArrow(ctx, o, tip, color, label, lw) {
+        drawLine(ctx, o, tip, color, lw || 2.5);
+        var ang = Math.atan2(tip.y - o.y, tip.x - o.x);
+        var s = 9;
+        ctx.beginPath();
+        ctx.moveTo(tip.x, tip.y);
+        ctx.lineTo(tip.x - s * Math.cos(ang - 0.4), tip.y - s * Math.sin(ang - 0.4));
+        ctx.lineTo(tip.x - s * Math.cos(ang + 0.4), tip.y - s * Math.sin(ang + 0.4));
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        if (label) {
+          ctx.fillStyle = color;
+          ctx.font = "600 13px sans-serif";
+          ctx.fillText(label, tip.x + 6, tip.y - 4);
+        }
+      }
+
+      function drawRing(ctx, normal, radius, color, W, H, lw) {
+        var nrm = normalize(normal);
+        var helper = Math.abs(nrm.x) < 0.9 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 1, z: 0 };
+        var u = normalize(cross(nrm, helper));
+        var v = cross(nrm, u);
+        var i, t, pt, pr, first = null;
+        ctx.beginPath();
+        for (i = 0; i <= 64; i++) {
+          t = (i / 64) * Math.PI * 2;
+          pt = add(scale(u, Math.cos(t) * radius), scale(v, Math.sin(t) * radius));
+          pr = project(pt, W, H);
+          if (i === 0) {
+            ctx.moveTo(pr.x, pr.y);
+            first = pr;
+          } else {
+            ctx.lineTo(pr.x, pr.y);
+          }
+        }
+        if (first) ctx.lineTo(first.x, first.y);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw || 2;
+        ctx.globalAlpha = 0.75;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      function statusText(align) {
+        if (align >= 0.95) return "死锁（两轴几乎重合）";
+        if (align >= 0.75) return "接近死锁";
+        if (align >= 0.45) return "有点挤";
+        return "健康（三轴分开）";
+      }
+
+      function drawMeter(ctx, W, H, align) {
+        var x0 = W * 0.72;
+        var y0 = 56;
+        var bw = Math.min(160, W * 0.22);
+        var bh = 14;
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("锁死程度", x0, y0 - 14);
+        ctx.fillStyle = GRID;
+        ctx.fillRect(x0, y0, bw, bh);
+        var fill = Math.max(0, Math.min(1, align));
+        var col = fill > 0.85 ? WAVE : (fill > 0.5 ? "#b8860b" : TEAL);
+        ctx.fillStyle = col;
+        ctx.fillRect(x0, y0, bw * fill, bh);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x0, y0, bw, bh);
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("|yaw·roll| = " + align.toFixed(3), x0, y0 + 32);
+        ctx.fillStyle = col;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText(statusText(align), x0, y0 + 52);
+      }
+
+      function draw() {
+        var yaw = Number(yawEl.value);
+        var pitch = Number(pitchEl.value);
+        var roll = Number(rollEl.value);
+        yawOut.textContent = yaw.toFixed(0) + "°";
+        pitchOut.textContent = pitch.toFixed(0) + "°";
+        rollOut.textContent = roll.toFixed(0) + "°";
+
+        var axes = gimbalAxes(yaw, pitch);
+        var align = Math.abs(dot(axes.yaw, axes.roll));
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        var origin = project({ x: 0, y: 0, z: 0 }, W, H);
+
+        // 淡世界轴
+        drawArrow(ctx, origin, project({ x: 1.05, y: 0, z: 0 }, W, H), "rgba(194,77,40,0.25)", "", 1.2);
+        drawArrow(ctx, origin, project({ x: 0, y: 1.05, z: 0 }, W, H), "rgba(14,107,102,0.25)", "", 1.2);
+        drawArrow(ctx, origin, project({ x: 0, y: 0, z: 1.05 }, W, H), "rgba(28,25,21,0.25)", "", 1.2);
+
+        drawRing(ctx, axes.yaw, 1.05, INK, W, H, 1.6);
+        drawRing(ctx, axes.pitch, 0.82, TEAL, W, H, 1.8);
+        drawRing(ctx, axes.roll, 0.58, WAVE, W, H, 2.2);
+
+        drawArrow(ctx, origin, project(scale(axes.yaw, 1.2), W, H), INK, "yaw", 2.6);
+        drawArrow(ctx, origin, project(scale(axes.pitch, 1.05), W, H), TEAL, "pitch", 2.4);
+        drawArrow(ctx, origin, project(scale(axes.roll, 0.95), W, H), WAVE, align > 0.9 ? "roll≈yaw" : "roll", 2.8);
+
+        // 机头 / 右翼 / 上
+        var nose = applyZYX(yaw, pitch, roll, { x: 0.7, y: 0, z: 0 });
+        var right = applyZYX(yaw, pitch, roll, { x: 0, y: 0.4, z: 0 });
+        var up = applyZYX(yaw, pitch, roll, { x: 0, y: 0, z: 0.32 });
+        drawArrow(ctx, origin, project(nose, W, H), WAVE, "机头", 2.2);
+        drawLine(ctx, origin, project(right, W, H), TEAL, 1.8);
+        drawLine(ctx, origin, project(up, W, H), INK, 1.8);
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.fillText("ZYX 万向节 · 拖俯仰看轴重合", 14, 24);
+        ctx.font = "12px sans-serif";
+        ctx.fillStyle = MUTED;
+        ctx.fillText("拖动画布改视角；滑块改三个角", 14, 44);
+
+        drawMeter(ctx, W, H, align);
+
+        readout.textContent =
+          "yaw=" + yaw.toFixed(0) + "°，pitch=" + pitch.toFixed(0) + "°，roll=" + roll.toFixed(0) + "°。" +
+          "|yaw·roll|≈" + align.toFixed(3) + " → " + statusText(align) + "。" +
+          (align > 0.9
+            ? " 此时拧偏航和拧滚转，绕竖直方向的效果几乎一样。"
+            : " 三轴仍较分开，三个旋钮还算独立。");
+      }
+
+      function onPointerDown(e) {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      }
+      function onPointerMove(e) {
+        if (!dragging) return;
+        var dx = e.clientX - lastX;
+        var dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        azim += dx * 0.01;
+        elev += dy * 0.01;
+        elev = Math.max(-1.2, Math.min(1.2, elev));
+        draw();
+      }
+      function onPointerUp(e) {
+        dragging = false;
+        try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      }
+
+      yawEl.addEventListener("input", draw);
+      pitchEl.addEventListener("input", draw);
+      rollEl.addEventListener("input", draw);
+      document.getElementById("btn-lock").addEventListener("click", function () {
+        pitchEl.value = "89";
+        draw();
+      });
+      document.getElementById("btn-safe").addEventListener("click", function () {
+        pitchEl.value = "20";
+        draw();
+      });
+      document.getElementById("btn-reset").addEventListener("click", function () {
+        yawEl.value = "0";
+        pitchEl.value = "0";
+        rollEl.value = "0";
+        draw();
+      });
+      document.getElementById("btn-view").addEventListener("click", function () {
+        elev = 0.40;
+        azim = -0.95;
+        draw();
+      });
+      canvas.addEventListener("pointerdown", onPointerDown);
+      canvas.addEventListener("pointermove", onPointerMove);
+      canvas.addEventListener("pointerup", onPointerUp);
+      canvas.addEventListener("pointercancel", onPointerUp);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

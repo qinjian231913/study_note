@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 7 篇 · 四元数：四个数表示旋转</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        四元数 · 欧拉角
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="06-axis-angle.html">第 6 篇</a>
+        <a href="07-quaternion.html" aria-current="page">第 7 篇</a>
+        <a href="08-quat-rotate.html">第 8 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 7 篇 · 四个数的编码 · 约 55 分钟</p>
+    <h1>四元数：四个数表示旋转</h1>
+    <p class="lede">上一篇把任意三维旋转收成「一根单位轴 + 一个角」。这一篇再压一步：用四个数 <strong>q = (w, x, y, z)</strong> 把同一次旋转写下来。先别被「四元数」三个字吓住——本篇把它当一种<strong>姿态编码</strong>：格子什么意思、为什么要单位长度、为什么 q 与 −q 是同一朝向、怎么和轴角互译。</p>
+    <div class="meta">
+      <span class="pill">先读：第 6 篇 · 轴角</span>
+      <span class="pill">下一篇：用四元数转向量</span>
+      <span class="pill">顺序 (w,x,y,z)</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：四个数也能记朝向</a></li>
+        <li><a href="#plain">白话：先当编码，别当神秘代数</a></li>
+        <li><a href="#slots">四个格子各管什么</a></li>
+        <li><a href="#unit">单位四元数：长度必须是 1</a></li>
+        <li><a href="#sign">q 与 −q：同一姿态</a></li>
+        <li><a href="#bridge">公式：和轴角怎么互译</a></li>
+        <li><a href="#try">交互：拧轴角，读四个数</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：四个数也能记朝向</h2>
+    <p>回想前面见过的几种「文件格式」：</p>
+    <ul>
+      <li>欧拉角：3 个数，人口头好说，但有顺序坑和死锁；</li>
+      <li>旋转矩阵：9 个数，稳，但格子多、还要保持正交；</li>
+      <li>轴角：一根轴 + 一个角，几何最直观。</li>
+    </ul>
+    <p>工程里还有一种极常用的写法：<strong>四个浮点数</strong>。游戏引擎、机器人、VR、相机姿态日志里，你经常会看到一串类似</p>
+    <p class="formula">\(0.707,\quad 0,\quad 0,\quad 0.707\)</p>
+    <p>的东西，注释里写着 <code>quat</code> 或 <code>orientation</code>。它描述的往往就是一次纯旋转——比如「绕竖直轴转了 90°」。</p>
+    <p>四个数从哪来？上一篇的轴角几乎已经把答案写在脸上：把半角的余弦塞进第一个数，把「单位轴 × 半角正弦」塞进后三个数。于是轴角被<strong>打包</strong>成四元组。名字叫四元数（quaternion），本篇先当「打包格式」学。</p>
+    <div class="callout note">
+      <p>本专题分量顺序默认 <strong>(w, x, y, z)</strong>——标量（实部）在前。有的库（如部分图形 API）用 <code>xyzw</code> 标量在后。读别人的代码时先确认顺序；正文与脚本一律 w 在前。</p>
+    </div>
+
+    <h2 id="plain">白话：先当编码，别当神秘代数</h2>
+    <p>网上一搜四元数，容易掉进 \(i^2=j^2=k^2=ijk=-1\) 的代数深水区。那些以后有用，但<strong>不是你现在要的第一课</strong>。</p>
+    <p>更贴切的类比是邮政编码：你用一串数字找地方，不必先把抽象代数读完。四元数在计算机图形与机器人里，首先是一种<strong>姿态文件格式</strong>——约定四个槽位怎么填，才能唯一（几乎唯一）地表示一次旋转。</p>
+    <figure>
+      <img src="assets/figures/ch07_encoding_first.png" alt="本篇要会的、先别深挖的、下一篇才做的三块对照">
+      <figcaption>图 7-1　学习顺序。本篇钉牢：格子含义、单位长度、符号双盖、轴角互译。乘法表和 \(q\,v\,q^{-1}\) 留给后面；代数公理可以先放着。</figcaption>
+    </figure>
+    <p>所以本篇目标很具体：</p>
+    <ul>
+      <li>看见 \(q=(w,x,y,z)\)，能说出每个分量大概在说什么；</li>
+      <li>知道必须 \(\|q\|=1\)，否则不是干净的纯旋转编码；</li>
+      <li>知道 \(q\) 与 \(-q\) 是<strong>同一姿态</strong>的两套数字；</li>
+      <li>能和轴角来回翻译：\(q=\big(\cos(\theta/2),\,\hat{n}\sin(\theta/2)\big)\)。</li>
+    </ul>
+    <div class="callout try">
+      <p>若你暂时只记住一句：四元数 = 轴角的「半角打包」。角先砍成一半，余弦进 \(w\)，正弦乘到轴的三个分量上。</p>
+    </div>
+
+    <h2 id="slots">四个格子各管什么</h2>
+    <p>把四元数想成四个并排的格子：</p>
+    <ul>
+      <li><strong>w</strong>（有人叫实部 / 标量部）：装 \(\cos(\theta/2)\)。转角是 0 时，\(w=1\)；转角是 180° 时，\(w=0\)。</li>
+      <li><strong>x, y, z</strong>（虚部 / 向量部）：装 \(\hat{n}\sin(\theta/2)\)。方向跟着旋转轴走，长度由半角正弦决定。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch07_four_slots.png" alt="四个格子 w x y z 各自含义">
+      <figcaption>图 7-2　四个格子。绕 \(z\) 转 90° 时，\(\theta/2=45^\circ\)，于是 \(q\approx(0.707,\ 0,\ 0,\ 0.707)\)：只有 \(w\) 和 \(z\) 非零，正说明轴沿着 \(z\)。</figcaption>
+    </figure>
+    <p>生活向对照：</p>
+    <ul>
+      <li>\(w\) 像「转得有多猛」的一种压缩读数（其实是半角余弦，不是 θ 本身）；</li>
+      <li>\((x,y,z)\) 像「朝哪根轴拧」的指针，长短还带着半角信息。</li>
+    </ul>
+    <p>单位元（什么都不转）特别好认：</p>
+    <p class="formula">\(q_{\mathrm{id}} = (1,\ 0,\ 0,\ 0)\)</p>
+    <p>白话：半角是 0，余弦 1，正弦 0——后三个格子清空。</p>
+
+    <h2 id="unit">单位四元数：长度必须是 1</h2>
+    <p>四个数本来有四个自由度，但三维旋转只需要三个。多出来的那一维，用一条硬约束钉死：</p>
+    <p class="formula">\(\|q\| = \sqrt{w^2+x^2+y^2+z^2} = 1\)</p>
+    <p>白话：四个数当成一个 4D 向量，它的长度必须是 1。满足这条的叫<strong>单位四元数</strong>。长度不是 1，就掺进了缩放或数值垃圾，不再是「纯旋转」的干净编码。</p>
+    <figure>
+      <img src="assets/figures/ch07_unit.png" alt="单位四元数约束切片与说明卡片">
+      <figcaption>图 7-3　左：把 y=z=0 切开，单位约束变成平面上的单位圆；绕「那根轴」转不同角度，对应圆上不同的点。右：工程直觉——先瞄范数是否接近 1。</figcaption>
+    </figure>
+    <p>为什么工程代码里常看到 <code>normalize(q)</code>？因为浮点误差、传感器噪声、多次连乘之后，范数会慢慢漂离 1。隔一段时间拉回单位球，姿态才稳。</p>
+    <div class="callout note">
+      <p>单位四元数没有欧拉角那种「俯仰 ±90° 少一自由度」的奇异点。这是它相对欧拉角的重要优点之一。插值怎么在球面上滑，第 10 篇再讲。</p>
+    </div>
+
+    <h2 id="sign">q 与 −q：同一姿态</h2>
+    <p>把四个数同时加一个总负号：</p>
+    <p class="formula">\(-q = (-w,\ -x,\ -y,\ -z)\)</p>
+    <p>范数仍是 1，但数字全翻了。神奇的是：<strong>它表示的朝向与 \(q\) 完全一样</strong>。</p>
+    <p>从轴角公式也能看出来。\(\theta\) 换成 \(\theta+360^\circ\)，半角多 180°，余弦和正弦都变号——刚好整体乘 −1，而「再转一整圈」物体回到同一姿态。也可以说：单位球上，对跖的两点（一根直径的两端）编码同一次旋转。</p>
+    <figure>
+      <img src="assets/figures/ch07_q_neg_q.png" alt="左侧 +q 与右侧 -q 画出同一姿态">
+      <figcaption>图 7-4　左边存 +q，右边存 −q。坐标架转到的位置一样：绕 \(z\) 转 90°。数字相反，门的开合同样。</figcaption>
+    </figure>
+    <p>这会带来两个实际后果：</p>
+    <ul>
+      <li><strong>比较两个姿态</strong>：不能只看四个数是否逐分量相等，还要允许差一个总号（或看角距离）；</li>
+      <li><strong>跟踪 / 插值</strong>：若下一帧突然翻号，直接线性过渡会「绕远路」。需要先把符号调连续——第 10 篇专门处理。</li>
+    </ul>
+    <div class="callout try">
+      <p>口诀：单位四元数是「双盖」的——每个姿态至少有两套数字 \(q\) 与 \(-q\)。看见符号翻了，先别慌，可能还是同一朝向。</p>
+    </div>
+
+    <h2 id="bridge">公式：和轴角怎么互译</h2>
+    <p>上一篇的轴角是桥。这边只需要半角：</p>
+    <p class="formula">
+      \(q = \big(\cos(\theta/2),\ \hat{n}\sin(\theta/2)\big)
+      = \big(\cos(\theta/2),\ n_x\sin(\theta/2),\ n_y\sin(\theta/2),\ n_z\sin(\theta/2)\big)\)
+    </p>
+    <p>白话：</p>
+    <ol>
+      <li>先把转角 θ 砍成一半（网页滑块用<strong>度</strong>；公式里若写弧度，记住 \(\pi\) rad = 180°）；</li>
+      <li>\(w=\cos(\theta/2)\)；</li>
+      <li>单位轴 \(\hat{n}=(n_x,n_y,n_z)\) 乘上 \(\sin(\theta/2)\)，得到 \(x,y,z\)。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch07_axis_angle_bridge.png" alt="轴角几何与四元数四个分量对照">
+      <figcaption>图 7-5　左：轴角几何（单位轴 + 转角弧）。右：同一姿态写成四个数。记住「半角」两个字，互译就不会混成整角。</figcaption>
+    </figure>
+    <p>反过来：已知单位 \(q\)，可取</p>
+    <p class="formula">
+      \(\theta = 2\arccos(w),\quad
+      \hat{n} = \dfrac{(x,y,z)}{\sin(\theta/2)}\quad(\sin(\theta/2)\neq 0)\)
+    </p>
+    <p>白话：\(w\) 反余弦再乘 2 得到角；后三个分量除掉半角正弦，就剩单位轴。若 \(\theta\approx 0\)，轴方向不重要，可任意取（脚本里默认取 \(+z\)）。若 \(w&lt;0\)，常常先乘 −1 再解，让角落在更顺眼的范围——因为 \(q\) 与 \(-q\) 同姿态。</p>
+    <div class="callout note">
+      <p>本篇<strong>不</strong>讲怎么用四元数去乘一个点。那一步写作 \(v'=q\,v\,q^{-1}\)，是第 8 篇的主角。这里你只要会「读写这四个数」。</p>
+    </div>
+
+    <h2 id="try">交互：拧轴角，读四个数</h2>
+    <p>拖转角，改轴的方位角 / 仰角（会自动变成单位轴）。右侧读出 \(w,x,y,z\) 与范数。点「翻转符号」只改数字总号，左边姿态应保持不动——亲手验证 \(q\sim -q\)。</p>
+    <div class="playground">
+      <canvas id="quat-demo" class="demo tall" width="860" height="440" aria-label="轴角与四元数对照交互"></canvas>
+      <div class="controls">
+        <label for="theta">转角 θ</label>
+        <input id="theta" type="range" min="-180" max="180" step="1" value="90">
+        <output id="theta-out" for="theta">90°</output>
+
+        <label for="azim-axis">轴的方位角（绕竖直转）</label>
+        <input id="azim-axis" type="range" min="0" max="360" step="1" value="0">
+        <output id="azim-out" for="azim-axis">0°</output>
+
+        <label for="elev-axis">轴的仰角（相对水平面）</label>
+        <input id="elev-axis" type="range" min="-89" max="89" step="1" value="90">
+        <output id="elev-out" for="elev-axis">90°</output>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="btn-flip">翻转符号（q → −q）</button>
+        <button type="button" id="btn-z90">绕 z 转 90°</button>
+        <button type="button" id="btn-x180">绕 x 转 180°</button>
+        <button type="button" id="btn-id">回到单位元</button>
+        <button type="button" id="btn-view">复位视角</button>
+      </div>
+      <p class="readout" id="quat-readout" aria-live="polite">拖滑块，观察四个分量如何随轴角变化。</p>
+    </div>
+    <p>建议这样玩：</p>
+    <ul>
+      <li>点「绕 z 转 90°」，确认读数接近 \((0.707,\ 0,\ 0,\ 0.707)\)（若已翻转符号则为总负号）。</li>
+      <li>只改 θ：看 \(w=\cos(\theta/2)\) 怎么变；θ=0 时应接近单位元。</li>
+      <li>点「翻转符号」：四个数变号，画面里的物体轴不应跳到别的朝向。</li>
+      <li>把仰角拖离 90°，轴歪了，\(x,y\) 会跟着亮起来——向量部在跟着 \(\hat{n}\) 走。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 四元数与欧拉角
+.venv\Scripts\python code\ch07_quaternion.py</code></pre>
+      <p>会重画 <code>ch07_encoding_first.png</code>、<code>ch07_four_slots.png</code>、<code>ch07_unit.png</code>、<code>ch07_q_neg_q.png</code>、<code>ch07_axis_angle_bridge.png</code>，以及你的 <code>ch07_my_quat.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch07_quaternion.py"><code>code/ch07_quaternion.py</code></a>，只改文件顶部「改这里」里的轴、角度和是否翻号。课文对照图用固定参数，不跟这几个量走。</p>
+    <figure>
+      <img src="assets/figures/ch07_my_quat.png" alt="改这里默认绕 z 转 90 度的四元数读数">
+      <figcaption>图 7-6　改这里的默认：绕 \(z\) 转 90°。左图是轴角几何，右图打印 \(q\)、范数和反解结果。把 <code>MY_FLIP_SIGN = True</code> 再跑一次，数字翻号，姿态图应仍相同。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>设 <code>MY_ANGLE_DEG = 0</code>。应得到接近 \((1,0,0,0)\) 的单位元。</li>
+        <li>设 <code>MY_AXIS = (1, 0, 0)</code>、<code>MY_ANGLE_DEG = 180</code>。应接近 \((0,1,0,0)\)。</li>
+        <li>同一轴角，把 <code>MY_FLIP_SIGN</code> 在 True / False 间切换：范数仍为 1，反解姿态一致，只有分量差总号。</li>
+        <li>设 <code>MY_AXIS = (1, 1, 0)</code>（不必先单位化）、<code>MY_ANGLE_DEG = 120</code>，对照图 7-5 的数量级。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. 本专题默认四元数四个分量按什么顺序写？标量在前还是在后？</summary>
+      <p>默认 \((w,x,y,z)\)，标量 \(w\) 在前。有的库用 xyzw，读文档时要核对；本专题正文与脚本一律 w 在前。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 什么叫单位四元数？为什么要单位长度？</summary>
+      <p>\(\|q\|=\sqrt{w^2+x^2+y^2+z^2}=1\)。三维旋转只有三个自由度，四个数多出一维，用长度=1 钉死；这样才能表示纯旋转。范数漂了就要重新归一化。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. q 与 −q 是不是两个不同的朝向？工程上要注意什么？</summary>
+      <p>不是，它们是同一姿态的两套数字（双盖）。比较姿态要允许差总号；做插值或逐帧跟踪时要注意符号连续，否则可能绕远路（第 10 篇）。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 轴角 \((\hat{n},\theta)\) 怎么写成四元数？绕 z 转 90° 的四个数大约是多少？</summary>
+      <p>\(q=(\cos(\theta/2),\,\hat{n}\sin(\theta/2))\)。绕 z 转 90°：\(\theta/2=45^\circ\)，\(q\approx(0.707,\ 0,\ 0,\ 0.707)\)。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 本篇有没有教你用四元数去转一个点？下一步该读哪篇？</summary>
+      <p>没有。本篇只把四元数当编码：读写、单位、符号、轴角桥。转向量写作 \(v'=q\,v\,q^{-1}\)，是第 8 篇的内容。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>四个格子会认了。下一篇真正「动手转」：把向量当成纯虚四元数，用 \(q\,v\,q^{-1}\) 转过去，并和矩阵乘法对照；组合两次旋转就是四元数相乘。</p>
+    <p><a href="08-quat-rotate.html">第 8 篇 · 用四元数转向量</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="06-axis-angle.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="08-quat-rotate.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GRID = "#e6dccb";
+
+      var canvas = document.getElementById("quat-demo");
+      var thetaEl = document.getElementById("theta");
+      var azimEl = document.getElementById("azim-axis");
+      var elevEl = document.getElementById("elev-axis");
+      var thetaOut = document.getElementById("theta-out");
+      var azimOut = document.getElementById("azim-out");
+      var elevOut = document.getElementById("elev-out");
+      var readout = document.getElementById("quat-readout");
+
+      var flipSign = false;
+      var elev = 0.42;
+      var azim = -0.95;
+      var dragging = false;
+      var lastX = 0;
+      var lastY = 0;
+
+      function deg2rad(d) { return d * Math.PI / 180; }
+      function rad2deg(r) { return r * 180 / Math.PI; }
+
+      function axisFromSpherical(azimDeg, elevDeg) {
+        var a = deg2rad(azimDeg);
+        var e = deg2rad(elevDeg);
+        var ce = Math.cos(e);
+        return {
+          x: ce * Math.cos(a),
+          y: ce * Math.sin(a),
+          z: Math.sin(e)
+        };
+      }
+
+      function quatFromAxisAngle(n, thetaDeg) {
+        var half = deg2rad(thetaDeg) / 2;
+        var s = Math.sin(half);
+        var q = {
+          w: Math.cos(half),
+          x: n.x * s,
+          y: n.y * s,
+          z: n.z * s
+        };
+        if (flipSign) {
+          q.w = -q.w; q.x = -q.x; q.y = -q.y; q.z = -q.z;
+        }
+        return q;
+      }
+
+      function quatNorm(q) {
+        return Math.sqrt(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
+      }
+
+      function dot(a, b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+      function norm(a) { return Math.sqrt(dot(a, a)); }
+      function scale(a, s) { return { x: a.x * s, y: a.y * s, z: a.z * s }; }
+      function add(a, b) { return { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }; }
+      function cross(a, b) {
+        return {
+          x: a.y * b.z - a.z * b.y,
+          y: a.z * b.x - a.x * b.y,
+          z: a.x * b.y - a.y * b.x
+        };
+      }
+      function normalize(a) {
+        var n = norm(a) || 1;
+        return scale(a, 1 / n);
+      }
+
+      function rodrigues(v, n, thetaDeg) {
+        var th = deg2rad(thetaDeg);
+        var c = Math.cos(th), s = Math.sin(th);
+        var nn = normalize(n);
+        // v c + (n×v) s + n (n·v) (1-c)
+        return add(
+          add(scale(v, c), scale(cross(nn, v), s)),
+          scale(nn, dot(nn, v) * (1 - c))
+        );
+      }
+
+      function orthonormal(n) {
+        var nn = normalize(n);
+        var helper = Math.abs(nn.x) < 0.9 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 1, z: 0 };
+        var u = normalize(cross(nn, helper));
+        var v = cross(nn, u);
+        return { u: u, v: v };
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 440;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function project(p, W, H) {
+        var ce = Math.cos(elev), se = Math.sin(elev);
+        var ca = Math.cos(azim), sa = Math.sin(azim);
+        var x1 = p.x * ca + p.z * sa;
+        var y1 = p.y;
+        var z1 = -p.x * sa + p.z * ca;
+        var y2 = y1 * ce - z1 * se;
+        var z2 = y1 * se + z1 * ce;
+        var scaleP = Math.min(W, H) * 0.24;
+        var depth = 2.8;
+        var f = scaleP * (depth / (depth - z2));
+        return { x: W * 0.34 + x1 * f, y: H * 0.55 - y2 * f, z: z2 };
+      }
+
+      function drawLine(ctx, a, b, color, lw) {
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw || 2;
+        ctx.stroke();
+      }
+
+      function drawArrow(ctx, o, tip, color, label, lw) {
+        drawLine(ctx, o, tip, color, lw || 2.5);
+        var ang = Math.atan2(tip.y - o.y, tip.x - o.x);
+        var s = 9;
+        ctx.beginPath();
+        ctx.moveTo(tip.x, tip.y);
+        ctx.lineTo(tip.x - s * Math.cos(ang - 0.4), tip.y - s * Math.sin(ang - 0.4));
+        ctx.lineTo(tip.x - s * Math.cos(ang + 0.4), tip.y - s * Math.sin(ang + 0.4));
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        if (label) {
+          ctx.fillStyle = color;
+          ctx.font = "600 13px sans-serif";
+          ctx.fillText(label, tip.x + 6, tip.y - 4);
+        }
+      }
+
+      function drawArc(ctx, n, thetaDeg, radius, color, W, H) {
+        var basis = orthonormal(n);
+        var steps = 48;
+        var ang = deg2rad(thetaDeg);
+        var i, t, pt, pr;
+        ctx.beginPath();
+        for (i = 0; i <= steps; i++) {
+          t = (i / steps) * ang;
+          pt = add(scale(basis.u, Math.cos(t) * radius), scale(basis.v, Math.sin(t) * radius));
+          pr = project(pt, W, H);
+          if (i === 0) ctx.moveTo(pr.x, pr.y);
+          else ctx.lineTo(pr.x, pr.y);
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      }
+
+      function fmt(n) {
+        var s = (n >= 0 ? "+" : "") + n.toFixed(3);
+        return s;
+      }
+
+      function drawPanel(ctx, W, H, q, nrm, n, thetaDeg) {
+        var x0 = W * 0.62;
+        var y0 = 36;
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.fillText("四元数读数 (w,x,y,z)", x0, y0);
+        ctx.font = "13px sans-serif";
+        ctx.fillStyle = WAVE;
+        ctx.fillText("w = " + fmt(q.w), x0, y0 + 28);
+        ctx.fillStyle = TEAL;
+        ctx.fillText("x = " + fmt(q.x), x0, y0 + 50);
+        ctx.fillText("y = " + fmt(q.y), x0, y0 + 72);
+        ctx.fillText("z = " + fmt(q.z), x0, y0 + 94);
+        ctx.fillStyle = MUTED;
+        ctx.fillText("‖q‖ ≈ " + nrm.toFixed(5), x0, y0 + 122);
+        ctx.fillText(flipSign ? "当前：已存 −q（总号翻转）" : "当前：存 +q", x0, y0 + 144);
+        ctx.fillStyle = INK;
+        ctx.font = "12px sans-serif";
+        ctx.fillText(
+          "n̂ ≈ (" + n.x.toFixed(2) + ", " + n.y.toFixed(2) + ", " + n.z.toFixed(2) + ")",
+          x0,
+          y0 + 172
+        );
+        ctx.fillText("θ = " + thetaDeg.toFixed(0) + "°", x0, y0 + 192);
+
+        // 范数条
+        var bw = Math.min(170, W * 0.24);
+        var bh = 12;
+        var yy = y0 + 220;
+        ctx.fillStyle = INK;
+        ctx.font = "600 12px sans-serif";
+        ctx.fillText("单位程度（越近 1 越好）", x0, yy);
+        ctx.fillStyle = GRID;
+        ctx.fillRect(x0, yy + 10, bw, bh);
+        var fill = Math.max(0, Math.min(1, nrm));
+        ctx.fillStyle = Math.abs(nrm - 1) < 0.02 ? TEAL : WAVE;
+        ctx.fillRect(x0, yy + 10, bw * fill, bh);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x0, yy + 10, bw, bh);
+      }
+
+      function draw() {
+        var thetaDeg = Number(thetaEl.value);
+        var azimDeg = Number(azimEl.value);
+        var elevDeg = Number(elevEl.value);
+        thetaOut.textContent = thetaDeg.toFixed(0) + "°";
+        azimOut.textContent = azimDeg.toFixed(0) + "°";
+        elevOut.textContent = elevDeg.toFixed(0) + "°";
+
+        var n = axisFromSpherical(azimDeg, elevDeg);
+        var q = quatFromAxisAngle(n, thetaDeg);
+        var nrm = quatNorm(q);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+        var origin = project({ x: 0, y: 0, z: 0 }, W, H);
+
+        // 淡世界轴
+        drawArrow(ctx, origin, project({ x: 1.0, y: 0, z: 0 }, W, H), "rgba(194,77,40,0.28)", "", 1.2);
+        drawArrow(ctx, origin, project({ x: 0, y: 1.0, z: 0 }, W, H), "rgba(14,107,102,0.28)", "", 1.2);
+        drawArrow(ctx, origin, project({ x: 0, y: 0, z: 1.0 }, W, H), "rgba(28,25,21,0.28)", "", 1.2);
+
+        // 旋转轴
+        drawArrow(ctx, origin, project(scale(n, 1.2), W, H), WAVE, "n̂", 2.8);
+        drawArc(ctx, n, thetaDeg, 0.72, TEAL, W, H);
+
+        // 转后的物体轴（姿态）——翻号不应改变
+        var xp = rodrigues({ x: 0.7, y: 0, z: 0 }, n, thetaDeg);
+        var yp = rodrigues({ x: 0, y: 0.7, z: 0 }, n, thetaDeg);
+        var zp = rodrigues({ x: 0, y: 0, z: 0.7 }, n, thetaDeg);
+        drawArrow(ctx, origin, project(xp, W, H), WAVE, "x'", 2.2);
+        drawArrow(ctx, origin, project(yp, W, H), TEAL, "y'", 2.0);
+        drawArrow(ctx, origin, project(zp, W, H), INK, "z'", 2.0);
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.fillText("轴角 → 四元数编码", 14, 24);
+        ctx.font = "12px sans-serif";
+        ctx.fillStyle = MUTED;
+        ctx.fillText("拖动画布改视角；翻转符号只改数字", 14, 44);
+
+        drawPanel(ctx, W, H, q, nrm, n, thetaDeg);
+
+        readout.textContent =
+          "q = (" + fmt(q.w) + ", " + fmt(q.x) + ", " + fmt(q.y) + ", " + fmt(q.z) + ")，" +
+          "‖q‖≈" + nrm.toFixed(5) + "。" +
+          (flipSign
+            ? " 已翻转总号：数字是 −q，画面姿态应与 +q 相同。"
+            : " 未翻转：标准 +q。点「翻转符号」验证双盖。");
+      }
+
+      function setAxisElevAzim(ax, el) {
+        azimEl.value = String(ax);
+        elevEl.value = String(el);
+      }
+
+      function onPointerDown(e) {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      }
+      function onPointerMove(e) {
+        if (!dragging) return;
+        var dx = e.clientX - lastX;
+        var dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        azim += dx * 0.01;
+        elev += dy * 0.01;
+        elev = Math.max(-1.2, Math.min(1.2, elev));
+        draw();
+      }
+      function onPointerUp(e) {
+        dragging = false;
+        try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      }
+
+      thetaEl.addEventListener("input", draw);
+      azimEl.addEventListener("input", draw);
+      elevEl.addEventListener("input", draw);
+
+      document.getElementById("btn-flip").addEventListener("click", function () {
+        flipSign = !flipSign;
+        draw();
+      });
+      document.getElementById("btn-z90").addEventListener("click", function () {
+        flipSign = false;
+        thetaEl.value = "90";
+        setAxisElevAzim(0, 90);
+        draw();
+      });
+      document.getElementById("btn-x180").addEventListener("click", function () {
+        flipSign = false;
+        thetaEl.value = "180";
+        setAxisElevAzim(0, 0); // +x：方位 0°、仰角 0°
+        draw();
+      });
+      document.getElementById("btn-id").addEventListener("click", function () {
+        flipSign = false;
+        thetaEl.value = "0";
+        setAxisElevAzim(0, 90);
+        draw();
+      });
+      document.getElementById("btn-view").addEventListener("click", function () {
+        elev = 0.42;
+        azim = -0.95;
+        draw();
+      });
+
+      canvas.addEventListener("pointerdown", onPointerDown);
+      canvas.addEventListener("pointermove", onPointerMove);
+      canvas.addEventListener("pointerup", onPointerUp);
+      canvas.addEventListener("pointercancel", onPointerUp);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

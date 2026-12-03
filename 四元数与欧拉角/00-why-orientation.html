@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 0 篇 · 转一下，数字怎么记？</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        四元数 · 欧拉角
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="index.html">上一篇</a>
+        <a href="00-why-orientation.html" aria-current="page">第 0 篇</a>
+        <a href="01-2d-angle.html">第 1 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 0 篇 · 先建立感觉 · 约 40 分钟</p>
+    <h1>转一下，数字怎么记？</h1>
+    <p class="lede">手机横过来、VR 抬头、相机抖了一下——都是「朝向变了」。同一朝向，程序里可能写成三个角、九个数，或四个数。这一篇几乎不算公式。先把一件事钉牢：姿态是一种信息，必须被编码；不同编码各有脾气。</p>
+    <div class="meta">
+      <span class="pill">先读：会打开网页就行</span>
+      <span class="pill">下一篇：二维，一个角就够了</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一朝向，多种数字</a></li>
+        <li><a href="#plain">白话：姿态要编码</a></li>
+        <li><a href="#three">同一朝向的三种写法</a></li>
+        <li><a href="#roads">先认三条路的门牌</a></li>
+        <li><a href="#try">交互：拧三个旋钮，看三种编码</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一朝向，多种数字</h2>
+    <p>先想三件特别日常的事。你不需要会写代码，只要用过手机、听说过 VR，或者拍过抖手的视频就够。</p>
+    <ul>
+      <li><strong>手机横竖屏。</strong>竖着握时，界面是长条；翻成横握，界面跟着转 90°。手机里某个传感器在说：「机身现在朝哪。」系统再决定把文字画成横的还是竖的。</li>
+      <li><strong>VR 抬头。</strong>你一抬头，天花板进画面，地板退出去。房间没有动，是头盔在记「你的头朝哪」。记错了，虚拟世界就会飘、会歪。</li>
+      <li><strong>相机防抖。</strong>手抖了一下，镜头朝向偏了。防抖模块要立刻算出「偏了多少」，再反向补一点，好让画面看起来稳。</li>
+    </ul>
+    <p>三件事表面上不同：一块屏幕、一副眼镜、一台镜头。底下问的是同一句话——<strong>这个东西现在朝哪？</strong></p>
+    <p>平移好说：往左挪了 3 厘米，写一个数就行。旋转难说：绕哪根轴？转了多少度？先转哪一下、后转哪一下？同一朝向，不同软件、不同库，常常用完全不同的一串数字来记。</p>
+    <figure>
+      <img src="assets/figures/ch00_daily_scenes.png" alt="手机横竖屏、VR 抬头、相机防抖三件需要记住朝向的生活场景">
+      <figcaption>图 0-1　三件生活小事。红点大致标「机头 / 朝前」一侧，红箭头暗示正面朝哪。世界可以不动，但设备自己的朝向在变——程序必须把这种变记下来。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>本篇还不教「怎么算」。先只建立感觉：朝向是一种要被记住的信息；记的方式不止一种；后面整套笔记，就是把这几种记法拆开、对照、互转。</p>
+    </div>
+
+    <h2 id="plain">白话：姿态要编码</h2>
+    <p>给「朝哪」起一个短一点的名字：<strong>姿态</strong>（orientation / attitude）。你可以先把它想成「物体在空间里摆成什么样子」，先别管位置挪到了哪里。位置是平移；摆成什么样是姿态。</p>
+    <p>电脑不会「看一眼就懂」。它只能存数字。于是姿态必须被<strong>编码</strong>：选一套规矩，把「这一朝向」写成一串数，以后还能读回来，最好还能和下一次朝向平滑地接上。</p>
+    <p>用写信来类比。同一句话「请把盒子转到开口朝上」：</p>
+    <ul>
+      <li>可以写成三个旋钮：先偏多少、再仰多少、再滚多少——像口语指令，好懂；</li>
+      <li>可以写成一张 3×3 的表格，表格告诉你「原来的前后左右上下，现在各指向哪」——像一份正式对照表；</li>
+      <li>还可以压成四个数，规矩更紧——像一种压缩过的密码，工程里很常用。</li>
+    </ul>
+    <p>三种写法描述的是<strong>同一种朝向</strong>。不是三个不同的物理动作，是同一种信息的三种「文件格式」。选哪种，看你要给人看、要连乘很多步、还是要平滑插值。</p>
+    <p>再补一句边界，免得后面迷路：</p>
+    <ul>
+      <li>本专题默认<strong>右手坐标系</strong>；正转方向按右手定则（大拇指指轴正向，四指弯曲是正转）。细节第 2 篇画清楚。</li>
+      <li>教学默认讲<strong>主动旋转</strong>：转的是物体 / 向量本身。若哪天说到「转坐标系」，会明确写出来。</li>
+      <li>欧拉角默认顺序 <strong>ZYX</strong>：先偏航（绕 Z），再俯仰（绕 Y），再滚转（绕 X）。本篇先当三个旋钮；顺序为什么要命，第 4 篇再钉。</li>
+    </ul>
+
+    <h2 id="three">同一朝向的三种写法</h2>
+    <p>把一台手机摆成某个固定朝向。眼睛看过去，只有一种摆法。程序里却可能写出下面三种「纸面样子」。</p>
+    <figure>
+      <img src="assets/figures/ch00_same_pose_three_codes.png" alt="同一手机朝向编码成欧拉角三个数、旋转矩阵九个数、四元数四个数">
+      <figcaption>图 0-2　左边是「视觉上只有一种」的朝向；右边三条编码：欧拉角 3 个数、旋转矩阵 9 个数、四元数 4 个数。底下是同一种姿态写在纸上会长什么样。数字来自同一组示例角，方便你对照。</figcaption>
+    </figure>
+    <p>先用口语记三句，公式往后放。</p>
+    <p><strong>写法 A · 欧拉角（3 个数）。</strong>常见叫法：偏航 yaw、俯仰 pitch、滚转 roll。飞机、相机菜单、很多 UI 滑块都爱用它，因为「人能对着三个旋钮说话」。坑也在这里：旋钮的<strong>先后顺序</strong>一换，结果可以完全不同；某些角度附近还会<strong>少掉一个自由度</strong>（万向节死锁），第 5 篇专门看。</p>
+    <p><strong>写法 B · 旋转矩阵（9 个数）。</strong>一张 3×3 表。把一个点的坐标乘过去，就得到转到新朝向后的坐标。组合两次旋转 = 两个矩阵相乘。它稳、好推导，但占九个格子，还要一直保持「这张表真的像一次纯旋转」（正交、行列式为 1）。第 3 篇拆开看。</p>
+    <p><strong>写法 C · 四元数（4 个数）。</strong>常写成 \(w,x,y,z\)（标量在前）。四个数，单位长度时表示一次纯旋转。没有欧拉那种死锁，做朝向插值也顺。名字听起来吓人，先当「另一种编码」就行；第 6–8 篇再把它从轴角桥接过来。</p>
+    <div class="callout note">
+      <p>先记住对照表：3 个数 ≈ 欧拉角；9 个数 ≈ 旋转矩阵；4 个数 ≈ 四元数。同一朝向，三种文件格式。本篇不要求你会互转——互转是第 9 篇的事。</p>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>写法</th>
+            <th class="num">几个数</th>
+            <th>好在哪</th>
+            <th>要小心什么</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>欧拉角</td>
+            <td class="num">3</td>
+            <td>人话、UI 滑块</td>
+            <td>顺序、死锁、插值易怪</td>
+          </tr>
+          <tr>
+            <td>旋转矩阵</td>
+            <td class="num">9</td>
+            <td>乘一下就组合</td>
+            <td>占地方；要守正交规矩</td>
+          </tr>
+          <tr>
+            <td>四元数</td>
+            <td class="num">4</td>
+            <td>紧凑、插值顺</td>
+            <td>直觉要练；\(q\) 与 \(-q\) 同姿态</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="roads">先认三条路的门牌</h2>
+    <p>整套笔记后面会分别走这三条路。第 0 篇只要求你认得门牌，不要求你会算。</p>
+    <figure>
+      <img src="assets/figures/ch00_three_roads.png" alt="欧拉角、旋转矩阵、四元数三条学习路线的门牌预告">
+      <figcaption>图 0-3　三条路的门牌。路 1 好说话但怕顺序与死锁；路 2 稳但九个数；路 3 四个数，后面插值会用到。轴角是桥，会在第 6 篇出现。</figcaption>
+    </figure>
+    <p>阅读顺序可以先记成一条小路：</p>
+    <ol>
+      <li>第 1–2 篇：先会在平面上转一个角，再认三维轴与右手定则；</li>
+      <li>第 3–5 篇：矩阵 → 欧拉角 → 死锁；</li>
+      <li>第 6–8 篇：轴角搭桥 → 四元数是什么 → 用四元数转向量；</li>
+      <li>第 9–11 篇：互转、插值、自己拖着玩。</li>
+    </ol>
+    <p>若你只想先搞懂「为什么游戏里有时万向节死锁」，可以直接盯第 4–5 篇；若你要在代码里存姿态，第 6–9 篇更关键。门牌认识了，再进细节不会迷路。</p>
+    <p class="formula">姿态 ≈ 一种要编码的信息（3 角 / 9 元 / 4 元 ……）</p>
+    <p>白话：公式这里几乎可以省略。上面这一行不是要你背算式，只是把本篇结论写成一行：姿态必须被写成数字；常见写法的「位数」不同。真正的矩阵式、四元数乘法，后面篇章再慢慢长出来。</p>
+
+    <h2 id="try">交互：拧三个旋钮，看三种编码</h2>
+    <p>下面左边是一台简化的「手机」示意：拧偏航 / 俯仰 / 滚转，机身朝向跟着变。右边同步显示三种编码的纸面样子。数字会变，但记住——它们说的是<strong>同一次朝向</strong>。</p>
+    <p>先把三个角都拧到 0，看四元数接近 \((1,0,0,0)\)、矩阵接近单位阵。再只拧偏航，看哪几个数在动。不必读懂每一个小数；先感受「一拧，三种写法一起改」。</p>
+    <div class="playground">
+      <canvas id="pose-demo" class="demo stack" width="860" height="420" aria-label="拧三个欧拉角，对照矩阵与四元数编码"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="0,0,0" id="btn-zero">归零</button>
+        <button type="button" data-preset="40,20,-15" id="btn-sample">课文示例</button>
+        <button type="button" data-preset="0,0,90" id="btn-landscape">横屏 90°</button>
+        <button type="button" data-preset="0,40,0" id="btn-look-up">抬头 40°</button>
+      </div>
+      <div class="controls">
+        <label for="yaw">偏航 yaw（°）</label>
+        <input id="yaw" type="range" min="-180" max="180" step="1" value="40">
+        <output id="yaw-out" for="yaw">40</output>
+      </div>
+      <div class="controls">
+        <label for="pitch">俯仰 pitch（°）</label>
+        <input id="pitch" type="range" min="-89" max="89" step="1" value="20">
+        <output id="pitch-out" for="pitch">20</output>
+      </div>
+      <div class="controls">
+        <label for="roll">滚转 roll（°）</label>
+        <input id="roll" type="range" min="-180" max="180" step="1" value="-15">
+        <output id="roll-out" for="roll">-15</output>
+      </div>
+      <p class="readout" id="pose-readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 四元数与欧拉角
+.\.venv\Scripts\python code\ch00_why_orientation.py</code></pre>
+      <p>在「四元数与欧拉角」文件夹里运行。会重画课文图 <code>ch00_daily_scenes.png</code>、<code>ch00_same_pose_three_codes.png</code>、<code>ch00_three_roads.png</code>，以及你的 <code>ch00_my_encoding.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch00_why_orientation.py"><code>code/ch00_why_orientation.py</code></a>，只改文件顶部「改这里」里面的数。课文三张对照图不会跟着变。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_YAW_DEG</code> / <code>MY_PITCH_DEG</code> / <code>MY_ROLL_DEG</code> 改成和网页滑块一样的一组角，再运行。打开 <code>ch00_my_encoding.png</code>：右边三块编码应和网页 readout 对得上（允许小数四舍五入差异）。</li>
+        <li>三个角都改成 <code>0</code>。四元数应接近 <code>(1, 0, 0, 0)</code>，矩阵接近单位阵。左边坐标架「朝前」应贴着世界 Z。</li>
+        <li>只改 <code>MY_YAW_DEG = 90</code>，俯仰滚转保持 0。看「朝前」箭头扫过水平面转了四分之一圈。</li>
+        <li>把 <code>MY_SCENE</code> 改成 <code>"vr"</code> 或 <code>"camera"</code>，只影响图标题里的场景名，不改变数学。改完可以改回 <code>"phone"</code>。</li>
+      </ol>
+      <p>脚本里的三个角按教学默认 ZYX（先偏航、再俯仰、再滚转）合成矩阵和四元数。顺序细节第 4 篇再钉死；这里只要看到「改角 → 三种编码一起变」。</p>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 「姿态要编码」是什么意思？和「往左挪 3 厘米」有什么不同？</summary>
+      <p>姿态回答的是物体「朝哪 / 怎么摆」，不是挪到了哪里。电脑只能存数字，所以必须选一套规矩，把朝向写成一串数，以后还能读回来。平移常常一个位移向量就够；旋转要约定轴、角度、顺序或别的等价写法。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 同一朝向，为什么可能是 3 个数、9 个数或 4 个数？它们是三种不同的物理动作吗？</summary>
+      <p>不是三种动作，是同一种朝向的三种编码：欧拉角大约 3 个数，旋转矩阵 3×3 共 9 个数，四元数 4 个数。像同一种信息的三种文件格式，用途和坑不同。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 欧拉角为什么「好懂」又「要小心」？</summary>
+      <p>好懂：偏航 / 俯仰 / 滚转像三个旋钮，UI 和口语都方便。要小心：旋钮顺序一换结果可以不同；某些俯仰附近还会出现万向节死锁，少掉一个自由度。细节在第 4–5 篇。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 手机横竖屏、VR 抬头、相机防抖，共同点是什么？</summary>
+      <p>都需要持续知道「设备现在朝哪」。屏幕要不要转界面、头盔里世界怎么跟头、镜头要反向补多少，都依赖姿态这份信息被正确编码和更新。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 本专题默认的坐标系与欧拉顺序是什么？本篇要求你会互转吗？</summary>
+      <p>默认右手系；欧拉角教学默认 ZYX（先偏航 yaw，再俯仰 pitch，再滚转 roll）。本篇不要求互转，只要求建立「姿态要编码、常见有三条路」的直觉。互转在第 9 篇。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>三维旋转有点抽象。下一篇先退回平面：绕原点转一个角 θ，看正方向、看 2×2 小矩阵。平面上练熟「一个角就够了」，再回到三维的轴与右手定则。</p>
+    <p><a href="01-2d-angle.html">第 1 篇 · 二维：一个角就够了</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="index.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="01-2d-angle.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var PAPER = "#fffdf8";
+      var PEACH = "#fde8df";
+      var TEAL_SOFT = "#e5f3f1";
+      var MUTED = "#5c564c";
+      var INK_SOFT = "#efeae2";
+
+      var canvas = document.getElementById("pose-demo");
+      var yawEl = document.getElementById("yaw");
+      var pitchEl = document.getElementById("pitch");
+      var rollEl = document.getElementById("roll");
+      var yawOut = document.getElementById("yaw-out");
+      var pitchOut = document.getElementById("pitch-out");
+      var rollOut = document.getElementById("roll-out");
+      var readout = document.getElementById("pose-readout");
+      var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-preset]"));
+
+      function deg2rad(d) { return d * Math.PI / 180; }
+
+      function mul(A, B) {
+        var C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+        var i, j, k;
+        for (i = 0; i < 3; i++) {
+          for (j = 0; j < 3; j++) {
+            for (k = 0; k < 3; k++) C[i][j] += A[i][k] * B[k][j];
+          }
+        }
+        return C;
+      }
+
+      function rotX(a) {
+        var c = Math.cos(a), s = Math.sin(a);
+        return [[1, 0, 0], [0, c, -s], [0, s, c]];
+      }
+      function rotY(a) {
+        var c = Math.cos(a), s = Math.sin(a);
+        return [[c, 0, s], [0, 1, 0], [-s, 0, c]];
+      }
+      function rotZ(a) {
+        var c = Math.cos(a), s = Math.sin(a);
+        return [[c, -s, 0], [s, c, 0], [0, 0, 1]];
+      }
+
+      function eulerZYX(yaw, pitch, roll) {
+        return mul(rotZ(deg2rad(yaw)), mul(rotY(deg2rad(pitch)), rotX(deg2rad(roll))));
+      }
+
+      function matToQuat(R) {
+        var t = R[0][0] + R[1][1] + R[2][2];
+        var w, x, y, z, s;
+        if (t > 0) {
+          s = Math.sqrt(t + 1) * 2;
+          w = 0.25 * s;
+          x = (R[2][1] - R[1][2]) / s;
+          y = (R[0][2] - R[2][0]) / s;
+          z = (R[1][0] - R[0][1]) / s;
+        } else if (R[0][0] > R[1][1] && R[0][0] > R[2][2]) {
+          s = Math.sqrt(1 + R[0][0] - R[1][1] - R[2][2]) * 2;
+          w = (R[2][1] - R[1][2]) / s;
+          x = 0.25 * s;
+          y = (R[0][1] + R[1][0]) / s;
+          z = (R[0][2] + R[2][0]) / s;
+        } else if (R[1][1] > R[2][2]) {
+          s = Math.sqrt(1 + R[1][1] - R[0][0] - R[2][2]) * 2;
+          w = (R[0][2] - R[2][0]) / s;
+          x = (R[0][1] + R[1][0]) / s;
+          y = 0.25 * s;
+          z = (R[1][2] + R[2][1]) / s;
+        } else {
+          s = Math.sqrt(1 + R[2][2] - R[0][0] - R[1][1]) * 2;
+          w = (R[1][0] - R[0][1]) / s;
+          x = (R[0][2] + R[2][0]) / s;
+          y = (R[1][2] + R[2][1]) / s;
+          z = 0.25 * s;
+        }
+        var n = Math.sqrt(w * w + x * x + y * y + z * z) || 1;
+        if (w < 0) { w = -w; x = -x; y = -y; z = -z; }
+        return [w / n, x / n, y / n, z / n];
+      }
+
+      function apply(R, v) {
+        return [
+          R[0][0] * v[0] + R[0][1] * v[1] + R[0][2] * v[2],
+          R[1][0] * v[0] + R[1][1] * v[1] + R[1][2] * v[2],
+          R[2][0] * v[0] + R[2][1] * v[1] + R[2][2] * v[2]
+        ];
+      }
+
+      function fmt(n, d) {
+        var x = Number(n);
+        var s = x.toFixed(d);
+        return (x >= 0 ? "+" : "") + s;
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 420;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function project(p, cx, cy, scale) {
+        // 简单等轴测：x 右、y 上、z 朝外略抬
+        return [
+          cx + scale * (p[0] * 0.92 + p[2] * 0.35),
+          cy - scale * (p[1] * 0.92 + p[2] * 0.28)
+        ];
+      }
+
+      function drawPhone(ctx, R, cx, cy, scale) {
+        var corners = [
+          [-0.55, -1.0, 0.06],
+          [0.55, -1.0, 0.06],
+          [0.55, 1.0, 0.06],
+          [-0.55, 1.0, 0.06]
+        ];
+        var pts = corners.map(function (c) { return project(apply(R, c), cx, cy, scale); });
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (var i = 1; i < 4; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+        ctx.fillStyle = TEAL_SOFT;
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 2;
+        ctx.fill();
+        ctx.stroke();
+
+        var screen = [
+          [-0.40, -0.78, 0.07],
+          [0.40, -0.78, 0.07],
+          [0.40, 0.72, 0.07],
+          [-0.40, 0.72, 0.07]
+        ].map(function (c) { return project(apply(R, c), cx, cy, scale); });
+        ctx.beginPath();
+        ctx.moveTo(screen[0][0], screen[0][1]);
+        for (i = 1; i < 4; i++) ctx.lineTo(screen[i][0], screen[i][1]);
+        ctx.closePath();
+        ctx.fillStyle = PAPER;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.2;
+        ctx.fill();
+        ctx.stroke();
+
+        var cam = project(apply(R, [0, 0.78, 0.08]), cx, cy, scale);
+        ctx.beginPath();
+        ctx.arc(cam[0], cam[1], 4, 0, Math.PI * 2);
+        ctx.fillStyle = WAVE;
+        ctx.fill();
+
+        var tip = project(apply(R, [0, 0, 1.05]), cx, cy, scale);
+        var origin = project([0, 0, 0], cx, cy, scale);
+        ctx.beginPath();
+        ctx.moveTo(origin[0], origin[1]);
+        ctx.lineTo(tip[0], tip[1]);
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        // 箭头头
+        var ang = Math.atan2(tip[1] - origin[1], tip[0] - origin[0]);
+        ctx.beginPath();
+        ctx.moveTo(tip[0], tip[1]);
+        ctx.lineTo(tip[0] - 10 * Math.cos(ang - 0.4), tip[1] - 10 * Math.sin(ang - 0.4));
+        ctx.lineTo(tip[0] - 10 * Math.cos(ang + 0.4), tip[1] - 10 * Math.sin(ang + 0.4));
+        ctx.closePath();
+        ctx.fillStyle = WAVE;
+        ctx.fill();
+      }
+
+      function drawPanel(ctx, x, y, w, h, face, edge, title, lines) {
+        roundRect(ctx, x, y, w, h, 10, face, edge);
+        ctx.fillStyle = edge;
+        ctx.font = "600 14px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillText(title, x + 12, y + 10);
+        ctx.fillStyle = INK;
+        ctx.font = "13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+        for (var i = 0; i < lines.length; i++) {
+          ctx.fillText(lines[i], x + 12, y + 34 + i * 18);
+        }
+      }
+
+      function roundRect(ctx, x, y, w, h, r, face, edge) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+        ctx.fillStyle = face;
+        ctx.strokeStyle = edge;
+        ctx.lineWidth = 1.5;
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      function draw() {
+        var yaw = Number(yawEl.value);
+        var pitch = Number(pitchEl.value);
+        var roll = Number(rollEl.value);
+        yawOut.textContent = String(yaw);
+        pitchOut.textContent = String(pitch);
+        rollOut.textContent = String(roll);
+
+        var R = eulerZYX(yaw, pitch, roll);
+        var q = matToQuat(R);
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var leftW = Math.floor(S.width * 0.42);
+        var margin = 14;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("示意：拧角 → 朝向变", leftW / 2, 18);
+        ctx.fillText("三种编码一起变", margin + leftW + (S.width - leftW) / 2, 18);
+
+        // 左：手机
+        drawPhone(ctx, R, leftW / 2, S.height * 0.52, Math.min(88, leftW * 0.28));
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.fillText("红箭头 ≈ 正面朝前", leftW / 2, S.height - 22);
+
+        // 分隔线
+        ctx.strokeStyle = "#e6dccb";
+        ctx.beginPath();
+        ctx.moveTo(leftW, 36);
+        ctx.lineTo(leftW, S.height - 12);
+        ctx.stroke();
+
+        var px = leftW + 18;
+        var pw = S.width - leftW - 32;
+        var ph = Math.floor((S.height - 56) / 3) - 8;
+        drawPanel(ctx, px, 40, pw, ph, PEACH, WAVE, "欧拉角 · 3 个数", [
+          "yaw   = " + yaw + "°",
+          "pitch = " + pitch + "°",
+          "roll  = " + roll + "°"
+        ]);
+        drawPanel(ctx, px, 40 + (ph + 10), pw, ph, TEAL_SOFT, TEAL, "旋转矩阵 · 9 个数", [
+          "[" + fmt(R[0][0], 2) + " " + fmt(R[0][1], 2) + " " + fmt(R[0][2], 2) + "]",
+          "[" + fmt(R[1][0], 2) + " " + fmt(R[1][1], 2) + " " + fmt(R[1][2], 2) + "]",
+          "[" + fmt(R[2][0], 2) + " " + fmt(R[2][1], 2) + " " + fmt(R[2][2], 2) + "]"
+        ]);
+        drawPanel(ctx, px, 40 + 2 * (ph + 10), pw, ph, INK_SOFT, INK, "四元数 · 4 个数 (w,x,y,z)", [
+          "w = " + fmt(q[0], 3),
+          "x = " + fmt(q[1], 3) + "   y = " + fmt(q[2], 3),
+          "z = " + fmt(q[3], 3) + "   |q|≈1"
+        ]);
+
+        var almostId =
+          Math.abs(yaw) < 0.5 && Math.abs(pitch) < 0.5 && Math.abs(roll) < 0.5;
+        if (almostId) {
+          readout.textContent = "现在接近「没转」。欧拉角都是 0；矩阵接近单位阵；四元数接近 (1, 0, 0, 0)。这是编码里的「零姿态」。";
+        } else {
+          readout.textContent =
+            "同一朝向的三种写法：欧拉角 (" +
+            yaw +
+            "°, " +
+            pitch +
+            "°, " +
+            roll +
+            "°)；矩阵九个数如右栏；四元数 (" +
+            fmt(q[0], 3) +
+            ", " +
+            fmt(q[1], 3) +
+            ", " +
+            fmt(q[2], 3) +
+            ", " +
+            fmt(q[3], 3) +
+            ")。拧任何一个旋钮，三种编码一起改——因为它们说的是同一次朝向。";
+        }
+      }
+
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var parts = btn.getAttribute("data-preset").split(",");
+          yawEl.value = parts[0];
+          pitchEl.value = parts[1];
+          rollEl.value = parts[2];
+          draw();
+        });
+      });
+      yawEl.addEventListener("input", draw);
+      pitchEl.addEventListener("input", draw);
+      rollEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

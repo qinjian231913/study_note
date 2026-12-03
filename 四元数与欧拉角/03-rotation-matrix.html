@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 3 篇 · 旋转矩阵：九点装一次转向</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        四元数 · 欧拉角
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="02-3d-axes.html">第 2 篇</a>
+        <a href="03-rotation-matrix.html" aria-current="page">第 3 篇</a>
+        <a href="04-euler-angles.html">第 4 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 3 篇 · 三种写法之一 · 约 50 分钟</p>
+    <h1>旋转矩阵：九点装一次转向</h1>
+    <p class="lede">上一篇有了三根轴和三个基本矩阵 \(R_x,R_y,R_z\)。这一篇把「任意一次转向」收成一张 3×3 表：九个数。你会看见——三列就是新坐标架的三根轴；两次转向拼起来，就是两个矩阵相乘；还要守住正交、行列式为 +1。主动旋转、右手系，全文不变。</p>
+    <div class="meta">
+      <span class="pill">先读：第 2 篇 · 三维轴与右手</span>
+      <span class="pill">下一篇：欧拉角与顺序</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：九个格子装一次拧</a></li>
+        <li><a href="#plain">白话：对照表，不是九个独立旋钮</a></li>
+        <li><a href="#columns">列是新坐标系的轴</a></li>
+        <li><a href="#compose">组合 = 矩阵相乘</a></li>
+        <li><a href="#so3">正交 + 行列式 = 1</a></li>
+        <li><a href="#pros">优缺点一张表</a></li>
+        <li><a href="#try">交互：拧矩阵，看三列与一点</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：九个格子装一次拧</h2>
+    <p>拿起遥控器，随便拧到一个新朝向。眼睛看，只有「这一次拧」。程序里怎么记？</p>
+    <p>一种做法：画一张 3 行 3 列的表，一共九个格子。把某个点的坐标写成竖着的三行数，从右边乘进这张表，就得到转完之后的新坐标。上一篇绕单轴的 \(R_x,R_y,R_z\)，正是这类表的特例——多数格子是 0 或 1，剩下几个是 \(\cos,\sin\)。</p>
+    <p>生活类比：搬家时你有一份「旧房间 → 新房间」的家具对照表。矩阵就是这份对照：告诉你原来的前后左右上下，现在分别指向空间里的哪一边。</p>
+    <figure>
+      <img src="assets/figures/ch03_nine_pack.png" alt="左侧 3×3 旋转矩阵数值格子，右侧对应的新坐标架">
+      <figcaption>图 3-1　左：九个数排成 3×3。右：同一转向画成坐标架——淡色是世界轴，粗箭头是矩阵的三列。本例是绕 \(z\) 主动转 55°。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>教学默认仍是<strong>主动旋转</strong>：世界坐标架钉在墙上不动，转的是物体 / 向量。列向量从右边乘：\(\mathbf{p}' = R\,\mathbf{p}\)。右手系、正角按右手定则——和第 2 篇同一套。</p>
+    </div>
+
+    <h2 id="plain">白话：对照表，不是九个独立旋钮</h2>
+    <p>九个数听起来很多。但「一次纯旋转」真正自由的只有大约三个量（你可以想成：绕哪根轴、转多少——后面轴角篇会钉死）。多出来的格子不是给你乱拧的，它们被几何规矩拴在一起。</p>
+    <ul>
+      <li>你<strong>不能</strong>把九个格子当成九个独立滑块乱拖——拖坏了就不再是「纯旋转」。</li>
+      <li>你<strong>可以</strong>用三个基本旋转乘起来拼出任意 \(R\)（下一篇欧拉角就是这种拼法的口语版）。</li>
+      <li>矩阵擅长两件事：<strong>转一个点</strong>（乘一下），以及<strong>把两次转向合成一次</strong>（再乘一下）。</li>
+    </ul>
+    <p>先把口诀记牢，公式慢慢长：</p>
+    <p class="formula">一次转向　≈　一张 3×3 旋转矩阵 \(R\)</p>
+    <p>白话：\(R\) 是「姿态」的一种文件格式。打开它，能看见新坐标轴指哪；拿它乘点，点就跟着转。</p>
+
+    <h2 id="columns">列是新坐标系的轴</h2>
+    <p>把世界的三根单位轴写成 \(\mathbf{e}_1=(1,0,0)^\top\)、\(\mathbf{e}_2=(0,1,0)^\top\)、\(\mathbf{e}_3=(0,0,1)^\top\)。主动旋转之后：</p>
+    <p class="formula">\(R\) 的第 \(k\) 列 \(= R\,\mathbf{e}_k\)</p>
+    <p>白话：第 1 列 = 原来的 \(+x\) 被转到了哪里；第 2 列 = 原来的 \(+y\) 转到了哪里；第 3 列同理。三列合在一起，就是「物体自己的坐标架」在世界里的朝向。</p>
+    <ul>
+      <li>看矩阵，先竖着读列，不要横着当三个无关的数。</li>
+      <li>若 \(R\) 是单位矩阵 \(I\)，三列仍是 \((1,0,0)\)、\((0,1,0)\)、\((0,0,1)\)——没转。</li>
+      <li>绕 \(z\) 转 90° 时，第 1 列变成 \((0,1,0)\)：原来的 \(+x\) 走到了原来的 \(+y\) 方向。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch03_columns.png" alt="三幅图分别显示旋转矩阵三列是三个基向量转后的方向">
+      <figcaption>图 3-2　绕 \(z\) 转 70° 时，三列分别是 \(\mathbf{e}_1,\mathbf{e}_2,\mathbf{e}_3\) 的像。灰色箭头是转前，彩色粗箭头是该列。第 3 列几乎不动——因为绕 \(z\) 时 \(+z\) 自己转自己。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>验算口诀：任意合法的 \(R\)，都有 \(R[:,k] = R @ e_k\)。脚本 <code>self_check</code> 用随机拼出来的矩阵锁住这一点。</p>
+    </div>
+
+    <h2 id="compose">组合 = 矩阵相乘</h2>
+    <p>先做一个旋转 \(R_1\)，再做另一个 \(R_2\)。点走两步：</p>
+    <p class="formula">\(\mathbf{p}' = R_2\,(R_1\,\mathbf{p}) = (R_2 R_1)\,\mathbf{p}\)</p>
+    <p>白话：两次转向可以合成<strong>一张</strong>新表 \(R = R_2 R_1\)。注意顺序：主动旋转时，<strong>先做的写在右边</strong>（靠近点的那一侧）。从左往右看符号容易晕；从右往左读：「先 \(R_1\)，再 \(R_2\)」。</p>
+    <ul>
+      <li>交换顺序一般不行：\(R_2 R_1 \neq R_1 R_2\)。三维旋转不可随便换序——这正是下一篇欧拉角「顺序要命」的根源。</li>
+      <li>单位矩阵 \(I\) 表示「什么都不转」：\(R I = I R = R\)。</li>
+      <li>逆旋转：转回去用 \(R^{-1}\)。对纯旋转矩阵，\(R^{-1}=R^\top\)（转置），见下一节。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch03_compose.png" alt="分两步旋转与一次矩阵相乘对照，以及 R2 R1 书写顺序示意">
+      <figcaption>图 3-3　左：点先经 \(R_1\)（绕 \(z\) 50°）再到经 \(R_2\)（绕 \(x\) 60°）。中：一步乘完 \(R=R_2 R_1\)，终点相同，新坐标架也画出来了。右：书写顺序备忘——先作用的靠近 \(P\)。</figcaption>
+    </figure>
+
+    <h2 id="so3">正交 + 行列式 = 1</h2>
+    <p>不是任意九个数都叫旋转矩阵。纯旋转要同时满足两件事（合称落在特殊正交群 \(SO(3)\) 上——名字知道就行，本专题不展开群论）：</p>
+    <p class="formula">\(R^\top R = I,\quad \det(R)=+1\)</p>
+    <p>拆成人话：</p>
+    <ul>
+      <li><strong>正交</strong> \(R^\top R = I\)：三列两两垂直，且每列长度都是 1。于是逆矩阵就是转置：\(R^{-1}=R^\top\)。转回去不用高斯消元，把行列一换就行。</li>
+      <li><strong>行列式 = +1</strong>：保住右手系。若行列式变成 −1，里面掺了镜像（反射），长度可能还在，但那是「翻转」不是「纯旋转」。</li>
+      <li>推论：\(\|R\mathbf{p}\|=\|\mathbf{p}\|\)——只改朝向，不拉长、不压扁。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch03_orthogonal.png" alt="正交矩阵三列单位且垂直，旁列 SO(3) 白话清单">
+      <figcaption>图 3-4　左：合法 \(R\) 的三列像三根互相垂直的单位轴。右：要记住的三句——正交、行列式 +1、保长度。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>工程里连乘很多次以后，浮点误差会让 \(R\) 悄悄不正交。常见补救：定期重新正交化，或干脆改存四元数再转回矩阵。本篇先知道「要守规矩」；插值与数值细节后面篇章再谈。</p>
+    </div>
+
+    <h2 id="pros">优缺点一张表</h2>
+    <p>旋转矩阵是三条编码路里的「正式对照表」。和欧拉角、四元数比，脾气大致如下。</p>
+    <figure>
+      <img src="assets/figures/ch03_pros_cons.png" alt="旋转矩阵优点与要注意事项对照">
+      <figcaption>图 3-5　左边好用的地方，右边要小心的地方。没有绝对最好的编码——看你要推导、要存、还是要给人拧旋钮。</figcaption>
+    </figure>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>维度</th>
+            <th>旋转矩阵</th>
+            <th>对比一句</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>个数</td>
+            <td>9（有冗余）</td>
+            <td>欧拉 3；四元数 4</td>
+          </tr>
+          <tr>
+            <td>转一个点</td>
+            <td>\(R\mathbf{p}\)，直接</td>
+            <td>四元数要 \(q v q^{-1}\)</td>
+          </tr>
+          <tr>
+            <td>组合</td>
+            <td>矩阵相乘</td>
+            <td>四元数也是乘法；欧拉角不能傻加</td>
+          </tr>
+          <tr>
+            <td>死锁</td>
+            <td>无欧拉那种奇异</td>
+            <td>第 5 篇专讲欧拉死锁</td>
+          </tr>
+          <tr>
+            <td>对人</td>
+            <td>不口语，难当 UI</td>
+            <td>给人看常用欧拉角</td>
+          </tr>
+          <tr>
+            <td>插值</td>
+            <td>不能直接 lerp 九个数</td>
+            <td>平滑朝向常用 SLERP（第 10 篇）</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="try">交互：拧矩阵，看三列与一点</h2>
+    <p>用两个基本旋转拼一张 \(R=R_2 R_1\)（主动：先 \(R_1\) 再 \(R_2\)）。左边画世界轴（淡）和新坐标架（粗＝三列）；一点从 \(P\) 走到 \(P'\)。下面读出九个数、行列式、以及是否近似正交。</p>
+    <div class="playground">
+      <canvas id="mat-demo" class="demo tall" width="820" height="420" aria-label="旋转矩阵三列与一点交互"></canvas>
+      <div class="controls">
+        <label for="axis1">第一次轴</label>
+        <select id="axis1">
+          <option value="x">绕 x</option>
+          <option value="y">绕 y</option>
+          <option value="z" selected>绕 z</option>
+        </select>
+
+        <label for="ang1">第一次转角</label>
+        <input id="ang1" type="range" min="0" max="180" step="1" value="40">
+        <output id="ang1-out" for="ang1">40°</output>
+
+        <label for="axis2">第二次轴</label>
+        <select id="axis2">
+          <option value="x" selected>绕 x</option>
+          <option value="y">绕 y</option>
+          <option value="z">绕 z</option>
+        </select>
+
+        <label for="ang2">第二次转角</label>
+        <input id="ang2" type="range" min="0" max="180" step="1" value="55">
+        <output id="ang2-out" for="ang2">55°</output>
+
+        <label for="view-mode">显示</label>
+        <select id="view-mode">
+          <option value="both" selected>新坐标架 + 点</option>
+          <option value="frame">只看三列（新架）</option>
+          <option value="point">只看点</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="reset-view">复位视角</button>
+        <button type="button" id="reset-ang">角度归零</button>
+        <button type="button" id="swap-order">对调两次顺序</button>
+      </div>
+      <p class="readout" id="mat-readout" aria-live="polite">拖动画布改视角；滑块改两次主动转角。</p>
+    </div>
+    <p>建议这样玩：</p>
+    <ul>
+      <li>第一次绕 \(z\) 40°、第二次绕 \(x\) 55°，看三列是否仍互相垂直，\(\det\) 是否接近 1。</li>
+      <li>点「对调两次顺序」：终点和三列一般会变——体会「乘法不可交换」。</li>
+      <li>两角都归零：矩阵应接近单位阵，\(P'\approx P\)。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 四元数与欧拉角
+.venv\Scripts\python code\ch03_rotation_matrix.py</code></pre>
+      <p>会重画 <code>ch03_nine_pack.png</code>、<code>ch03_columns.png</code>、<code>ch03_compose.png</code>、<code>ch03_orthogonal.png</code>、<code>ch03_pros_cons.png</code>，以及你的 <code>ch03_my_compose.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch03_rotation_matrix.py"><code>code/ch03_rotation_matrix.py</code></a>，只改文件顶部「改这里」：两次轴、两次角度、和一个点。课文五张对照图用固定参数，不跟这几个量走。</p>
+    <figure>
+      <img src="assets/figures/ch03_my_compose.png" alt="改这里默认：先绕 z 再绕 x 组合旋转一个点">
+      <figcaption>图 3-6　改这里的默认：先绕 \(z\) 转 40°，再绕 \(x\) 转 55°，\(R=R_2 R_1\)。青绿是 \(P\)，陶土色是 \(P'\)，粗箭头是合成后的三列。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>设第一次绕 \(z\) 90°、第二次角度 0，点 <code>(1,0,0)</code>。\(P'\) 应接近 <code>(0,1,0)</code>；第 1 列也应接近 <code>(0,1,0)</code>。</li>
+        <li>第一次 0°，第二次绕 \(x\) 90°，点 <code>(0,1,0)</code>。\(P'\) 应接近 <code>(0,0,1)</code>。</li>
+        <li>两次都非零，把 <code>MY_FIRST_*</code> 与 <code>MY_SECOND_*</code> 整组对调，再跑一次——\(P'\) 一般会变。对照「乘法不可交换」。</li>
+        <li>看打印图标题里的 \(\det\) 与 \(\|R^\top R-I\|\)：合法旋转应接近 1 与 0。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. 旋转矩阵有几个数？为什么说「姿态自由度大约只有 3」？</summary>
+      <p>表面上 9 个数。但正交条件（列单位、两两垂直）加上行列式 +1，把自由度压到 3 左右。多出来的是冗余约束，不是九个独立旋钮。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 「列是新坐标系的轴」是什么意思？第 1 列对应哪根世界轴的像？</summary>
+      <p>第 \(k\) 列 = \(R\mathbf{e}_k\)。第 1 列是原来的 \(+x\) 被主动转走后的方向；第 2、3 列分别对应原 \(+y\)、\(+z\)。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 主动旋转下，先做 R₁ 再做 R₂，合成矩阵怎么写？左右能随便换吗？</summary>
+      <p>写成 \(R=R_2 R_1\)（先做的在右边）。一般 \(R_2 R_1\neq R_1 R_2\)，不能随便换序。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 正交和行列式 = +1 各管什么？行列式若变成 −1 说明什么？</summary>
+      <p>正交：三列单位且互相垂直，于是 \(R^{-1}=R^\top\)。行列式 +1：保住右手、纯旋转。若为 −1，掺了镜像/反射，不是纯旋转。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 旋转矩阵相比欧拉角、四元数，各举一个优点和一个缺点。</summary>
+      <p>优点例：乘一下就转点、组合靠连乘、无欧拉死锁、列向量几何清楚。缺点例：占 9 个数、浮点易破坏正交、对人不够口语、不能直接 lerp 插值。欧拉好说话但怕顺序与死锁；四元数紧凑、插值顺，但直觉要练。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>下一篇把「三个角」请回舞台：偏航 / 俯仰 / 滚转。它们本质是三次绕轴旋转的口语版，顺序默认 ZYX。你会看到——同一组角，换序就换结果；矩阵连乘的不可交换，在人话旋钮上会更刺眼。</p>
+    <p><a href="04-euler-angles.html">第 4 篇 · 欧拉角：三个角，顺序要命</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="02-3d-axes.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="04-euler-angles.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GRID = "#e6dccb";
+
+      var canvas = document.getElementById("mat-demo");
+      var axis1El = document.getElementById("axis1");
+      var ang1El = document.getElementById("ang1");
+      var ang1Out = document.getElementById("ang1-out");
+      var axis2El = document.getElementById("axis2");
+      var ang2El = document.getElementById("ang2");
+      var ang2Out = document.getElementById("ang2-out");
+      var modeEl = document.getElementById("view-mode");
+      var readout = document.getElementById("mat-readout");
+      var resetViewBtn = document.getElementById("reset-view");
+      var resetAngBtn = document.getElementById("reset-ang");
+      var swapBtn = document.getElementById("swap-order");
+
+      var elev = 0.42;
+      var azim = -0.95;
+      var dragging = false;
+      var lastX = 0;
+      var lastY = 0;
+
+      var P0 = { x: 1.0, y: 0.2, z: 0.15 };
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 420;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function rotX(th) {
+        var c = Math.cos(th), s = Math.sin(th);
+        return [
+          [1, 0, 0],
+          [0, c, -s],
+          [0, s, c]
+        ];
+      }
+      function rotY(th) {
+        var c = Math.cos(th), s = Math.sin(th);
+        return [
+          [c, 0, s],
+          [0, 1, 0],
+          [-s, 0, c]
+        ];
+      }
+      function rotZ(th) {
+        var c = Math.cos(th), s = Math.sin(th);
+        return [
+          [c, -s, 0],
+          [s, c, 0],
+          [0, 0, 1]
+        ];
+      }
+      function rotAbout(axis, deg) {
+        var th = deg * Math.PI / 180;
+        if (axis === "x") return rotX(th);
+        if (axis === "y") return rotY(th);
+        return rotZ(th);
+      }
+      function mul(A, B) {
+        var C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+        var i, j, k;
+        for (i = 0; i < 3; i++) {
+          for (j = 0; j < 3; j++) {
+            for (k = 0; k < 3; k++) C[i][j] += A[i][k] * B[k][j];
+          }
+        }
+        return C;
+      }
+      function apply(R, p) {
+        return {
+          x: R[0][0] * p.x + R[0][1] * p.y + R[0][2] * p.z,
+          y: R[1][0] * p.x + R[1][1] * p.y + R[1][2] * p.z,
+          z: R[2][0] * p.x + R[2][1] * p.y + R[2][2] * p.z
+        };
+      }
+      function det3(R) {
+        return (
+          R[0][0] * (R[1][1] * R[2][2] - R[1][2] * R[2][1]) -
+          R[0][1] * (R[1][0] * R[2][2] - R[1][2] * R[2][0]) +
+          R[0][2] * (R[1][0] * R[2][1] - R[1][1] * R[2][0])
+        );
+      }
+      function orthoErr(R) {
+        // ‖Rᵀ R − I‖_F 的粗糙估计
+        var RtR = mul(
+          [[R[0][0], R[1][0], R[2][0]], [R[0][1], R[1][1], R[2][1]], [R[0][2], R[1][2], R[2][2]]],
+          R
+        );
+        var s = 0, i, j, v;
+        for (i = 0; i < 3; i++) {
+          for (j = 0; j < 3; j++) {
+            v = RtR[i][j] - (i === j ? 1 : 0);
+            s += v * v;
+          }
+        }
+        return Math.sqrt(s);
+      }
+      function fmtMat(R) {
+        function r(x) { return (Math.abs(x) < 1e-10 ? 0 : x).toFixed(3); }
+        return (
+          "[" + r(R[0][0]) + " " + r(R[0][1]) + " " + r(R[0][2]) + "; " +
+          r(R[1][0]) + " " + r(R[1][1]) + " " + r(R[1][2]) + "; " +
+          r(R[2][0]) + " " + r(R[2][1]) + " " + r(R[2][2]) + "]"
+        );
+      }
+
+      function project(p, W, H) {
+        var ce = Math.cos(elev), se = Math.sin(elev);
+        var ca = Math.cos(azim), sa = Math.sin(azim);
+        var x1 = p.x * ca + p.z * sa;
+        var y1 = p.y;
+        var z1 = -p.x * sa + p.z * ca;
+        var x2 = x1;
+        var y2 = y1 * ce - z1 * se;
+        var z2 = y1 * se + z1 * ce;
+        var scale = Math.min(W, H) * 0.28;
+        var depth = 2.8;
+        var f = scale * (depth / (depth - z2));
+        return {
+          x: W * 0.38 + x2 * f,
+          y: H * 0.52 - y2 * f,
+          z: z2,
+          f: f
+        };
+      }
+
+      function drawLine(ctx, a, b, color, lw) {
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw || 2;
+        ctx.stroke();
+      }
+
+      function drawArrow(ctx, o, tip, color, label, lw) {
+        drawLine(ctx, o, tip, color, lw || 2.4);
+        var ang = Math.atan2(tip.y - o.y, tip.x - o.x);
+        var s = 9;
+        ctx.beginPath();
+        ctx.moveTo(tip.x, tip.y);
+        ctx.lineTo(tip.x - s * Math.cos(ang - 0.4), tip.y - s * Math.sin(ang - 0.4));
+        ctx.lineTo(tip.x - s * Math.cos(ang + 0.4), tip.y - s * Math.sin(ang + 0.4));
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        if (label) {
+          ctx.fillStyle = color;
+          ctx.font = "600 13px sans-serif";
+          ctx.fillText(label, tip.x + 6, tip.y - 4);
+        }
+      }
+
+      function draw() {
+        var a1 = axis1El.value;
+        var a2 = axis2El.value;
+        var d1 = Number(ang1El.value);
+        var d2 = Number(ang2El.value);
+        var mode = modeEl.value;
+        ang1Out.textContent = d1.toFixed(0) + "°";
+        ang2Out.textContent = d2.toFixed(0) + "°";
+
+        var R1 = rotAbout(a1, d1);
+        var R2 = rotAbout(a2, d2);
+        var R = mul(R2, R1);
+        var p1 = apply(R, P0);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+        var origin = project({ x: 0, y: 0, z: 0 }, W, H);
+
+        var showFrame = mode === "both" || mode === "frame";
+        var showPoint = mode === "both" || mode === "point";
+
+        // 世界轴（淡）
+        if (showFrame) {
+          drawArrow(ctx, origin, project({ x: 1.1, y: 0, z: 0 }, W, H), "rgba(194,77,40,0.35)", "x", 1.5);
+          drawArrow(ctx, origin, project({ x: 0, y: 1.1, z: 0 }, W, H), "rgba(14,107,102,0.35)", "y", 1.5);
+          drawArrow(ctx, origin, project({ x: 0, y: 0, z: 1.1 }, W, H), "rgba(28,25,21,0.35)", "z", 1.5);
+        }
+
+        // 三列 = 新架
+        if (showFrame) {
+          var c0 = { x: R[0][0], y: R[1][0], z: R[2][0] };
+          var c1 = { x: R[0][1], y: R[1][1], z: R[2][1] };
+          var c2 = { x: R[0][2], y: R[1][2], z: R[2][2] };
+          drawArrow(ctx, origin, project({ x: c0.x * 1.05, y: c0.y * 1.05, z: c0.z * 1.05 }, W, H), WAVE, "列1", 2.6);
+          drawArrow(ctx, origin, project({ x: c1.x * 1.05, y: c1.y * 1.05, z: c1.z * 1.05 }, W, H), TEAL, "列2", 2.6);
+          drawArrow(ctx, origin, project({ x: c2.x * 1.05, y: c2.y * 1.05, z: c2.z * 1.05 }, W, H), INK, "列3", 2.6);
+        }
+
+        if (showPoint) {
+          var s0 = project(P0, W, H);
+          var s1 = project(p1, W, H);
+          drawLine(ctx, origin, s0, "rgba(14,107,102,0.35)", 1.2);
+          drawLine(ctx, origin, s1, "rgba(194,77,40,0.45)", 1.2);
+          drawLine(ctx, s0, s1, WAVE, 1.6);
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(s0.x, s0.y);
+          ctx.lineTo(s1.x, s1.y);
+          ctx.strokeStyle = "rgba(194,77,40,0.55)";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = TEAL;
+          ctx.beginPath();
+          ctx.arc(s0.x, s0.y, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = WAVE;
+          ctx.beginPath();
+          ctx.arc(s1.x, s1.y, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = TEAL;
+          ctx.font = "12px sans-serif";
+          ctx.fillText("P", s0.x + 8, s0.y - 6);
+          ctx.fillStyle = WAVE;
+          ctx.fillText("P′", s1.x + 8, s1.y - 6);
+        }
+
+        // 右侧矩阵读数面板
+        var panelX = W * 0.68;
+        ctx.fillStyle = "rgba(255,253,248,0.92)";
+        ctx.strokeStyle = GRID;
+        ctx.lineWidth = 1;
+        ctx.fillRect(panelX - 8, 56, W - panelX - 8, 200);
+        ctx.strokeRect(panelX - 8, 56, W - panelX - 8, 200);
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("R = R₂ R₁", panelX, 78);
+        ctx.font = "12px ui-monospace, monospace";
+        ctx.fillStyle = MUTED;
+        var rows = [
+          R[0][0].toFixed(3) + "  " + R[0][1].toFixed(3) + "  " + R[0][2].toFixed(3),
+          R[1][0].toFixed(3) + "  " + R[1][1].toFixed(3) + "  " + R[1][2].toFixed(3),
+          R[2][0].toFixed(3) + "  " + R[2][1].toFixed(3) + "  " + R[2][2].toFixed(3)
+        ];
+        var ri;
+        for (ri = 0; ri < 3; ri++) {
+          ctx.fillText(rows[ri], panelX, 104 + ri * 22);
+        }
+        var d = det3(R);
+        var oe = orthoErr(R);
+        ctx.fillStyle = INK;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("det(R) ≈ " + d.toFixed(4), panelX, 190);
+        ctx.fillText("‖RᵀR−I‖ ≈ " + oe.toExponential(1), panelX, 212);
+        ctx.fillStyle = MUTED;
+        ctx.fillText("先 " + a1 + " " + d1.toFixed(0) + "°，再 " + a2 + " " + d2.toFixed(0) + "°", panelX, 238);
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.fillText("主动旋转 · 组合矩阵", 14, 24);
+        ctx.font = "12px sans-serif";
+        ctx.fillStyle = MUTED;
+        ctx.fillText("拖动画布改视角（不改变旋转）", 14, 44);
+
+        function fmt(p) {
+          return "(" + p.x.toFixed(3) + ", " + p.y.toFixed(3) + ", " + p.z.toFixed(3) + ")";
+        }
+        readout.textContent =
+          "R = R₂(" + a2 + "," + d2.toFixed(0) + "°) R₁(" + a1 + "," + d1.toFixed(0) + "°)。" +
+          "P = " + fmt(P0) + " → P′ = " + fmt(p1) + "。" +
+          "det≈" + d.toFixed(4) + "，正交误差≈" + oe.toExponential(1) + "。" +
+          "矩阵 " + fmtMat(R) + "。";
+      }
+
+      function onPointerDown(e) {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      }
+      function onPointerMove(e) {
+        if (!dragging) return;
+        var dx = e.clientX - lastX;
+        var dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        azim += dx * 0.01;
+        elev += dy * 0.01;
+        elev = Math.max(-1.2, Math.min(1.2, elev));
+        draw();
+      }
+      function onPointerUp(e) {
+        dragging = false;
+        try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      }
+
+      axis1El.addEventListener("change", draw);
+      ang1El.addEventListener("input", draw);
+      axis2El.addEventListener("change", draw);
+      ang2El.addEventListener("input", draw);
+      modeEl.addEventListener("change", draw);
+      resetViewBtn.addEventListener("click", function () {
+        elev = 0.42;
+        azim = -0.95;
+        draw();
+      });
+      resetAngBtn.addEventListener("click", function () {
+        ang1El.value = "0";
+        ang2El.value = "0";
+        draw();
+      });
+      swapBtn.addEventListener("click", function () {
+        var ta = axis1El.value;
+        var td = ang1El.value;
+        axis1El.value = axis2El.value;
+        ang1El.value = ang2El.value;
+        axis2El.value = ta;
+        ang2El.value = td;
+        draw();
+      });
+      canvas.addEventListener("pointerdown", onPointerDown);
+      canvas.addEventListener("pointermove", onPointerMove);
+      canvas.addEventListener("pointerup", onPointerUp);
+      canvas.addEventListener("pointercancel", onPointerUp);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

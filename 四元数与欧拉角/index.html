@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>四元数与欧拉角 · 怎么说清一次转向</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        四元数 · 欧拉角
+      </a>
+      <nav>
+        <a href="../index.html">总目录</a>
+        <a href="index.html" aria-current="page">目录</a>
+      </nav>
+    </header>
+
+    <p class="kicker">全 12 篇 · 可以按顺序读</p>
+    <h1>四元数与欧拉角：怎么把「转了多少」说清楚</h1>
+    <p class="lede">手机翻面、VR 抬头、相机防抖、飞机姿态——都要记「朝哪」。欧拉角好懂但会卡死；旋转矩阵稳但占 9 个数；四元数用 4 个数，插值也顺。这一套从二维一角讲到三维万向节死锁，再学会四元数怎么转向量、怎么和欧拉角互转。</p>
+
+    <div class="callout note">
+      <p>当前状态：第 0–11 篇都已写完，可以从第 0 篇读起。</p>
+    </div>
+
+    <h2>这套笔记要算清的事</h2>
+    <p>平移好说：往哪挪多少米。旋转难说：绕哪根轴、转多少度、先后顺序一换结果就变。工程里同一姿态常常有三种写法——<strong>欧拉角、旋转矩阵、四元数</strong>。你会看到它们各自的「好懂」与「坑」，以及什么时候该换哪种。</p>
+    <ul>
+      <li><strong>欧拉角</strong>：三个角（常见：偏航 / 俯仰 / 滚转）。人话好说，但<strong>顺序必须钉死</strong>，还会遇到万向节死锁。</li>
+      <li><strong>旋转矩阵</strong>：3×3，把一个点乘过去就转到新位置。组合靠矩阵相乘；有 9 个数，还要保持正交。</li>
+      <li><strong>四元数</strong>：四个数（常写成 \(w,x,y,z\)），单位长度表示一次纯旋转。没有欧拉那种死锁，插值（SLERP）也平滑。</li>
+      <li><strong>轴角</strong>：一根轴 + 一个角。是矩阵公式和四元数之间的「翻译桥」。</li>
+      <li><strong>约定</strong>：全文默认<strong>右手系</strong>；教学默认欧拉顺序 <strong>ZYX（先偏航 yaw，再俯仰 pitch，再滚转 roll）</strong>；界面多用度，公式旁标弧度换算。</li>
+    </ul>
+    <div class="callout try">
+      <p>和别的专题怎么分工：拼接防抖里陀螺→姿态会<strong>用到</strong>角度，但不教表示法细节；本专题专讲「姿态怎么写、怎么换、怎么插」。二维复数旋转只当热身，不抢「复数在计算机领域的应用」专题。不展开李群李代数全文、不写完整刚体动力学。</p>
+    </div>
+
+    <h2>四条主线</h2>
+    <ol>
+      <li><strong>先会转</strong>（第 0–2 篇）：现象 → 二维一角 → 三维轴与右手定则。</li>
+      <li><strong>三种写法</strong>（第 3–5 篇）：旋转矩阵 → 欧拉角与顺序 → 万向节死锁。</li>
+      <li><strong>四元数登场</strong>（第 6–8 篇）：轴角桥 → 四个数含义 → 用 \(q\,v\,q^{-1}\) 转向量。</li>
+      <li><strong>互转与动手</strong>（第 9–11 篇）：换算与奇异 → SLERP / 符号连续 → 交互拖姿态。</li>
+    </ol>
+
+    <h2>章节卡片</h2>
+    <div class="cards">
+      <a class="card" href="00-why-orientation.html">
+        <span class="pill">第 0 篇 · 约 40 分钟 · 已写</span>
+        <h2>转一下，数字怎么记？</h2>
+        <p>手机横竖屏、VR 抬头、相机防抖——同一动作，屏幕上可能是三个角、九个数或四个数。先立「姿态要编码」的直觉。</p>
+      </a>
+      <a class="card" href="01-2d-angle.html">
+        <span class="pill">第 1 篇 · 约 45 分钟 · 已写</span>
+        <h2>二维：一个角就够了</h2>
+        <p>平面上绕原点转 θ。正方向、矩阵小式子；轻点「复数也能装旋转」，为三维铺垫。</p>
+      </a>
+      <a class="card" href="02-3d-axes.html">
+        <span class="pill">第 2 篇 · 约 50 分钟 · 已写</span>
+        <h2>三维：轴、右手定则、转一个点</h2>
+        <p>绕 x/y/z 各转一圈长什么样。主动旋转（转物体）教学默认；画清楚手指方向。</p>
+      </a>
+      <a class="card" href="03-rotation-matrix.html">
+        <span class="pill">第 3 篇 · 约 50 分钟 · 已写</span>
+        <h2>旋转矩阵：九点装一次转向</h2>
+        <p>列是新坐标系的轴；组合 = 矩阵相乘；正交 + 行列式 1。优缺点一张表。</p>
+      </a>
+      <a class="card" href="04-euler-angles.html">
+        <span class="pill">第 4 篇 · 约 55 分钟 · 已写</span>
+        <h2>欧拉角：三个角，顺序要命</h2>
+        <p>yaw / pitch / roll；ZYX 默认；换顺序结果不同。和「内旋 / 外旋」白话对照。</p>
+      </a>
+      <a class="card" href="05-gimbal-lock.html">
+        <span class="pill">第 5 篇 · 约 55 分钟 · 已写</span>
+        <h2>万向节死锁：俯仰一竖，少了一度</h2>
+        <p>看动画：两轴重合，少一个自由度。为什么飞行/动画里怕它；欧拉角的硬伤钉死。</p>
+      </a>
+      <a class="card" href="06-axis-angle.html">
+        <span class="pill">第 6 篇 · 约 50 分钟 · 已写</span>
+        <h2>轴角：一根轴 + 一个角</h2>
+        <p>任意 3D 旋转都能写成绕某单位轴转 θ。Rodrigues 公式配人话；连到后面四元数。</p>
+      </a>
+      <a class="card" href="07-quaternion.html">
+        <span class="pill">第 7 篇 · 约 55 分钟 · 已写</span>
+        <h2>四元数：四个数表示旋转</h2>
+        <p>\(q=(w,x,y,z)\)；单位四元数；\(q\) 与 \(-q\) 是同一姿态。别当「神秘代数」，先当编码。</p>
+      </a>
+      <a class="card" href="08-quat-rotate.html">
+        <span class="pill">第 8 篇 · 约 55 分钟 · 已写</span>
+        <h2>用四元数转向量</h2>
+        <p>\(v' = q\,v\,q^{-1}\)（纯虚四元数写法）。组合旋转 = 四元数乘法。和矩阵乘法对照。</p>
+      </a>
+      <a class="card" href="09-conversions.html">
+        <span class="pill">第 9 篇 · 约 55 分钟 · 已写</span>
+        <h2>互转：欧拉 ↔ 四元数 ↔ 矩阵</h2>
+        <p>常用换算配方；俯仰 ±90° 附近欧拉会炸。工程里「存四元数、给人看欧拉」的分工。</p>
+      </a>
+      <a class="card" href="10-slerp.html">
+        <span class="pill">第 10 篇 · 约 50 分钟 · 已写</span>
+        <h2>插值与连续：SLERP 与符号</h2>
+        <p>为什么不能直接 lerp 三个欧拉角；球面线性插值直觉；跟踪时 \(q\) 翻号怎么接。</p>
+      </a>
+      <a class="card" href="11-playground.html">
+        <span class="pill">第 11 篇 · 约 50 分钟 · 已写</span>
+        <h2>自己转：拖姿态看三种写法</h2>
+        <p>交互拖欧拉滑块 / 轴角 / 四元数分量，飞机或坐标架跟着转；逼近死锁看现象。串起四条主线。</p>
+      </a>
+    </div>
+
+    <h2>建议阅读顺序</h2>
+    <ol>
+      <li>第 0–2 篇建立「三维怎么转」，再碰矩阵和欧拉。</li>
+      <li>只想搞懂万向节死锁：第 4–5 篇。</li>
+      <li>要在代码里用四元数：第 6–9 篇 + 第 11 篇。</li>
+      <li>做动画/平滑朝向：第 10 篇必读。</li>
+    </ol>
+
+    <h2>整套路线与章节简介</h2>
+    <ol class="route">
+      <li id="ch00">
+        <span class="no">第 0 篇</span>
+        <span>
+          <strong><a href="00-why-orientation.html">姿态要编码</a></strong>
+          <span class="goal">现象：同一朝向多种数字写法。本篇少公式，立问题。</span>
+        </span>
+      </li>
+      <li id="ch01">
+        <span class="no">第 1 篇</span>
+        <span>
+          <strong><a href="01-2d-angle.html">二维一角</a></strong>
+          <span class="goal">θ、正方向、2×2 旋转矩阵；复数旋转点到为止。</span>
+        </span>
+      </li>
+      <li id="ch02">
+        <span class="no">第 2 篇</span>
+        <span>
+          <strong><a href="02-3d-axes.html">三维轴与右手</a></strong>
+          <span class="goal">绕 x/y/z；主动旋转默认；转一个点看轨迹。</span>
+        </span>
+      </li>
+      <li id="ch03">
+        <span class="no">第 3 篇</span>
+        <span>
+          <strong><a href="03-rotation-matrix.html">旋转矩阵</a></strong>
+          <span class="goal">SO(3) 白话；相乘组合；正交约束。优缺点。</span>
+        </span>
+      </li>
+      <li id="ch04">
+        <span class="no">第 4 篇</span>
+        <span>
+          <strong><a href="04-euler-angles.html">欧拉角与顺序</a></strong>
+          <span class="goal">yaw/pitch/roll；ZYX 默认；换序对照图。</span>
+        </span>
+      </li>
+      <li id="ch05">
+        <span class="no">第 5 篇</span>
+        <span>
+          <strong><a href="05-gimbal-lock.html">万向节死锁</a></strong>
+          <span class="goal">俯仰竖起 → 两轴重合；自由度丢失动画。</span>
+        </span>
+      </li>
+      <li id="ch06">
+        <span class="no">第 6 篇</span>
+        <span>
+          <strong><a href="06-axis-angle.html">轴角</a></strong>
+          <span class="goal">单位轴 + θ；Rodrigues 人话；桥接四元数。</span>
+        </span>
+      </li>
+      <li id="ch07">
+        <span class="no">第 7 篇</span>
+        <span>
+          <strong><a href="07-quaternion.html">四元数是什么</a></strong>
+          <span class="goal">\(w,x,y,z\)；单位长度；\(q\sim -q\)；与轴角关系。</span>
+        </span>
+      </li>
+      <li id="ch08">
+        <span class="no">第 8 篇</span>
+        <span>
+          <strong><a href="08-quat-rotate.html">四元数转向量</a></strong>
+          <span class="goal">\(q v q^{-1}\)；乘法组合；和矩阵对照。</span>
+        </span>
+      </li>
+      <li id="ch09">
+        <span class="no">第 9 篇</span>
+        <span>
+          <strong><a href="09-conversions.html">三种互转</a></strong>
+          <span class="goal">配方表；奇异区；「内存四元数、UI 欧拉」。</span>
+        </span>
+      </li>
+      <li id="ch10">
+        <span class="no">第 10 篇</span>
+        <span>
+          <strong><a href="10-slerp.html">SLERP 与连续</a></strong>
+          <span class="goal">勿 lerp 欧拉；球面插值直觉；符号翻转衔接。</span>
+        </span>
+      </li>
+      <li id="ch11">
+        <span class="no">第 11 篇</span>
+        <span>
+          <strong><a href="11-playground.html">自己转</a></strong>
+          <span class="goal">交互三种表示；逼近死锁；脚本出对照图。回顾主线。</span>
+        </span>
+      </li>
+    </ol>
+
+    <footer class="site-foot">
+      <p>第 0–11 篇都已写完。建议从第 0 篇按顺序读，或按上面「建议阅读顺序」挑着读。</p>
+    </footer>
+  </div>
+</body>
+</html>

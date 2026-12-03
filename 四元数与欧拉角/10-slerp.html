@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 10 篇 · 插值与连续：SLERP 与符号</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        四元数 · 欧拉角
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="09-conversions.html">第 9 篇</a>
+        <a href="10-slerp.html" aria-current="page">第 10 篇</a>
+        <a href="11-playground.html">第 11 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 10 篇 · 互转与动手 · 约 50 分钟</p>
+    <h1>插值与连续：SLERP 与符号</h1>
+    <p class="lede">动画要从姿态 A 滑到姿态 B，相机要对准目标慢慢转——数字怎么「中间插几帧」才不拧巴？本篇先钉死一件坏事：<strong>不要直接对三个欧拉角做线性插值</strong>。再讲单位四元数球面上的<strong>球面线性插值（SLERP）</strong>，以及跟踪时 \(q\) 突然翻号怎么接。主动旋转、右手系、分量 \((w,x,y,z)\) 不变。</p>
+    <div class="meta">
+      <span class="pill">先读：第 9 篇 · 互转</span>
+      <span class="pill">下一篇：自己转</span>
+      <span class="pill">短弧 · 符号连续</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：中间帧怎么拧巴了</a></li>
+        <li><a href="#euler-bad">别 lerp 三个欧拉角</a></li>
+        <li><a href="#sphere">白话：在球面上匀速滑</a></li>
+        <li><a href="#slerp">公式：SLERP</a></li>
+        <li><a href="#sign">符号连续：q 翻号怎么接</a></li>
+        <li><a href="#try">交互：拖 t，看短弧 / 长弧</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：中间帧怎么拧巴了</h2>
+    <p>假设游戏角色从「面朝东」要转到「面朝北偏西」。工程师手头常有两端姿态的数字——可能是三个欧拉角，也可能是四个四元数分量。想平滑过渡，最直觉的想法是：</p>
+    <p class="formula">中间值　=　(1−t)×起点　+　t×终点，　t 从 0 走到 1</p>
+    <p>白话：像调音量滑块，两端一拉，中间按比例掺。</p>
+    <p>对位置（平移）这招很管用。对<strong>旋转</strong>却经常翻车：物体中途突然仰头、绕大圈、或者看起来「抽搐」。原因不是滑块坏了，而是<strong>旋转的合法集合不是一块平地</strong>——欧拉角有顺序和死锁坑；单位四元数住在球面上。在平地上画直线，不等于在球面上走最短、最匀的那条弧。</p>
+    <div class="callout note">
+      <p>生活类比：地球上从北京到纽约，地图上拉一条直线（弦）会穿地壳；真正机票走的是大圆弧。姿态插值也一样——要沿「球面」走，别穿球心。</p>
+    </div>
+
+    <h2 id="euler-bad">别 lerp 三个欧拉角</h2>
+    <p>把 yaw / pitch / roll 三个数各自按 \(t\) 线性掺，看起来省事，问题一大串：</p>
+    <ul>
+      <li><strong>顺序耦合</strong>：ZYX 下三个角不是「正交的三条独立滑轨」。中间某一组角对应的姿态，往往不是两端之间的「匀速最短转向」。</li>
+      <li><strong>碰巧像样</strong>：若只动偏航、俯仰滚转都是 0，lerp 看起来还像圆弧——容易给人错觉「欧拉也能插」。</li>
+      <li><strong>一混就歪</strong>：俯仰和滚转一起变，体轴尖端轨迹会离开球面上的短弧，中途姿态发飘。</li>
+      <li><strong>死锁附近更糟</strong>：第 5 篇的俯仰 ±90° 一带，欧拉表示本身就不稳，再 lerp 更容易炸。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch10_euler_lerp.png" alt="左侧纯偏航欧拉 lerp 碰巧像圆弧，右侧俯仰滚转混 lerp 轨迹走歪">
+      <figcaption>图 10-1　左：只改 yaw，欧拉 lerp 碰巧还像圆弧。右：俯仰+滚转混着 lerp，体 \(x\) 轴尖端（陶土色实线）偏离球面上的短弧直觉（青绿虚线）。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>工程口诀：<strong>给人看可以用欧拉；要插值、要滤波、要存轨迹，优先单位四元数。</strong>上一篇「内存存 \(q\)、界面给人看欧拉」在这里再次兑现。</p>
+    </div>
+
+    <h2 id="sphere">白话：在球面上匀速滑</h2>
+    <p>单位四元数满足 \(\|q\|=1\)，四个分量落在 4 维单位球面上（想象成「高维地球表面」）。两个姿态 \(q_0\)、\(q_1\) 是球面上两点。想平滑过渡，理想路径是：</p>
+    <ul>
+      <li>始终待在球面上（保持单位长度）；</li>
+      <li>沿<strong>大圆弧</strong>（最短那条，除非你故意绕远）；</li>
+      <li>对参数 \(t\) <strong>匀速</strong>扫过圆心角——动画不会「两头慢、中间猛冲」。</li>
+    </ul>
+    <p>这就是 <strong>SLERP</strong>（Spherical Linear Interpolation，球面线性插值）的几何意思。</p>
+    <figure>
+      <img src="assets/figures/ch10_sphere_arc.png" alt="二维圆上大圆弧与弦的对照，以及 SLERP NLERP 说明卡片">
+      <figcaption>图 10-2　二维类比。青绿弧 = 大圆匀速；陶土色虚线 = 直接 lerp 的弦（穿「球内」）；弦中点拉回球面 ≈ NLERP。四元数同理，只是球在 4D。</figcaption>
+    </figure>
+    <p>和「直接 lerp 四个分量」的差别：</p>
+    <ul>
+      <li><strong>lerp</strong>：弦上走，\(\|(1-t)q_0+t q_1\|\) 一般 &lt; 1，中间会「缩进去」。</li>
+      <li><strong>NLERP</strong>：弦上走完再归一。路径近似在球面上，但角速率不均匀（中间偏快）。小角度时常常够用。</li>
+      <li><strong>SLERP</strong>：按圆心角均匀插。角速率恒定，动画最「稳」。</li>
+    </ul>
+
+    <h2 id="slerp">公式：SLERP</h2>
+    <p>设 \(q_0\)、\(q_1\) 已是单位四元数，先算点积（当成 4D 向量点积）：</p>
+    <p class="formula">\(\cos\Omega = q_0\cdot q_1 = w_0 w_1 + x_0 x_1 + y_0 y_1 + z_0 z_1\)</p>
+    <p>白话：\(\Omega\) 是球面上两点之间的圆心角（弧度；\(\pi\) rad = 180°）。点积越接近 1，两端越像；接近 −1，数字上对着干（下一节说符号）。</p>
+    <p>球面线性插值写成：</p>
+    <p class="formula">
+      \(q(t)=\dfrac{\sin\bigl((1-t)\Omega\bigr)}{\sin\Omega}\,q_0
+      +\dfrac{\sin(t\Omega)}{\sin\Omega}\,q_1,\quad t\in[0,1]\)
+    </p>
+    <p>白话拆开：</p>
+    <ol>
+      <li>\(t=0\) 时只剩 \(q_0\)；\(t=1\) 时只剩 \(q_1\)。</li>
+      <li>中间用正弦权重，保证走在大圆弧上，而不是弦上。</li>
+      <li>\(\Omega\) 很小时 \(\sin\Omega\approx 0\)，公式不稳——实现里退回「线性掺再归一」（NLERP）即可。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch10_slerp_vs_lerp.png" alt="左图 w-z 平面上 SLERP 弧与 lerp 弦，右图角步长对比">
+      <figcaption>图 10-3　左：绕 \(z\) 族可投影到 \((w,z)\) 平面——SLERP 贴圆弧，lerp 走弦。右：相邻姿态角差；SLERP 几乎水平（匀速），NLERP 中间鼓起，未修符号的长弧步长更大。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>姿态角距离大约是 \(2\Omega\)（因为四元数用半角编码）。所以球面上圆心角 \(\Omega\) 对应物体大约转 \(2\Omega\)。做动画时心里有这个「乘 2」更不容易估错。</p>
+    </div>
+
+    <h2 id="sign">符号连续：q 翻号怎么接</h2>
+    <p>第 7 篇钉过：\(q\) 与 \(-q\) <strong>表示同一姿态</strong>（双盖）。比较、存盘、给人看，可以接受两套数字。但一旦要<strong>插值或逐帧跟踪</strong>，符号就不能随便跳。</p>
+    <p>为什么？球面上从 \(q_0\) 到 \(q_1\) 有短弧，也有绕另一边的长弧。若 \(q_0\cdot q_1&lt;0\)，说明 \(q_1\) 落在「对面半球」——直接 SLERP 会走<strong>长路</strong>，物体像多转了大半圈。正确做法：</p>
+    <p class="formula">若 \(q_0\cdot q_1 &lt; 0\)，先令 \(q_1 \leftarrow -q_1\)，再做 SLERP</p>
+    <p>白话：先把终点翻成与起点同一半球，保证走短弧。姿态没变（\(-q_1\) 仍是同一朝向），只是选了更近的那套数字。</p>
+    <p>跟踪传感器 / 日志时同理：每一帧拿来和<strong>上一帧已接受的</strong> \(q\) 做点积；若 &lt; 0，本帧乘 −1 再写入。这样时间线上分量连续，滤波和插值才稳。</p>
+    <figure>
+      <img src="assets/figures/ch10_sign_continuity.png" alt="左图四元数分量因翻号跳变，右图修符号前后点积对比">
+      <figcaption>图 10-4　左：原始日志中间几帧整体翻号，分量看起来「跳崖」。右：与上一帧点积掉到 −1；修好后点积贴回 +1 附近——姿态其实一直平滑。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>口诀两句：① 插值前看点积，负了就翻终点；② 跟踪时跟「上一帧」比，负了就翻本帧。先接符号，再谈 SLERP。</p>
+    </div>
+
+    <h2 id="try">交互：拖 t，看短弧 / 长弧</h2>
+    <p>两端用轴角指定单位四元数。拖插值参数 \(t\)，看中间姿态坐标架。打开「故意翻终点符号」再对比「是否做短弧修正」——同一对姿态，长弧会明显多转一截。</p>
+    <div class="playground">
+      <canvas id="slerp-demo" class="demo tall" width="860" height="440" aria-label="SLERP 与符号交互"></canvas>
+      <div class="controls">
+        <label for="ang-a">起点转角</label>
+        <input id="ang-a" type="range" min="0" max="180" step="1" value="0">
+        <output id="ang-a-out" for="ang-a">0°</output>
+
+        <label for="ang-b">终点转角</label>
+        <input id="ang-b" type="range" min="0" max="180" step="1" value="120">
+        <output id="ang-b-out" for="ang-b">120°</output>
+
+        <label for="t-slider">插值 t</label>
+        <input id="t-slider" type="range" min="0" max="100" step="1" value="40">
+        <output id="t-out" for="t-slider">0.40</output>
+
+        <label for="axis-pair">两端轴</label>
+        <select id="axis-pair">
+          <option value="zz" selected>都绕 z</option>
+          <option value="zx">起 z / 终 x</option>
+          <option value="xy">起 x / 终 y</option>
+        </select>
+
+        <label for="flip-b">
+          <input id="flip-b" type="checkbox"> 故意翻终点符号（×−1）
+        </label>
+        <label for="fix-sign">
+          <input id="fix-sign" type="checkbox" checked> 短弧符号修正
+        </label>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="reset-view">复位视角</button>
+        <button type="button" id="reset-params">参数归位</button>
+        <button type="button" id="play-t">来回播放 t</button>
+      </div>
+      <p class="readout" id="slerp-readout" aria-live="polite">拖动画布改视角；滑块改两端角与 t。</p>
+    </div>
+    <p>建议这样玩：</p>
+    <ul>
+      <li>两端都绕 \(z\)：0°→120°，拖 \(t\)，体 \(x\) 轴尖端应沿水平圆弧匀速走。</li>
+      <li>勾选「故意翻终点」、关掉「短弧修正」：同一 \(t\) 会绕到另一边——这就是漏翻号的长弧。</li>
+      <li>再打开修正：路径立刻回到短弧，读数里「已翻终点」会亮起。</li>
+      <li>点「来回播放 t」：看角速率是否肉眼匀（SLERP）；对比关掉修正时的疯狂大转。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 四元数与欧拉角
+.venv\Scripts\python code\ch10_slerp.py</code></pre>
+      <p>会重画 <code>ch10_euler_lerp.png</code>、<code>ch10_sphere_arc.png</code>、<code>ch10_slerp_vs_lerp.png</code>、<code>ch10_sign_continuity.png</code>，以及你的 <code>ch10_my_slerp.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch10_slerp.py"><code>code/ch10_slerp.py</code></a>，只改文件顶部「改这里」：两端轴角、\(t\)、是否故意翻终点。课文对照图用固定参数，不跟这几个量走。</p>
+    <figure>
+      <img src="assets/figures/ch10_my_slerp.png" alt="改这里默认：绕 z 从 0 度插到 120 度，t 等于 0.4">
+      <figcaption>图 10-5　改这里的默认：两端都绕 \(+z\)，从 0° 到 120°，\(t=0.4\)。虚线是体 \(x\) 轴尖端的 SLERP 轨迹；淡架是两端，实架是中间。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>\(t=0\)：中间架应与起点重合；\(t=1\) 与终点重合。</li>
+        <li><code>MY_FLIP_B = True</code>：标题里「短弧修正」应变「是」，\(q(t)\) 仍走短弧。</li>
+        <li>终点角改成 180°、起点 0°：半圈；再试 179° 与故意翻号，体会点积临界。</li>
+        <li>两端轴改成 <code>(1,0,0)</code> 与 <code>(0,1,0)</code>，看轨迹是否离开水平面。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. 为什么不能直接对三个欧拉角做线性插值？</summary>
+      <p>欧拉角不是球面上的「直线坐标」：有顺序耦合，中间姿态往往不是匀速最短转向；俯仰靠近 ±90° 时更不稳定。只动单个角时偶尔「看起来还行」，一混轴就走歪。插值应优先用单位四元数的 SLERP（或小角度 NLERP）。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. SLERP 在几何上在干什么？和直接 lerp 四个分量差在哪？</summary>
+      <p>SLERP 沿单位球面上的大圆弧、按圆心角均匀插，保持单位长度且角速率恒定。直接 lerp 走弦，范数会变短；再归一得到 NLERP，路径近似在球面但角速率不均匀。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 插值前发现 q₀·q₁ &lt; 0，该怎么办？为什么？</summary>
+      <p>先把 \(q_1\) 换成 \(-q_1\)（或对称地翻 \(q_0\)），再 SLERP。因为 \(q\) 与 \(-q\) 同姿态，翻号不改朝向，但能保证走短弧，避免物体多转大半圈。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 传感器某一帧突然输出 −q，跟踪时怎么接才连续？</summary>
+      <p>与上一帧已接受的四元数做点积；若 &lt; 0，本帧乘 −1 再写入。这样分量时间线连续，后续滤波 / 插值不会被「假跳变」骗到。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. Ω 很小时 SLERP 公式要注意什么？</summary>
+      <p>\(\sin\Omega\approx 0\)，除法不稳。实现里应退回线性掺再归一（NLERP）。两端几乎相同时，本来也差不多。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>下一篇把整套表示法放到一个交互台：拖欧拉滑块、轴角、四元数分量，看着飞机或坐标架跟着转，并逼近死锁看现象。四条主线在那里收束。</p>
+    <p><a href="11-playground.html">第 11 篇 · 自己转：拖姿态看三种写法</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="09-conversions.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="11-playground.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+
+      var canvas = document.getElementById("slerp-demo");
+      var angAEl = document.getElementById("ang-a");
+      var angAOut = document.getElementById("ang-a-out");
+      var angBEl = document.getElementById("ang-b");
+      var angBOut = document.getElementById("ang-b-out");
+      var tEl = document.getElementById("t-slider");
+      var tOut = document.getElementById("t-out");
+      var axisPairEl = document.getElementById("axis-pair");
+      var flipBEl = document.getElementById("flip-b");
+      var fixSignEl = document.getElementById("fix-sign");
+      var readout = document.getElementById("slerp-readout");
+      var resetViewBtn = document.getElementById("reset-view");
+      var resetParamsBtn = document.getElementById("reset-params");
+      var playBtn = document.getElementById("play-t");
+
+      var elev = 0.42;
+      var azim = -0.95;
+      var dragging = false;
+      var lastX = 0;
+      var lastY = 0;
+      var playing = false;
+      var playDir = 1;
+      var rafId = 0;
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 420;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function axisVec(name) {
+        if (name === "x") return { x: 1, y: 0, z: 0 };
+        if (name === "y") return { x: 0, y: 1, z: 0 };
+        return { x: 0, y: 0, z: 1 };
+      }
+
+      function pairAxes(key) {
+        if (key === "zx") return [axisVec("z"), axisVec("x")];
+        if (key === "xy") return [axisVec("x"), axisVec("y")];
+        return [axisVec("z"), axisVec("z")];
+      }
+
+      function qFromAxisAngle(axis, deg) {
+        var half = (deg * Math.PI / 180) * 0.5;
+        var s = Math.sin(half);
+        return {
+          w: Math.cos(half),
+          x: axis.x * s,
+          y: axis.y * s,
+          z: axis.z * s
+        };
+      }
+
+      function qDot(a, b) {
+        return a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z;
+      }
+
+      function qScale(q, s) {
+        return { w: q.w * s, x: q.x * s, y: q.y * s, z: q.z * s };
+      }
+
+      function qAdd(a, b) {
+        return { w: a.w + b.w, x: a.x + b.x, y: a.y + b.y, z: a.z + b.z };
+      }
+
+      function qNorm(q) {
+        var n = Math.sqrt(qDot(q, q));
+        if (n < 1e-15) return { w: 1, x: 0, y: 0, z: 0 };
+        return qScale(q, 1 / n);
+      }
+
+      function qNeg(q) {
+        return { w: -q.w, x: -q.x, y: -q.y, z: -q.z };
+      }
+
+      function slerp(q0, q1, t, fixSign) {
+        q0 = qNorm(q0);
+        q1 = qNorm(q1);
+        var flipped = false;
+        var dot = qDot(q0, q1);
+        if (fixSign && dot < 0) {
+          q1 = qNeg(q1);
+          dot = -dot;
+          flipped = true;
+        }
+        dot = Math.max(-1, Math.min(1, dot));
+        if (dot > 0.9995) {
+          return { q: qNorm(qAdd(q0, qScale(qAdd(q1, qScale(q0, -1)), t))), flipped: flipped, omega: 0 };
+        }
+        var omega = Math.acos(dot);
+        var so = Math.sin(omega);
+        var a = Math.sin((1 - t) * omega) / so;
+        var b = Math.sin(t * omega) / so;
+        return { q: qAdd(qScale(q0, a), qScale(q1, b)), flipped: flipped, omega: omega };
+      }
+
+      function qToMatrix(q) {
+        var w = q.w, x = q.x, y = q.y, z = q.z;
+        return [
+          [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+          [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+          [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]
+        ];
+      }
+
+      function fmtQ(q) {
+        function r(v) { return (Math.abs(v) < 1e-10 ? 0 : v).toFixed(3); }
+        return "(" + r(q.w) + ", " + r(q.x) + ", " + r(q.y) + ", " + r(q.z) + ")";
+      }
+
+      function project(p, W, H) {
+        var ce = Math.cos(elev), se = Math.sin(elev);
+        var ca = Math.cos(azim), sa = Math.sin(azim);
+        var x1 = p.x * ca + p.z * sa;
+        var y1 = p.y;
+        var z1 = -p.x * sa + p.z * ca;
+        var x2 = x1;
+        var y2 = y1 * ce - z1 * se;
+        var z2 = y1 * se + z1 * ce;
+        var scale = Math.min(W, H) * 0.28;
+        return {
+          x: W * 0.36 + x2 * scale,
+          y: H * 0.52 - y2 * scale,
+          depth: z2
+        };
+      }
+
+      function drawArrow(ctx, a, b, color, lw) {
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        var ang = Math.atan2(b.y - a.y, b.x - a.x);
+        var ah = 9;
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - ah * Math.cos(ang - 0.4), b.y - ah * Math.sin(ang - 0.4));
+        ctx.lineTo(b.x - ah * Math.cos(ang + 0.4), b.y - ah * Math.sin(ang + 0.4));
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawFrame(ctx, R, scale, alpha, W, H, labels) {
+        var o = project({ x: 0, y: 0, z: 0 }, W, H);
+        var cols = [WAVE, TEAL, INK];
+        var names = ["X", "Y", "Z"];
+        var segs = [];
+        for (var i = 0; i < 3; i++) {
+          var tip = {
+            x: R[0][i] * scale,
+            y: R[1][i] * scale,
+            z: R[2][i] * scale
+          };
+          var p = project(tip, W, H);
+          segs.push({ p: p, color: cols[i], name: names[i], depth: p.depth });
+        }
+        segs.sort(function (a, b) { return a.depth - b.depth; });
+        for (var j = 0; j < segs.length; j++) {
+          var s = segs[j];
+          ctx.globalAlpha = alpha;
+          drawArrow(ctx, o, s.p, s.color, labels ? 2.6 : 1.6);
+          if (labels) {
+            ctx.fillStyle = s.color;
+            ctx.font = "bold 13px sans-serif";
+            ctx.fillText(s.name, s.p.x + 4, s.p.y - 4);
+          }
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      function draw() {
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        var angA = +angAEl.value;
+        var angB = +angBEl.value;
+        var t = +tEl.value / 100;
+        angAOut.textContent = angA + "°";
+        angBOut.textContent = angB + "°";
+        tOut.textContent = t.toFixed(2);
+
+        var axes = pairAxes(axisPairEl.value);
+        var q0 = qFromAxisAngle(axes[0], angA);
+        var q1raw = qFromAxisAngle(axes[1], angB);
+        if (flipBEl.checked) q1raw = qNeg(q1raw);
+
+        var res = slerp(q0, q1raw, t, fixSignEl.checked);
+        var qt = res.q;
+        var R0 = qToMatrix(q0);
+        var Rt = qToMatrix(qt);
+        var q1use = fixSignEl.checked && qDot(q0, q1raw) < 0 ? qNeg(q1raw) : q1raw;
+        var R1 = qToMatrix(qNorm(q1use));
+
+        // 轨迹：体 x 轴尖端
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = WAVE;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        for (var i = 0; i <= 40; i++) {
+          var u = i / 40;
+          var qu = slerp(q0, q1raw, u, fixSignEl.checked).q;
+          var Ru = qToMatrix(qu);
+          var tip = { x: Ru[0][0] * 0.95, y: Ru[1][0] * 0.95, z: Ru[2][0] * 0.95 };
+          var p = project(tip, W, H);
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 世界轴淡色
+        drawFrame(ctx, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], 1.05, 0.25, W, H, false);
+        drawFrame(ctx, R0, 0.7, 0.4, W, H, false);
+        drawFrame(ctx, R1, 0.7, 0.4, W, H, false);
+        drawFrame(ctx, Rt, 0.95, 1.0, W, H, true);
+
+        // 右侧读数板
+        var panelX = W * 0.62;
+        ctx.fillStyle = "rgba(255,253,248,0.92)";
+        ctx.strokeStyle = "#e6dccb";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(panelX, 16, W - panelX - 12, H - 32, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = INK;
+        ctx.font = "bold 14px sans-serif";
+        ctx.fillText("读数 (w,x,y,z)", panelX + 14, 42);
+        ctx.font = "12px sans-serif";
+        ctx.fillStyle = MUTED;
+        var lines = [
+          "q0 = " + fmtQ(q0),
+          "q1 = " + fmtQ(q1raw),
+          "q(t) = " + fmtQ(qt),
+          "|q(t)| = " + Math.sqrt(qDot(qt, qt)).toFixed(4),
+          "t = " + t.toFixed(2),
+          "Ω ≈ " + (res.omega * 180 / Math.PI).toFixed(1) + "°（球面圆心角）",
+          "点积 q0·q1 = " + qDot(q0, q1raw).toFixed(3),
+          "短弧修正：" + (fixSignEl.checked ? "开" : "关"),
+          "本帧已翻终点：" + (res.flipped ? "是" : "否"),
+          "路径：" + ((fixSignEl.checked || qDot(q0, q1raw) >= 0) ? "短弧优先" : "可能长弧")
+        ];
+        var y = 68;
+        for (var li = 0; li < lines.length; li++) {
+          ctx.fillStyle = (li === 8 && res.flipped) ? WAVE : MUTED;
+          if (li === 2) ctx.fillStyle = TEAL;
+          ctx.fillText(lines[li], panelX + 14, y);
+          y += 22;
+        }
+
+        readout.textContent =
+          "t=" + t.toFixed(2) +
+          "　Ω≈" + (res.omega * 180 / Math.PI).toFixed(1) + "°" +
+          "　点积=" + qDot(q0, q1raw).toFixed(3) +
+          (res.flipped ? "　已翻终点走短弧" : "") +
+          (!fixSignEl.checked && qDot(q0, q1raw) < 0 ? "　⚠ 未修正，可能长弧" : "");
+      }
+
+      function onPointerDown(e) {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      }
+      function onPointerMove(e) {
+        if (!dragging) return;
+        var dx = e.clientX - lastX;
+        var dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        azim += dx * 0.01;
+        elev += dy * 0.01;
+        elev = Math.max(-1.2, Math.min(1.2, elev));
+        draw();
+      }
+      function onPointerUp() { dragging = false; }
+
+      canvas.addEventListener("pointerdown", onPointerDown);
+      canvas.addEventListener("pointermove", onPointerMove);
+      canvas.addEventListener("pointerup", onPointerUp);
+      canvas.addEventListener("pointercancel", onPointerUp);
+
+      [angAEl, angBEl, tEl, axisPairEl, flipBEl, fixSignEl].forEach(function (el) {
+        el.addEventListener("input", draw);
+        el.addEventListener("change", draw);
+      });
+
+      resetViewBtn.addEventListener("click", function () {
+        elev = 0.42;
+        azim = -0.95;
+        draw();
+      });
+
+      resetParamsBtn.addEventListener("click", function () {
+        angAEl.value = 0;
+        angBEl.value = 120;
+        tEl.value = 40;
+        axisPairEl.value = "zz";
+        flipBEl.checked = false;
+        fixSignEl.checked = true;
+        playing = false;
+        playBtn.textContent = "来回播放 t";
+        draw();
+      });
+
+      playBtn.addEventListener("click", function () {
+        playing = !playing;
+        playBtn.textContent = playing ? "停止播放" : "来回播放 t";
+        if (playing) {
+          var last = performance.now();
+          function tick(now) {
+            if (!playing) return;
+            var dt = (now - last) / 1000;
+            last = now;
+            var v = +tEl.value + playDir * dt * 40;
+            if (v >= 100) { v = 100; playDir = -1; }
+            if (v <= 0) { v = 0; playDir = 1; }
+            tEl.value = Math.round(v);
+            draw();
+            rafId = requestAnimationFrame(tick);
+          }
+          rafId = requestAnimationFrame(tick);
+        } else if (rafId) {
+          cancelAnimationFrame(rafId);
+        }
+      });
+
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

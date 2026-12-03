@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 11 篇 · 自己转：拖姿态看三种写法</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        四元数 · 欧拉角
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="10-slerp.html">第 10 篇</a>
+        <a href="11-playground.html" aria-current="page">第 11 篇</a>
+        <a href="index.html">目录</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 11 篇 · 收官练习场 · 约 50 分钟</p>
+    <h1>自己转：拖姿态看三种写法</h1>
+    <p class="lede">前面十篇把「怎么转」「三种写法」「四元数怎么用」「怎么互转与插值」都钉过了。这一篇不再加新公式，而是把欧拉角、轴角、四元数三扇窗摆上同一张桌：拖任意一扇，飞机（或坐标架）跟着转，另外两扇同步改写。顺便把俯仰拖近 ±90°，再看一眼死锁。当作整套笔记的收官练习场。</p>
+    <div class="meta">
+      <span class="pill">先读：第 10 篇 · SLERP</span>
+      <span class="pill">本篇收官 · 可回目录</span>
+      <span class="pill">右手 · 主动 · ZYX · (w,x,y,z)</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一姿态，三扇窗一起动</a></li>
+        <li><a href="#review">短回顾：四条主线收成一张图</a></li>
+        <li><a href="#windows">白话：一个姿态，三种编码</a></li>
+        <li><a href="#lock">再看死锁：欧拉挤，另两扇还清楚</a></li>
+        <li><a href="#formula">公式串场（备忘，配人话）</a></li>
+        <li><a href="#try">交互：拖欧拉 / 轴角 / 四元数</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一姿态，三扇窗一起动</h2>
+    <p>桌上放一架玩具飞机。问三个人「它现在朝哪」：</p>
+    <ul>
+      <li>飞行员说：偏航 45°、俯仰 30°、滚转 20°——<strong>欧拉角</strong>；</li>
+      <li>几何老师说：绕某根轴转了大约 58°——<strong>轴角</strong>；</li>
+      <li>程序员说：四个数 \(q=(w,x,y,z)\)——<strong>单位四元数</strong>。</li>
+    </ul>
+    <p>三种说法，描述的是<strong>同一次主动旋转</strong>。生活类比：同一栋楼的地址——门牌号、经纬度、邮政编码都能指到同一扇门；换一种写法，楼不会搬家。</p>
+    <p>本篇要你<strong>自己转</strong>：拖欧拉三个滑块，或拧轴角，或改四元数分量——画布里的机头跟着走，另外两扇窗的数字自动改写。逼近俯仰 ±90° 时，欧拉窗会「挤」，轴角 / 四元数窗仍能读。</p>
+    <figure>
+      <img src="assets/figures/ch11_three_codes.png" alt="左侧飞机姿态，右侧欧拉角、轴角、四元数三扇读数窗">
+      <figcaption>图 11-1　收官对照：左边是主动 ZYX 转完后的机头 / 右翼 / 上；右边三扇窗是同姿态的三种写法。交互里拖任意一扇，另两扇应同步。</figcaption>
+    </figure>
+
+    <h2 id="review">短回顾：四条主线收成一张图</h2>
+    <p>若你是一口气读到这里，先用一张图把整套路线收回口袋；若某条还糊，可以点回对应篇再补。</p>
+    <figure>
+      <img src="assets/figures/ch11_roadmap.png" alt="四条主线卡片：先会转、三种写法、四元数登场、互转与动手">
+      <figcaption>图 11-2　本专题四条主线。① 先会转（0–2）② 三种写法（3–5）③ 四元数登场（6–8）④ 互转与动手（9–11）。本篇落在④的终点：自己拖姿态。</figcaption>
+    </figure>
+    <ol>
+      <li><strong>先会转</strong>（第 0–2 篇）：姿态要编码；平面一个角；三维轴与右手定则；教学默认<strong>主动旋转</strong>（转物体）。</li>
+      <li><strong>三种写法</strong>（第 3–5 篇）：旋转矩阵九点；欧拉角 yaw/pitch/roll，默认 <strong>ZYX</strong>；俯仰 ≈ ±90° 时万向节死锁。</li>
+      <li><strong>四元数登场</strong>（第 6–8 篇）：轴角桥；\(q=(w,x,y,z)\)、\(q\) 与 \(-q\) 同姿态；三明治 \(v'=q\,v\,q^{-1}\)。</li>
+      <li><strong>互转与动手</strong>（第 9–11 篇）：欧拉 ↔ 四元数 ↔ 矩阵；SLERP 与符号连续；本篇把三扇窗交回你手里。</li>
+    </ol>
+    <div class="callout note">
+      <p>收官口诀（可贴显示器边）：<strong>右手 · 主动 · ZYX · (w,x,y,z)</strong>。存姿态用四元数 / 矩阵；给人看、口头说用欧拉；过 ±90°、做插值别硬拧三个角。</p>
+    </div>
+
+    <h2 id="windows">白话：一个姿态，三种编码</h2>
+    <p>把姿态想成「门朝哪开」。三种编码是三种填表方式：</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>写法</th>
+            <th>装什么</th>
+            <th>好在哪</th>
+            <th>小心什么</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>欧拉角 ZYX</td>
+            <td>三个角（度）</td>
+            <td>好说话、好做 UI</td>
+            <td>顺序要命；±90° 死锁</td>
+          </tr>
+          <tr>
+            <td>轴角</td>
+            <td>单位轴 \(\hat{n}\) + 角 \(\theta\)</td>
+            <td>几何最直观</td>
+            <td>\(\theta=0\) 时轴任意；插值要当心</td>
+          </tr>
+          <tr>
+            <td>单位四元数</td>
+            <td>\((w,x,y,z)\)，\(\|q\|=1\)</td>
+            <td>组合干净、无死锁、适合插值</td>
+            <td>\(q\) 与 \(-q\) 等价；库可能用 xyzw</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>交互里有一个「驱动源」开关：你改哪一扇，就以哪一扇为准去改写另外两扇。飞机始终只画<strong>一个</strong>姿态——不会出现「欧拉说东、四元数说西」。</p>
+    <p class="formula">同一主动旋转　⇔　\(R\)　⇔　欧拉 ZYX　⇔　\((\hat{n},\theta)\)　⇔　单位 \(q\)</p>
+    <p>白话：四条路通同一扇门。换写法是换标签，不是换朝向。</p>
+
+    <h2 id="lock">再看死锁：欧拉挤，另两扇还清楚</h2>
+    <p>第 5 篇钉过：ZYX 下俯仰拖近 ±90°，yaw 轴与 roll 轴几乎重合，三个角只剩大约两个独立自由度。本篇在综合练习场里再看一眼——不是为了吓你，而是让你<strong>亲手对比</strong>：</p>
+    <ul>
+      <li>欧拉窗：拧 yaw 和拧 roll，机头动作越来越像同一下；读数条「锁死程度」变红；</li>
+      <li>轴角窗：仍然是一根轴 + 一个角——没有「第三根轴消失」；</li>
+      <li>四元数窗：四个数照样单位、照样能转向量——没有奇异点。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch11_near_lock.png" alt="俯仰 20、70、89 度三列，飞机与万向节环，锁死程度升高">
+      <figcaption>图 11-3　逼近死锁三连拍。左健康、中有点挤、右 pitch≈89°。下面读数仍给出轴角 \(\theta\) 与 \(q.w\)——欧拉两轴粘住时，另两扇窗并不「坏掉」。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>建议玩法：驱动源选「欧拉」，把俯仰拖到 88° 附近，再交替拧偏航 / 滚转——体会「两旋钮抢一根轴」。再把驱动源切到「四元数」，轻轻改 \(w\) 或虚部，飞机会继续平滑转，不会因为俯仰读数难看而卡住。</p>
+    </div>
+
+    <h2 id="formula">公式串场（备忘，配人话）</h2>
+    <p>本篇不推新推导，只把全书最常用的几条收成备忘。角度交互用<strong>度</strong>；公式里三角用弧度时旁注 \(\pi\) rad = 180°。</p>
+    <p class="formula">ZYX 主动：\(R = R_z(\mathrm{yaw})\,R_y(\mathrm{pitch})\,R_x(\mathrm{roll})\)</p>
+    <p>白话：和本专题第 4、第 9 篇同一套——内旋 ZYX，矩阵按 \(R_z R_y R_x\) 相乘（先 yaw，再 pitch，再 roll）。</p>
+    <p class="formula">轴角 → 四元数：\(q=\bigl(\cos(\theta/2),\;\hat{n}\sin(\theta/2)\bigr)\)</p>
+    <p>白话：半角进三角。\(w\) 管「转了多少」，虚部三格管「绕哪根轴」。</p>
+    <p class="formula">转向量：\(v' = q\,v\,q^{-1}\)　（单位时 \(q^{-1}=\overline{q}\)）</p>
+    <p>白话：三明治。组合主动旋转：\(q=q_2 q_1\)（先做的在右边）。</p>
+    <figure>
+      <img src="assets/figures/ch11_sync_panel.png" alt="飞机与轴角轴，右侧列出欧拉到矩阵到四元数的误差接近零">
+      <figcaption>图 11-4　同步自检示意：欧拉 → 矩阵 → 四元数 → 轴角再绕回来，矩阵差应接近 0。脚本 <code>self_check</code> 用数值锁住这一点。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>死锁附近从矩阵抽欧拉角时，yaw / roll 会纠缠——这是欧拉编码的问题，不是矩阵或四元数坏了。工程里常见：内存存 \(q\)，界面给人看欧拉；插值走 SLERP（第 10 篇）。</p>
+    </div>
+
+    <h2 id="try">交互：拖欧拉 / 轴角 / 四元数</h2>
+    <p>大练习场：左边画布可拖视角；右边（或下方）三组滑块。选「驱动源」后，只以那一组为准改姿态，另外两组跟着刷新。锁死色条读的是 \(|\mathbf{e}_{\mathrm{yaw}}\cdot\mathbf{e}_{\mathrm{roll}}|\)（第 5 篇同一指标）。</p>
+    <div class="playground">
+      <canvas id="pg-demo" class="demo stack" width="820" height="520" aria-label="拖姿态：欧拉角、轴角、四元数三扇窗同步，飞机跟着转"></canvas>
+      <div class="controls">
+        <label for="drive-src">驱动源</label>
+        <select id="drive-src" aria-label="姿态驱动源">
+          <option value="euler" selected>欧拉角 ZYX</option>
+          <option value="axis">轴角</option>
+          <option value="quat">四元数</option>
+        </select>
+        <label for="show-mode">显示</label>
+        <select id="show-mode">
+          <option value="plane" selected>飞机 + 机体系</option>
+          <option value="axes">坐标架</option>
+          <option value="both">飞机 + 万向节环</option>
+        </select>
+      </div>
+      <div class="controls">
+        <label for="yaw">偏航 yaw</label>
+        <input id="yaw" type="range" min="-180" max="180" step="1" value="40">
+        <output id="yaw-out" for="yaw">40°</output>
+        <label for="pitch">俯仰 pitch</label>
+        <input id="pitch" type="range" min="-89" max="89" step="1" value="25">
+        <output id="pitch-out" for="pitch">25°</output>
+        <label for="roll">滚转 roll</label>
+        <input id="roll" type="range" min="-180" max="180" step="1" value="15">
+        <output id="roll-out" for="roll">15°</output>
+      </div>
+      <div class="controls">
+        <label for="ax-x">轴 n̂·x</label>
+        <input id="ax-x" type="range" min="-100" max="100" step="1" value="0">
+        <output id="ax-x-out" for="ax-x">0.00</output>
+        <label for="ax-y">轴 n̂·y</label>
+        <input id="ax-y" type="range" min="-100" max="100" step="1" value="0">
+        <output id="ax-y-out" for="ax-y">0.00</output>
+        <label for="ax-z">轴 n̂·z</label>
+        <input id="ax-z" type="range" min="-100" max="100" step="1" value="100">
+        <output id="ax-z-out" for="ax-z">1.00</output>
+        <label for="ax-ang">角 θ</label>
+        <input id="ax-ang" type="range" min="0" max="180" step="1" value="55">
+        <output id="ax-ang-out" for="ax-ang">55°</output>
+      </div>
+      <div class="controls">
+        <label for="qw">q.w</label>
+        <input id="qw" type="range" min="-100" max="100" step="1" value="92">
+        <output id="qw-out" for="qw">0.92</output>
+        <label for="qx">q.x</label>
+        <input id="qx" type="range" min="-100" max="100" step="1" value="10">
+        <output id="qx-out" for="qx">0.10</output>
+        <label for="qy">q.y</label>
+        <input id="qy" type="range" min="-100" max="100" step="1" value="20">
+        <output id="qy-out" for="qy">0.20</output>
+        <label for="qz">q.z</label>
+        <input id="qz" type="range" min="-100" max="100" step="1" value="30">
+        <output id="qz-out" for="qz">0.30</output>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="btn-reset-view">复位视角</button>
+        <button type="button" id="btn-identity">单位姿态</button>
+        <button type="button" id="btn-yaw90">只偏航 90°</button>
+        <button type="button" id="btn-near-lock">逼近死锁</button>
+        <button type="button" id="btn-flip-q">翻 q 号（同姿态）</button>
+      </div>
+      <p class="readout" id="pg-readout" aria-live="polite">拖动画布改视角；选驱动源后拖对应滑块。另两扇窗会同步改写。</p>
+    </div>
+    <p>建议这样玩：</p>
+    <ul>
+      <li>驱动源 = 欧拉：点「只偏航 90°」，看机头是否从 \(+x\) 拧向 \(+y\)；读四元数应接近 \((\sqrt{2}/2,\,0,\,0,\,\sqrt{2}/2)\)。</li>
+      <li>点「逼近死锁」：俯仰抬高，锁死色条变红；交替拧 yaw / roll，动作越来越像。</li>
+      <li>驱动源切到轴角：把 \(\theta\) 拖到 0，轴方向可以乱拧——姿态几乎不动（角为 0 时轴任意）。</li>
+      <li>驱动源切到四元数：点「翻 q 号」，读数全变号，飞机不动——复习 \(q\) 与 \(-q\)。</li>
+      <li>显示切到「飞机 + 万向节环」：对照第 5 篇三环是否在俯仰竖起时粘住。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 四元数与欧拉角
+.venv\Scripts\python code\ch11_playground.py</code></pre>
+      <p>会重画 <code>ch11_three_codes.png</code>、<code>ch11_roadmap.png</code>、<code>ch11_near_lock.png</code>、<code>ch11_sync_panel.png</code>，以及你的 <code>ch11_my_playground.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch11_playground.py"><code>code/ch11_playground.py</code></a>，只改文件顶部「改这里」：选 <code>MY_SOURCE</code>（euler / axis / quat），再改对应那一组数。课文四张对照图用固定参数，不跟这些量走。</p>
+    <figure>
+      <img src="assets/figures/ch11_my_playground.png" alt="改这里默认：欧拉源生成的飞机姿态与三种读数">
+      <figcaption>图 11-5　改这里的默认：源 = euler，yaw/pitch/roll = 40°/25°/15°。右栏同步打出轴角与四元数。改完再运行，只有这张图变。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li><code>MY_SOURCE = "euler"</code>，三个角全 0。应接近单位姿态：\(q\approx(1,0,0,0)\)，\(\theta\approx0\)。</li>
+        <li>只设 yaw=90，pitch=roll=0。机头应指向 \(+y\)；\(q\) 接近 \((\sqrt{2}/2,0,0,\sqrt{2}/2)\)。</li>
+        <li>改成 <code>MY_SOURCE = "axis"</code>，轴 <code>(0,0,1)</code>，角 90°。应与上一条同一姿态。</li>
+        <li><code>MY_SOURCE = "quat"</code>，设 <code>MY_QUAT = (-0.92, -0.1, -0.2, -0.3)</code>（整体翻号）。归一并取 \(w\ge0\) 后，应与不翻号的同一朝向。</li>
+        <li>欧拉源把 pitch 设成 88°。看图注 <code>|yaw·roll|</code>：应明显靠近 1。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. 同一姿态为什么能同时写成欧拉角、轴角、四元数？换写法会不会换朝向？</summary>
+      <p>它们是同一次主动旋转的三种编码（再加旋转矩阵是第四种文件格式）。换写法只换标签，朝向不变——像同一栋楼的门牌号与经纬度。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 本专题默认约定有哪四条？四元数分量顺序默认是什么？</summary>
+      <p>右手坐标系；主动旋转；欧拉顺序 ZYX（先 yaw 再 pitch 再 roll）；四元数 <strong>\((w,x,y,z)\)</strong>（标量在前）。有的库用 xyzw，对接前先对文档。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 俯仰接近 ±90° 时，为什么说「欧拉挤、四元数不炸」？</summary>
+      <p>ZYX 下 yaw 轴与 roll 轴重合，三个角失去一个独立自由度（死锁）。轴角 / 单位四元数没有这种奇异点，仍能唯一（差一个符号）表示该姿态。所以工程常存 \(q\)、给人看欧拉。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 点「翻 q 号」飞机为什么不动？这对插值有什么提醒？</summary>
+      <p>\(q\) 与 \(-q\) 对应同一旋转矩阵 / 同一三明治结果。插值或跟踪前要处理符号连续（第 10 篇），否则 SLERP 可能走远路。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 用一句话串起本专题四条主线。</summary>
+      <p>示例：先会在三维里按右手主动转；再认矩阵 / 欧拉 / 死锁；再用轴角走到四元数并会转向量；最后学会互转、SLERP，并自己拖三扇窗对照。</p>
+    </details>
+
+    <h2>全套读完了</h2>
+    <p>从「转一下，数字怎么记」，走到「自己拖姿态看三种写法」——你已经能分清：主动与右手、矩阵与欧拉、死锁从哪来、轴角怎么桥到四元数、三明治怎么转向量、互转与 SLERP 怎么用。接下来在代码或引擎里看到 yaw/pitch/roll、quat、axis-angle，先问：</p>
+    <p><strong>约定是不是右手、主动、ZYX、\((w,x,y,z)\)？存的是哪一种？给人看的是哪一种？</strong></p>
+    <p>若还想加深：回头把第 5 篇死锁动画、第 8 篇三明治、第 10 篇 SLERP 再过一遍。陀螺积分链路留给拼接防抖专题；李群李代数长文本套不展开。</p>
+    <p><a href="index.html">返回「四元数 · 欧拉角」目录</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="10-slerp.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="index.html">回目录</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GRID = "#e6dccb";
+
+      var canvas = document.getElementById("pg-demo");
+      var driveEl = document.getElementById("drive-src");
+      var showEl = document.getElementById("show-mode");
+      var yawEl = document.getElementById("yaw");
+      var pitchEl = document.getElementById("pitch");
+      var rollEl = document.getElementById("roll");
+      var yawOut = document.getElementById("yaw-out");
+      var pitchOut = document.getElementById("pitch-out");
+      var rollOut = document.getElementById("roll-out");
+      var axX = document.getElementById("ax-x");
+      var axY = document.getElementById("ax-y");
+      var axZ = document.getElementById("ax-z");
+      var axAng = document.getElementById("ax-ang");
+      var axXOut = document.getElementById("ax-x-out");
+      var axYOut = document.getElementById("ax-y-out");
+      var axZOut = document.getElementById("ax-z-out");
+      var axAngOut = document.getElementById("ax-ang-out");
+      var qwEl = document.getElementById("qw");
+      var qxEl = document.getElementById("qx");
+      var qyEl = document.getElementById("qy");
+      var qzEl = document.getElementById("qz");
+      var qwOut = document.getElementById("qw-out");
+      var qxOut = document.getElementById("qx-out");
+      var qyOut = document.getElementById("qy-out");
+      var qzOut = document.getElementById("qz-out");
+      var readout = document.getElementById("pg-readout");
+
+      var elev = 0.42;
+      var azim = -0.95;
+      var dragging = false;
+      var lastX = 0;
+      var lastY = 0;
+      var syncing = false;
+      var qSign = 1;
+
+      function deg2rad(d) { return d * Math.PI / 180; }
+      function rad2deg(r) { return r * 180 / Math.PI; }
+      function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+      function rotX(p, th) {
+        var c = Math.cos(th), s = Math.sin(th);
+        return { x: p.x, y: c * p.y - s * p.z, z: s * p.y + c * p.z };
+      }
+      function rotY(p, th) {
+        var c = Math.cos(th), s = Math.sin(th);
+        return { x: c * p.x + s * p.z, y: p.y, z: -s * p.x + c * p.z };
+      }
+      function rotZ(p, th) {
+        var c = Math.cos(th), s = Math.sin(th);
+        return { x: c * p.x - s * p.y, y: s * p.x + c * p.y, z: p.z };
+      }
+
+      function applyZYX(yawDeg, pitchDeg, rollDeg, v) {
+        // R = Rz(yaw) Ry(pitch) Rx(roll)：右乘先作用 → 先 roll，再 pitch，再 yaw
+        var p = rotX(v, deg2rad(rollDeg));
+        p = rotY(p, deg2rad(pitchDeg));
+        p = rotZ(p, deg2rad(yawDeg));
+        return p;
+      }
+
+      function gimbalAxes(yawDeg, pitchDeg) {
+        // 外旋 XYZ（先 roll 再 pitch 再 yaw）= 内旋 ZYX；画环用固定轴逐步转
+        var y = deg2rad(yawDeg);
+        var p = deg2rad(pitchDeg);
+        var yawAxis = { x: 0, y: 0, z: 1 };
+        var pitchAxis = rotZ({ x: 0, y: 1, z: 0 }, y);
+        var rollAxis = rotZ(rotY({ x: 1, y: 0, z: 0 }, p), y);
+        return { yaw: yawAxis, pitch: pitchAxis, roll: rollAxis };
+      }
+
+      function dot(a, b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+      function norm(a) { return Math.sqrt(dot(a, a)); }
+      function scale(a, s) { return { x: a.x * s, y: a.y * s, z: a.z * s }; }
+      function add(a, b) { return { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }; }
+      function cross(a, b) {
+        return {
+          x: a.y * b.z - a.z * b.y,
+          y: a.z * b.x - a.x * b.z,
+          z: a.x * b.y - a.y * b.x
+        };
+      }
+      function normalize(a) {
+        var n = norm(a);
+        if (n < 1e-12) return { x: 0, y: 0, z: 1 };
+        return scale(a, 1 / n);
+      }
+
+      function qNormalize(q) {
+        var n = Math.sqrt(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
+        if (n < 1e-12) return { w: 1, x: 0, y: 0, z: 0 };
+        return { w: q.w / n, x: q.x / n, y: q.y / n, z: q.z / n };
+      }
+
+      function qFromAxisAngle(axis, deg) {
+        var a = normalize(axis);
+        var half = deg2rad(deg) * 0.5;
+        var s = Math.sin(half);
+        return { w: Math.cos(half), x: a.x * s, y: a.y * s, z: a.z * s };
+      }
+
+      function qToAxisAngle(q) {
+        q = qNormalize(q);
+        if (q.w < 0) q = { w: -q.w, x: -q.x, y: -q.y, z: -q.z };
+        var w = clamp(q.w, -1, 1);
+        var angle = 2 * Math.acos(w);
+        var s = Math.sin(angle * 0.5);
+        if (s < 1e-8) return { axis: { x: 0, y: 0, z: 1 }, deg: 0 };
+        return {
+          axis: { x: q.x / s, y: q.y / s, z: q.z / s },
+          deg: rad2deg(angle)
+        };
+      }
+
+      function qToMatrix(q) {
+        q = qNormalize(q);
+        var w = q.w, x = q.x, y = q.y, z = q.z;
+        return [
+          [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+          [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+          [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]
+        ];
+      }
+
+      function matMulVec(R, v) {
+        return {
+          x: R[0][0] * v.x + R[0][1] * v.y + R[0][2] * v.z,
+          y: R[1][0] * v.x + R[1][1] * v.y + R[1][2] * v.z,
+          z: R[2][0] * v.x + R[2][1] * v.y + R[2][2] * v.z
+        };
+      }
+
+      function matrixToQuat(R) {
+        var t = R[0][0] + R[1][1] + R[2][2];
+        var w, x, y, z, s;
+        if (t > 0) {
+          s = 0.5 / Math.sqrt(t + 1);
+          w = 0.25 / s;
+          x = (R[2][1] - R[1][2]) * s;
+          y = (R[0][2] - R[2][0]) * s;
+          z = (R[1][0] - R[0][1]) * s;
+        } else if (R[0][0] > R[1][1] && R[0][0] > R[2][2]) {
+          s = 2 * Math.sqrt(1 + R[0][0] - R[1][1] - R[2][2]);
+          w = (R[2][1] - R[1][2]) / s;
+          x = 0.25 * s;
+          y = (R[0][1] + R[1][0]) / s;
+          z = (R[0][2] + R[2][0]) / s;
+        } else if (R[1][1] > R[2][2]) {
+          s = 2 * Math.sqrt(1 + R[1][1] - R[0][0] - R[2][2]);
+          w = (R[0][2] - R[2][0]) / s;
+          x = (R[0][1] + R[1][0]) / s;
+          y = 0.25 * s;
+          z = (R[1][2] + R[2][1]) / s;
+        } else {
+          s = 2 * Math.sqrt(1 + R[2][2] - R[0][0] - R[1][1]);
+          w = (R[1][0] - R[0][1]) / s;
+          x = (R[0][2] + R[2][0]) / s;
+          y = (R[1][2] + R[2][1]) / s;
+          z = 0.25 * s;
+        }
+        var q = qNormalize({ w: w, x: x, y: y, z: z });
+        if (q.w < 0) q = { w: -q.w, x: -q.x, y: -q.y, z: -q.z };
+        return q;
+      }
+
+      function eulerToMatrix(yaw, pitch, roll) {
+        // Build R by transforming basis with applyZYX
+        var ex = applyZYX(yaw, pitch, roll, { x: 1, y: 0, z: 0 });
+        var ey = applyZYX(yaw, pitch, roll, { x: 0, y: 1, z: 0 });
+        var ez = applyZYX(yaw, pitch, roll, { x: 0, y: 0, z: 1 });
+        return [
+          [ex.x, ey.x, ez.x],
+          [ex.y, ey.y, ez.y],
+          [ex.z, ey.z, ez.z]
+        ];
+      }
+
+      function matrixToEuler(R) {
+        // 与第 9 篇一致：R = Rz Ry Rx → pitch = asin(-R[2][0])
+        var sp = clamp(-R[2][0], -1, 1);
+        var pitch = Math.asin(sp);
+        var cp = Math.cos(pitch);
+        var yaw, roll;
+        if (Math.abs(cp) > 1e-6) {
+          yaw = Math.atan2(R[1][0], R[0][0]);
+          roll = Math.atan2(R[2][1], R[2][2]);
+        } else {
+          yaw = Math.atan2(-R[0][1], R[1][1]);
+          roll = 0;
+        }
+        return { yaw: rad2deg(yaw), pitch: rad2deg(pitch), roll: rad2deg(roll) };
+      }
+
+      function sliderToUnit(el) { return Number(el.value) / 100; }
+      function unitToSlider(u) { return Math.round(clamp(u, -1, 1) * 100); }
+
+      function setEulerUI(y, p, r) {
+        yawEl.value = Math.round(clamp(y, -180, 180));
+        pitchEl.value = Math.round(clamp(p, -89, 89));
+        rollEl.value = Math.round(clamp(r, -180, 180));
+        yawOut.textContent = Number(yawEl.value) + "°";
+        pitchOut.textContent = Number(pitchEl.value) + "°";
+        rollOut.textContent = Number(rollEl.value) + "°";
+      }
+
+      function setAxisUI(axis, deg) {
+        var a = normalize(axis);
+        axX.value = unitToSlider(a.x);
+        axY.value = unitToSlider(a.y);
+        axZ.value = unitToSlider(a.z);
+        axAng.value = Math.round(clamp(deg, 0, 180));
+        axXOut.textContent = a.x.toFixed(2);
+        axYOut.textContent = a.y.toFixed(2);
+        axZOut.textContent = a.z.toFixed(2);
+        axAngOut.textContent = Number(axAng.value) + "°";
+      }
+
+      function setQuatUI(q) {
+        q = qNormalize(q);
+        if (qSign < 0) q = { w: -q.w, x: -q.x, y: -q.y, z: -q.z };
+        qwEl.value = unitToSlider(q.w);
+        qxEl.value = unitToSlider(q.x);
+        qyEl.value = unitToSlider(q.y);
+        qzEl.value = unitToSlider(q.z);
+        qwOut.textContent = (Number(qwEl.value) / 100).toFixed(2);
+        qxOut.textContent = (Number(qxEl.value) / 100).toFixed(2);
+        qyOut.textContent = (Number(qyEl.value) / 100).toFixed(2);
+        qzOut.textContent = (Number(qzEl.value) / 100).toFixed(2);
+      }
+
+      function readAxisFromUI() {
+        var a = {
+          x: sliderToUnit(axX),
+          y: sliderToUnit(axY),
+          z: sliderToUnit(axZ)
+        };
+        if (norm(a) < 1e-6) a = { x: 0, y: 0, z: 1 };
+        return normalize(a);
+      }
+
+      function readQuatFromUI() {
+        return qNormalize({
+          w: sliderToUnit(qwEl),
+          x: sliderToUnit(qxEl),
+          y: sliderToUnit(qyEl),
+          z: sliderToUnit(qzEl)
+        });
+      }
+
+      function currentPose() {
+        var src = driveEl.value;
+        var R, q, aa, eu;
+        if (src === "euler") {
+          eu = {
+            yaw: Number(yawEl.value),
+            pitch: Number(pitchEl.value),
+            roll: Number(rollEl.value)
+          };
+          R = eulerToMatrix(eu.yaw, eu.pitch, eu.roll);
+          q = matrixToQuat(R);
+          aa = qToAxisAngle(q);
+        } else if (src === "axis") {
+          aa = { axis: readAxisFromUI(), deg: Number(axAng.value) };
+          q = qFromAxisAngle(aa.axis, aa.deg);
+          R = qToMatrix(q);
+          eu = matrixToEuler(R);
+        } else {
+          q = readQuatFromUI();
+          R = qToMatrix(q);
+          aa = qToAxisAngle(q);
+          eu = matrixToEuler(R);
+        }
+        return { R: R, q: q, aa: aa, eu: eu };
+      }
+
+      function syncFromDrive() {
+        if (syncing) return;
+        syncing = true;
+        var pose = currentPose();
+        var src = driveEl.value;
+        if (src !== "euler") setEulerUI(pose.eu.yaw, pose.eu.pitch, pose.eu.roll);
+        else {
+          yawOut.textContent = Number(yawEl.value) + "°";
+          pitchOut.textContent = Number(pitchEl.value) + "°";
+          rollOut.textContent = Number(rollEl.value) + "°";
+        }
+        if (src !== "axis") setAxisUI(pose.aa.axis, pose.aa.deg);
+        else {
+          var a = readAxisFromUI();
+          axXOut.textContent = a.x.toFixed(2);
+          axYOut.textContent = a.y.toFixed(2);
+          axZOut.textContent = a.z.toFixed(2);
+          axAngOut.textContent = Number(axAng.value) + "°";
+        }
+        if (src !== "quat") setQuatUI(pose.q);
+        else {
+          qwOut.textContent = (Number(qwEl.value) / 100).toFixed(2);
+          qxOut.textContent = (Number(qxEl.value) / 100).toFixed(2);
+          qyOut.textContent = (Number(qyEl.value) / 100).toFixed(2);
+          qzOut.textContent = (Number(qzEl.value) / 100).toFixed(2);
+        }
+        syncing = false;
+        draw();
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 520;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function project(p, W, H) {
+        var ce = Math.cos(elev), se = Math.sin(elev);
+        var ca = Math.cos(azim), sa = Math.sin(azim);
+        var x1 = p.x * ca + p.z * sa;
+        var y1 = p.y;
+        var z1 = -p.x * sa + p.z * ca;
+        var y2 = y1 * ce - z1 * se;
+        var z2 = y1 * se + z1 * ce;
+        var scaleP = Math.min(W, H) * 0.28;
+        var depth = 2.8;
+        var f = scaleP * (depth / (depth - z2));
+        return { x: W * 0.36 + x1 * f, y: H * 0.55 - y2 * f, z: z2 };
+      }
+
+      function drawLine(ctx, a, b, color, lw) {
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw || 2;
+        ctx.stroke();
+      }
+
+      function drawArrow(ctx, o, tip, color, label, lw) {
+        drawLine(ctx, o, tip, color, lw || 2.5);
+        var ang = Math.atan2(tip.y - o.y, tip.x - o.x);
+        var s = 9;
+        ctx.beginPath();
+        ctx.moveTo(tip.x, tip.y);
+        ctx.lineTo(tip.x - s * Math.cos(ang - 0.4), tip.y - s * Math.sin(ang - 0.4));
+        ctx.lineTo(tip.x - s * Math.cos(ang + 0.4), tip.y - s * Math.sin(ang + 0.4));
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        if (label) {
+          ctx.fillStyle = color;
+          ctx.font = "600 13px sans-serif";
+          ctx.fillText(label, tip.x + 6, tip.y - 4);
+        }
+      }
+
+      function drawRing(ctx, normal, radius, color, W, H, lw) {
+        var nrm = normalize(normal);
+        var helper = Math.abs(nrm.x) < 0.9 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 1, z: 0 };
+        var u = normalize(cross(nrm, helper));
+        var v = cross(nrm, u);
+        var i, t, pt, pr;
+        ctx.beginPath();
+        for (i = 0; i <= 64; i++) {
+          t = (i / 64) * Math.PI * 2;
+          pt = add(scale(u, Math.cos(t) * radius), scale(v, Math.sin(t) * radius));
+          pr = project(pt, W, H);
+          if (i === 0) ctx.moveTo(pr.x, pr.y);
+          else ctx.lineTo(pr.x, pr.y);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw || 2;
+        ctx.globalAlpha = 0.7;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      function statusText(align) {
+        if (align >= 0.95) return "死锁（两轴几乎重合）";
+        if (align >= 0.75) return "接近死锁";
+        if (align >= 0.45) return "有点挤";
+        return "健康（三轴分开）";
+      }
+
+      function drawMeter(ctx, W, align) {
+        var x0 = W * 0.68;
+        var y0 = 48;
+        var bw = Math.min(170, W * 0.26);
+        var bh = 14;
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("锁死程度", x0, y0 - 12);
+        ctx.fillStyle = GRID;
+        ctx.fillRect(x0, y0, bw, bh);
+        var fill = clamp(align, 0, 1);
+        var col = fill > 0.85 ? WAVE : (fill > 0.5 ? "#b8860b" : TEAL);
+        ctx.fillStyle = col;
+        ctx.fillRect(x0, y0, bw * fill, bh);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x0, y0, bw, bh);
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("|yaw·roll| = " + align.toFixed(3), x0, y0 + 30);
+        ctx.fillStyle = col;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText(statusText(align), x0, y0 + 50);
+      }
+
+      function drawPlane(ctx, R, W, H, origin) {
+        var nose = matMulVec(R, { x: 0.85, y: 0, z: 0 });
+        var right = matMulVec(R, { x: 0, y: 0.5, z: 0 });
+        var up = matMulVec(R, { x: 0, y: 0, z: 0.38 });
+        drawArrow(ctx, origin, project(nose, W, H), WAVE, "机头", 2.8);
+        drawArrow(ctx, origin, project(right, W, H), TEAL, "右", 2.0);
+        drawArrow(ctx, origin, project(up, W, H), INK, "上", 2.0);
+
+        var w0 = matMulVec(R, { x: 0.18, y: 0, z: 0 });
+        var w1 = matMulVec(R, { x: -0.28, y: 0.55, z: 0 });
+        var w2 = matMulVec(R, { x: -0.28, y: -0.55, z: 0 });
+        var p0 = project(w0, W, H);
+        var p1 = project(w1, W, H);
+        var p2 = project(w2, W, H);
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.closePath();
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 1.8;
+        ctx.globalAlpha = 0.85;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      function draw() {
+        var pose = currentPose();
+        var eu = pose.eu;
+        var q = pose.q;
+        var aa = pose.aa;
+        var R = pose.R;
+        var axes = gimbalAxes(eu.yaw, eu.pitch);
+        var align = Math.abs(dot(axes.yaw, axes.roll));
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+        var origin = project({ x: 0, y: 0, z: 0 }, W, H);
+        var mode = showEl.value;
+
+        // world axes faint
+        drawArrow(ctx, origin, project({ x: 1.05, y: 0, z: 0 }, W, H), "rgba(194,77,40,0.28)", "x", 1.2);
+        drawArrow(ctx, origin, project({ x: 0, y: 1.05, z: 0 }, W, H), "rgba(14,107,102,0.28)", "y", 1.2);
+        drawArrow(ctx, origin, project({ x: 0, y: 0, z: 1.05 }, W, H), "rgba(28,25,21,0.28)", "z", 1.2);
+
+        if (mode === "both") {
+          drawRing(ctx, axes.yaw, 1.05, INK, W, H, 1.5);
+          drawRing(ctx, axes.pitch, 0.82, TEAL, W, H, 1.7);
+          drawRing(ctx, axes.roll, 0.58, WAVE, W, H, 2.0);
+        }
+
+        if (mode === "axes") {
+          var bx = matMulVec(R, { x: 1.0, y: 0, z: 0 });
+          var by = matMulVec(R, { x: 0, y: 1.0, z: 0 });
+          var bz = matMulVec(R, { x: 0, y: 0, z: 1.0 });
+          drawArrow(ctx, origin, project(bx, W, H), WAVE, "X'", 2.6);
+          drawArrow(ctx, origin, project(by, W, H), TEAL, "Y'", 2.6);
+          drawArrow(ctx, origin, project(bz, W, H), INK, "Z'", 2.6);
+        } else {
+          drawPlane(ctx, R, W, H, origin);
+        }
+
+        // axis-angle axis
+        var tip = scale(aa.axis, 1.15);
+        drawArrow(ctx, origin, project(tip, W, H), TEAL, "n̂", 1.8);
+
+        drawMeter(ctx, W, align);
+
+        // readout panel
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("驱动源：" + (driveEl.value === "euler" ? "欧拉" : (driveEl.value === "axis" ? "轴角" : "四元数")), 16, 28);
+        ctx.font = "12px monospace";
+        ctx.fillStyle = MUTED;
+        ctx.fillText(
+          "欧拉  yaw " + eu.yaw.toFixed(1) + "°  pitch " + eu.pitch.toFixed(1) + "°  roll " + eu.roll.toFixed(1) + "°",
+          16, H - 52
+        );
+        ctx.fillText(
+          "轴角  n̂=(" + aa.axis.x.toFixed(2) + "," + aa.axis.y.toFixed(2) + "," + aa.axis.z.toFixed(2) + ")  θ=" + aa.deg.toFixed(1) + "°",
+          16, H - 34
+        );
+        var qShow = qSign < 0
+          ? { w: -q.w, x: -q.x, y: -q.y, z: -q.z }
+          : q;
+        ctx.fillText(
+          "四元数 q=(" + qShow.w.toFixed(3) + "," + qShow.x.toFixed(3) + "," + qShow.y.toFixed(3) + "," + qShow.z.toFixed(3) + ")  ‖q‖=1",
+          16, H - 16
+        );
+
+        readout.textContent =
+          "驱动=" + driveEl.value +
+          "　|yaw·roll|=" + align.toFixed(3) + "（" + statusText(align) + "）" +
+          "　θ=" + aa.deg.toFixed(1) + "°　拖画布改视角。";
+      }
+
+      function onEulerInput() {
+        if (driveEl.value !== "euler") driveEl.value = "euler";
+        qSign = 1;
+        syncFromDrive();
+      }
+      function onAxisInput() {
+        if (driveEl.value !== "axis") driveEl.value = "axis";
+        qSign = 1;
+        syncFromDrive();
+      }
+      function onQuatInput() {
+        if (driveEl.value !== "quat") driveEl.value = "quat";
+        syncFromDrive();
+      }
+
+      [yawEl, pitchEl, rollEl].forEach(function (el) {
+        el.addEventListener("input", onEulerInput);
+      });
+      [axX, axY, axZ, axAng].forEach(function (el) {
+        el.addEventListener("input", onAxisInput);
+      });
+      [qwEl, qxEl, qyEl, qzEl].forEach(function (el) {
+        el.addEventListener("input", onQuatInput);
+      });
+      driveEl.addEventListener("change", function () { qSign = 1; syncFromDrive(); });
+      showEl.addEventListener("change", draw);
+
+      document.getElementById("btn-reset-view").addEventListener("click", function () {
+        elev = 0.42;
+        azim = -0.95;
+        draw();
+      });
+      document.getElementById("btn-identity").addEventListener("click", function () {
+        driveEl.value = "euler";
+        qSign = 1;
+        setEulerUI(0, 0, 0);
+        syncFromDrive();
+      });
+      document.getElementById("btn-yaw90").addEventListener("click", function () {
+        driveEl.value = "euler";
+        qSign = 1;
+        setEulerUI(90, 0, 0);
+        syncFromDrive();
+      });
+      document.getElementById("btn-near-lock").addEventListener("click", function () {
+        driveEl.value = "euler";
+        qSign = 1;
+        setEulerUI(30, 88, 15);
+        syncFromDrive();
+      });
+      document.getElementById("btn-flip-q").addEventListener("click", function () {
+        driveEl.value = "quat";
+        qSign *= -1;
+        var q = readQuatFromUI();
+        setQuatUI({ w: -q.w, x: -q.x, y: -q.y, z: -q.z });
+        syncFromDrive();
+      });
+
+      canvas.addEventListener("pointerdown", function (e) {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+      canvas.addEventListener("pointermove", function (e) {
+        if (!dragging) return;
+        var dx = e.clientX - lastX;
+        var dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        azim += dx * 0.01;
+        elev = clamp(elev + dy * 0.01, -1.2, 1.2);
+        draw();
+      });
+      canvas.addEventListener("pointerup", function () { dragging = false; });
+      canvas.addEventListener("pointercancel", function () { dragging = false; });
+
+      window.addEventListener("resize", draw);
+
+      // initial: seed from euler defaults, sync others
+      syncFromDrive();
+    })();
+  </script>
+</body>
+</html>

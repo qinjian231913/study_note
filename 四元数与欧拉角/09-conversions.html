@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 9 篇 · 互转：欧拉 ↔ 四元数 ↔ 矩阵</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        四元数 · 欧拉角
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="08-quat-rotate.html">第 8 篇</a>
+        <a href="09-conversions.html" aria-current="page">第 9 篇</a>
+        <a href="10-slerp.html">第 10 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 9 篇 · 互转与动手 · 约 55 分钟</p>
+    <h1>互转：欧拉 ↔ 四元数 ↔ 矩阵</h1>
+    <p class="lede">同一朝向，工程里常常三种写法同时出现：界面三个角、内存四个数、渲染九个数。本篇把换算配方钉死——默认 <strong>ZYX</strong>、分量 <strong>\((w,x,y,z)\)</strong>、主动旋转——并看清：俯仰靠近 ±90° 时，欧拉反解会「炸」，矩阵和四元数却还安好。结论先说：<strong>内存存四元数，UI 给人看欧拉</strong>。</p>
+    <div class="meta">
+      <span class="pill">先读：第 8 篇 · 三明治转向量</span>
+      <span class="pill">下一篇：SLERP</span>
+      <span class="pill">ZYX · (w,x,y,z)</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一姿态，三种文件</a></li>
+        <li><a href="#plain">白话：互转三角</a></li>
+        <li><a href="#recipes">常用配方</a></li>
+        <li><a href="#e2q">欧拉 → 四元数 / 矩阵</a></li>
+        <li><a href="#q2r">四元数 ↔ 矩阵</a></li>
+        <li><a href="#r2e">矩阵 → 欧拉，与奇异</a></li>
+        <li><a href="#practice">工程：存 q、看欧拉</a></li>
+        <li><a href="#try">交互：拖三个角看三种写法</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一姿态，三种文件</h2>
+    <p>调试面板写着：yaw 35°、pitch 20°、roll 12°。内存里却是四个浮点；GPU 那边又要一张 3×3 矩阵。它们说的是<strong>同一件事</strong>——飞机机头朝哪、机身怎么倾——只是「文件格式」不同。</p>
+    <p>生活类比：同一首歌，可以是简谱（欧拉：人好唱）、MIDI（四元数：机器好拼）、波形采样（矩阵：直接播放）。换格式要有<strong>正确的解码器</strong>；解码器的参数（顺序、分量谁在前）写错，听起来就不对。</p>
+    <ul>
+      <li><strong>欧拉角</strong>：三个旋钮，适合对人说话、拖滑块。</li>
+      <li><strong>单位四元数</strong>：四个数、单位长度；组合、插值友好，无欧拉那种死锁。</li>
+      <li><strong>旋转矩阵</strong>：乘一个点就转到新位置；渲染、碰撞常用。</li>
+    </ul>
+    <div class="callout note">
+      <p>全文约定不变：右手系、主动旋转、欧拉顺序 <strong>ZYX</strong>（先 yaw 绕 \(Z\)，再 pitch 绕 \(Y\)，再 roll 绕 \(X\)），四元数 <strong>\((w,x,y,z)\)</strong>。角度控件用<strong>度</strong>；公式半角用弧度（\(\pi\) rad = 180°）。</p>
+    </div>
+
+    <h2 id="plain">白话：互转三角</h2>
+    <p>把三条路画成一个三角。任意两个角点之间都能走；走一圈应回到同一姿态（浮点误差内）。</p>
+    <figure>
+      <img src="assets/figures/ch09_triangle.png" alt="欧拉角、四元数、旋转矩阵三者互转三角示意图">
+      <figcaption>图 9-1　互转三角。上：欧拉三角钮；左下：单位 \(q\)；右下：\(3\times3\) 矩阵。箭头都是「同一朝向」的换写法，不是多转一次。</figcaption>
+    </figure>
+    <p>人话三句：</p>
+    <ul>
+      <li>欧拉 → 矩阵：三次绕轴转相乘，\(R=R_z R_y R_x\)（第 4 篇）。</li>
+      <li>欧拉 → 四元数：三次「半角轴角四元数」相乘，\(q=q_z q_y q_x\)（先做的在右边）。</li>
+      <li>四元数 ↔ 矩阵：两边各有一张固定配方表；几何与三明治 \(q\,v\,q^{-1}\) 一致。</li>
+    </ul>
+
+    <h2 id="recipes">常用配方</h2>
+    <p>先记「往哪边走、要注意什么」，细节公式下一节拆。</p>
+    <figure>
+      <img src="assets/figures/ch09_recipes.png" alt="五种常用换算方向的配方与注意点表格">
+      <figcaption>图 9-2　常用配方一览。对接别的库（顺序字母不同、或 \(xyzw\)）时，先用「只 yaw=90°」这种单位姿态对表，不要盲信同名函数。</figcaption>
+    </figure>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>方向</th>
+            <th>口诀</th>
+            <th>坑</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>欧拉 → \(R\)</td>
+            <td>\(R=R_z(\psi)R_y(\theta)R_x(\phi)\)</td>
+            <td>顺序写错就整姿态错</td>
+          </tr>
+          <tr>
+            <td>欧拉 → \(q\)</td>
+            <td>\(q=q_z q_y q_x\)（半角）</td>
+            <td>先把度换成弧度再取半角</td>
+          </tr>
+          <tr>
+            <td>\(q\) → \(R\)</td>
+            <td>\(w,x,y,z\) 二次式填 9 格</td>
+            <td>先单位化 \(\|q\|=1\)</td>
+          </tr>
+          <tr>
+            <td>\(R\) → \(q\)</td>
+            <td>看 trace / 对角分支开方</td>
+            <td>\(q\) 与 \(-q\) 同姿态；常取 \(w\ge 0\)</td>
+          </tr>
+          <tr>
+            <td>\(R\) → 欧拉</td>
+            <td>\(\theta=\arcsin(-R_{20})\)，再用 \(\mathrm{atan2}\)</td>
+            <td>pitch ≈ ±90° <strong>奇异</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="e2q">欧拉 → 四元数 / 矩阵</h2>
+    <p>设 \(\psi=\) yaw，\(\theta=\) pitch，\(\phi=\) roll（公式用弧度）。ZYX 主动：</p>
+    <p class="formula">\(R = R_z(\psi)\,R_y(\theta)\,R_x(\phi)\)</p>
+    <p>白话：矩阵从右往左作用到向量——与第 4 篇「内旋先 yaw 再 pitch 再 roll」同一套乘积。</p>
+    <p>四元数走平行路径。绕坐标轴的半角四元数：</p>
+    <p class="formula">
+      \(q_x=\bigl(\cos\frac{\phi}{2},\,\sin\frac{\phi}{2},\,0,\,0\bigr),\;
+      q_y=\bigl(\cos\frac{\theta}{2},\,0,\,\sin\frac{\theta}{2},\,0\bigr),\;
+      q_z=\bigl(\cos\frac{\psi}{2},\,0,\,0,\,\sin\frac{\psi}{2}\bigr)\)
+    </p>
+    <p class="formula">\(q = q_z\,q_y\,q_x\)</p>
+    <p>白话：主动组合时<strong>先做的写右边</strong>——先 roll 的 \(q_x\) 最靠右，再 pitch，再 yaw。和矩阵 \(R_z R_y R_x\) 同一侧习惯。</p>
+    <p>展开成闭式（\(c=\cos(\cdot/2),\;s=\sin(\cdot/2)\)，下标 \(r,p,y\) 对应 roll / pitch / yaw）：</p>
+    <p class="formula">
+      \(\begin{aligned}
+      w &= c_r c_p c_y + s_r s_p s_y \\
+      x &= s_r c_p c_y - c_r s_p s_y \\
+      y &= c_r s_p c_y + s_r c_p s_y \\
+      z &= c_r c_p s_y - s_r s_p c_y
+      \end{aligned}\)
+    </p>
+    <p>不必死背每一项：脚本里用半角相乘与闭式对照；你只要记住「ZYX → \(q_z q_y q_x\)」。</p>
+    <figure>
+      <img src="assets/figures/ch09_roundtrip.png" alt="欧拉到矩阵、欧拉到四元数再到矩阵、矩阵经四元数再回来，三架纸飞机姿态对照">
+      <figcaption>图 9-3　同一组角走三条路：① 欧拉→\(R\)；② 欧拉→\(q\)→\(R\)；③ \(R\)→\(q\)→\(R\)。机头应重合，标题里的误差应接近 0。</figcaption>
+    </figure>
+
+    <h2 id="q2r">四元数 ↔ 矩阵</h2>
+    <p>单位 \(q=(w,x,y,z)\) 写成主动旋转矩阵（与第 8 篇三明治同几何）：</p>
+    <p class="formula">
+      \(R(q)=\begin{bmatrix}
+      1-2(y^2+z^2) & 2(xy-zw) & 2(xz+yw) \\
+      2(xy+zw) & 1-2(x^2+z^2) & 2(yz-xw) \\
+      2(xz-yw) & 2(yz+xw) & 1-2(x^2+y^2)
+      \end{bmatrix}\)
+    </p>
+    <p>白话：九个格子都是 \(w,x,y,z\) 的二次式。先保证 \(\|q\|=1\)，否则像「没归一的方向」乘出来会带缩放。</p>
+    <p>反过来 \(R\to q\)：看 \(\mathrm{tr}(R)\) 与对角元谁最大，开方取出四个分量（Shepperd 分支）。教学上记住两点：</p>
+    <ul>
+      <li>得到的 \(q\) 与 \(-q\) 表示<strong>同一姿态</strong>（第 7 篇）；跟踪/插值前常统一符号（例如强制 \(w\ge 0\)）。</li>
+      <li>数值上应满足 \(R(q)\,v \equiv q\,v\,q^{-1}\)。</li>
+    </ul>
+    <div class="callout note">
+      <p>有的 API 用 \(xyzw\)（标量在后）。看到四个数先问「\(w\) 在哪」。本专题教学默认标量在前。</p>
+    </div>
+
+    <h2 id="r2e">矩阵 → 欧拉，与奇异</h2>
+    <p>从 \(R=R_z R_y R_x\) 读回三个角（弧度；界面再换成度）：</p>
+    <p class="formula">
+      \(\theta = \arcsin(-R_{20}),\quad
+      \psi = \mathrm{atan2}(R_{10},\,R_{00}),\quad
+      \phi = \mathrm{atan2}(R_{21},\,R_{22})\)
+    </p>
+    <p>白话：俯仰藏在 \(R\) 的 \((2,0)\) 格（0 起算行列）。偏航、滚转用 \(\mathrm{atan2}\) 保象限。</p>
+    <p>麻烦在：当 \(\theta\to\pm 90°\)（\(\cos\theta\to 0\)）时，用来拆 yaw / roll 的那几项「塌缩」——第 5 篇万向节死锁的数字版。此时：</p>
+    <ul>
+      <li>矩阵 \(R\) 本身仍是好好的旋转（正交、\(\det=+1\)）。</li>
+      <li>单位 \(q\) 也仍好好。</li>
+      <li>欧拉<strong>反解</strong>不再唯一：yaw 与 roll 缠在一起，UI 上三个数可能乱跳。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch09_singularity.png" alt="俯仰 30 度、89 度、90 度三组姿态，展示欧拉反解在奇异附近的行为">
+      <figcaption>图 9-4　左：pitch=30°，反解稳定。中：89°，逼近奇异。右：90°，奇异——姿态矩阵仍对，但欧拉角不再好读。脚本把奇异时的 roll 置 0，把耦合塞进 yaw（一种常见「保姿态」取法，不是唯一写法）。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>别在奇异带附近用「欧拉角做动画关键帧」。下一篇 SLERP 会说明：插值该在四元数球面上走。</p>
+    </div>
+
+    <h2 id="practice">工程：存 q、看欧拉</h2>
+    <p>为什么游戏引擎、机器人中间件常「内部四元数、面板欧拉」？</p>
+    <ul>
+      <li><strong>存</strong>：4 个数 + 单位约束；组合 = 乘法；无欧拉死锁；插值顺。</li>
+      <li><strong>看</strong>：人脑擅长三个旋钮；调试时「偏航改了多少」比盯四个分量直观。</li>
+      <li><strong>用</strong>：画网格、变换顶点时再变成 \(R\)（或引擎自己的矩阵栈）。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch09_memory_ui.png" alt="传感器到内存四元数，再分别流向渲染矩阵与调试欧拉面板的流程图">
+      <figcaption>图 9-5　数据流：跟踪/积分写进单位 \(q\)；渲染旁路换成 \(R\)；调试面板旁路显示 yaw/pitch/roll。奇异区面板可能跳，内部 \(q\) 仍连续。</figcaption>
+    </figure>
+    <p>操作建议：</p>
+    <ol>
+      <li>逻辑与插值链路只碰 \(q\)（注意符号连续，第 10 篇）。</li>
+      <li>UI 滑块改欧拉时：欧拉→\(q\) 写回内存；不要在内存里长期存三个角再反复互转。</li>
+      <li>接近 pitch ±90°：面板角当「参考读数」，别当权威状态。</li>
+    </ol>
+
+    <h2 id="try">交互：拖三个角看三种写法</h2>
+    <p>拖 yaw / pitch / roll。左侧飞机按 ZYX 转；右侧同步读出 \(q\)、\(R\) 的一行摘要，以及「欧拉→\(q\)→\(R\)」与「欧拉→\(R\)」的误差。把 pitch 拖到 ±90° 附近，看奇异提示亮起。</p>
+    <div class="playground">
+      <canvas id="conv-demo" class="demo tall" width="820" height="440" aria-label="欧拉四元数矩阵互转交互"></canvas>
+      <div class="controls">
+        <label for="yaw">yaw 偏航</label>
+        <input id="yaw" type="range" min="-180" max="180" step="1" value="35">
+        <output id="yaw-out" for="yaw">35°</output>
+
+        <label for="pitch">pitch 俯仰</label>
+        <input id="pitch" type="range" min="-90" max="90" step="1" value="20">
+        <output id="pitch-out" for="pitch">20°</output>
+
+        <label for="roll">roll 滚转</label>
+        <input id="roll" type="range" min="-180" max="180" step="1" value="12">
+        <output id="roll-out" for="roll">12°</output>
+
+        <label for="view-mode">显示</label>
+        <select id="view-mode">
+          <option value="both" selected>飞机 + 读数</option>
+          <option value="craft">只看飞机</option>
+          <option value="read">偏重读数</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="reset-view">复位视角</button>
+        <button type="button" id="reset-ang">角度归零</button>
+        <button type="button" id="near-sing">逼近奇异 (pitch=89°)</button>
+        <button type="button" id="hit-sing">奇异 (pitch=90°)</button>
+      </div>
+      <p class="readout" id="conv-readout" aria-live="polite">拖滑块改 ZYX 三个角；右侧看 q 与矩阵误差。</p>
+    </div>
+    <p>建议这样玩：</p>
+    <ul>
+      <li>只 yaw=90°：机头应大致从 \(+x\) 拧到 \(+y\)；\(q\) 接近 \((\sqrt{2}/2,\,0,\,0,\,\sqrt{2}/2)\)。</li>
+      <li>pitch 慢慢加大到 89°、再点「奇异」：看奇异提示与反解角是否「难看」——飞机朝向仍合理。</li>
+      <li>对照「\(|R-R(q)|\)」一行：正常时应接近 0。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 四元数与欧拉角
+.venv\Scripts\python code\ch09_conversions.py</code></pre>
+      <p>会重画 <code>ch09_triangle.png</code>、<code>ch09_recipes.png</code>、<code>ch09_roundtrip.png</code>、<code>ch09_singularity.png</code>、<code>ch09_memory_ui.png</code>，以及你的 <code>ch09_my_convert.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch09_conversions.py"><code>code/ch09_conversions.py</code></a>，只改文件顶部「改这里」三个角（度）。课文对照图用固定参数，不跟这几个量走。</p>
+    <figure>
+      <img src="assets/figures/ch09_my_convert.png" alt="改这里默认欧拉角对应的姿态与四元数矩阵读数">
+      <figcaption>图 9-6　改这里的默认：yaw 40°、pitch 25°、roll 15°。左：姿态；右：\(q\)、\(R\) 摘要与反解。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>三个角都改 0：\(q\) 应接近 <code>(1,0,0,0)</code>，\(R\) 接近单位阵。</li>
+        <li>只要 yaw=90°：机头应到 \(+y\)；\(q\) 的 \(w,z\) 接近 \(\sqrt{2}/2\)。</li>
+        <li>pitch=90°、yaw 与 roll 随便：看「奇异标志」是否为是；\(|R-R(q)|\) 仍应很小。</li>
+        <li>改一组日常角，确认反解欧拉与输入接近（远离 ±90° 时）。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. 本专题欧拉→四元数，乘法顺序怎么写？为什么和矩阵 Rz Ry Rx 同一侧？</summary>
+      <p>\(q=q_z q_y q_x\)（先 roll 的 \(q_x\) 在右边）。主动旋转组合时「先做的靠右」，与矩阵 \(R=R_z R_y R_x\) 同一习惯。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 俯仰接近 ±90° 时，谁「炸」、谁还好？</summary>
+      <p>欧拉<strong>反解</strong>奇异：yaw 与 roll 缠在一起，读数不可靠。旋转矩阵与单位四元数仍表示同一个好好的姿态。这是「内存存 q」的重要理由之一。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 从矩阵取出的 q 和 −q 是什么关系？工程上常怎么处理？</summary>
+      <p>表示同一姿态。插值或跟踪前常统一符号（例如取 \(w\ge 0\)，或与上一帧点积为负时翻号），避免「突然跳到对跖点」。细节见第 10 篇。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 「内存存四元数、UI 看欧拉」各解决什么问题？</summary>
+      <p>内存 \(q\)：组合稳、无死锁、利插值。UI 欧拉：人好读、好拧旋钮。需要乘点/渲染时再转成 \(R\)。不要把欧拉当内部权威状态长期来回转。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 只做 yaw=90°、pitch=roll=0，期望的 q 大约是什么？机头去哪？</summary>
+      <p>\(q\approx(\sqrt{2}/2,\,0,\,0,\,\sqrt{2}/2)\)。机头 \((1,0,0)\to(0,1,0)\)，与绕 \(+z\) 主动转 90° 一致。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>下一篇讲插值：为什么不能直接 lerp 三个欧拉角；球面线性插值（SLERP）直觉；跟踪时 \(q\) 翻号怎么接上。</p>
+    <p><a href="10-slerp.html">第 10 篇 · 插值与连续：SLERP 与符号</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="08-quat-rotate.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="10-slerp.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+
+      var canvas = document.getElementById("conv-demo");
+      var yawEl = document.getElementById("yaw");
+      var pitchEl = document.getElementById("pitch");
+      var rollEl = document.getElementById("roll");
+      var yawOut = document.getElementById("yaw-out");
+      var pitchOut = document.getElementById("pitch-out");
+      var rollOut = document.getElementById("roll-out");
+      var modeEl = document.getElementById("view-mode");
+      var readout = document.getElementById("conv-readout");
+      var resetViewBtn = document.getElementById("reset-view");
+      var resetAngBtn = document.getElementById("reset-ang");
+      var nearSingBtn = document.getElementById("near-sing");
+      var hitSingBtn = document.getElementById("hit-sing");
+
+      var elev = 0.38;
+      var azim = -0.95;
+      var dragging = false;
+      var lastX = 0;
+      var lastY = 0;
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 440;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function deg2rad(d) { return d * Math.PI / 180; }
+
+      function rotX(a) {
+        var c = Math.cos(a), s = Math.sin(a);
+        return [[1, 0, 0], [0, c, -s], [0, s, c]];
+      }
+      function rotY(a) {
+        var c = Math.cos(a), s = Math.sin(a);
+        return [[c, 0, s], [0, 1, 0], [-s, 0, c]];
+      }
+      function rotZ(a) {
+        var c = Math.cos(a), s = Math.sin(a);
+        return [[c, -s, 0], [s, c, 0], [0, 0, 1]];
+      }
+
+      function mul3(A, B) {
+        var C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+        var i, j, k;
+        for (i = 0; i < 3; i++) {
+          for (j = 0; j < 3; j++) {
+            var s = 0;
+            for (k = 0; k < 3; k++) s += A[i][k] * B[k][j];
+            C[i][j] = s;
+          }
+        }
+        return C;
+      }
+
+      function applyMat(R, p) {
+        return {
+          x: R[0][0] * p.x + R[0][1] * p.y + R[0][2] * p.z,
+          y: R[1][0] * p.x + R[1][1] * p.y + R[1][2] * p.z,
+          z: R[2][0] * p.x + R[2][1] * p.y + R[2][2] * p.z
+        };
+      }
+
+      function eulerToMatrix(yaw, pitch, roll) {
+        return mul3(rotZ(deg2rad(yaw)), mul3(rotY(deg2rad(pitch)), rotX(deg2rad(roll))));
+      }
+
+      function eulerToQuat(yaw, pitch, roll) {
+        var hy = deg2rad(yaw) * 0.5;
+        var hp = deg2rad(pitch) * 0.5;
+        var hr = deg2rad(roll) * 0.5;
+        var cy = Math.cos(hy), sy = Math.sin(hy);
+        var cp = Math.cos(hp), sp = Math.sin(hp);
+        var cr = Math.cos(hr), sr = Math.sin(hr);
+        return {
+          w: cr * cp * cy + sr * sp * sy,
+          x: sr * cp * cy - cr * sp * sy,
+          y: cr * sp * cy + sr * cp * sy,
+          z: cr * cp * sy - sr * sp * cy
+        };
+      }
+
+      function quatToMatrix(q) {
+        var w = q.w, x = q.x, y = q.y, z = q.z;
+        return [
+          [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+          [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+          [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]
+        ];
+      }
+
+      function matrixToEuler(R) {
+        var sp = -R[2][0];
+        if (sp > 1) sp = 1;
+        if (sp < -1) sp = -1;
+        var pitch = Math.asin(sp);
+        var cp = Math.cos(pitch);
+        var yaw, roll, sing = false;
+        if (Math.abs(cp) > 1e-6) {
+          yaw = Math.atan2(R[1][0], R[0][0]);
+          roll = Math.atan2(R[2][1], R[2][2]);
+        } else {
+          sing = true;
+          roll = 0;
+          yaw = Math.atan2(-R[0][1], R[1][1]);
+        }
+        return {
+          yaw: yaw * 180 / Math.PI,
+          pitch: pitch * 180 / Math.PI,
+          roll: roll * 180 / Math.PI,
+          sing: sing
+        };
+      }
+
+      function frobeniusDiff(A, B) {
+        var s = 0, i, j;
+        for (i = 0; i < 3; i++) {
+          for (j = 0; j < 3; j++) {
+            var d = A[i][j] - B[i][j];
+            s += d * d;
+          }
+        }
+        return Math.sqrt(s);
+      }
+
+      function fmtQ(q) {
+        function r(t) { return (Math.abs(t) < 1e-10 ? 0 : t).toFixed(3); }
+        return "(" + r(q.w) + ", " + r(q.x) + ", " + r(q.y) + ", " + r(q.z) + ")";
+      }
+
+      function qNorm(q) {
+        return Math.sqrt(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
+      }
+
+      function project(p, W, H) {
+        var ce = Math.cos(elev), se = Math.sin(elev);
+        var ca = Math.cos(azim), sa = Math.sin(azim);
+        var x1 = p.x * ca + p.z * sa;
+        var y1 = p.y;
+        var z1 = -p.x * sa + p.z * ca;
+        var x2 = x1;
+        var y2 = y1 * ce - z1 * se;
+        var z2 = y1 * se + z1 * ce;
+        var scale = Math.min(W, H) * 0.26;
+        var depth = 2.8;
+        var f = scale * (depth / (depth - z2));
+        return { x: W * 0.34 + x2 * f, y: H * 0.55 - y2 * f, z: z2 };
+      }
+
+      function drawArrow(ctx, a, b, color, lw) {
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        var ang = Math.atan2(b.y - a.y, b.x - a.x);
+        var len = 8;
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - len * Math.cos(ang - 0.4), b.y - len * Math.sin(ang - 0.4));
+        ctx.lineTo(b.x - len * Math.cos(ang + 0.4), b.y - len * Math.sin(ang + 0.4));
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function craftLocal() {
+        // 机身矩形 + 机头，本地坐标
+        return [
+          { x: 0.55, y: 0.18, z: 0 },
+          { x: -0.45, y: 0.18, z: 0 },
+          { x: -0.45, y: -0.18, z: 0 },
+          { x: 0.55, y: -0.18, z: 0 },
+          { x: 0.85, y: 0, z: 0 }
+        ];
+      }
+
+      function drawPoly(ctx, pts, fill, stroke) {
+        if (pts.length < 2) return;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        var i;
+        for (i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.2;
+        ctx.globalAlpha = 0.75;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.stroke();
+      }
+
+      function draw() {
+        var surf = surface(canvas);
+        var ctx = surf.ctx;
+        var W = surf.width;
+        var H = surf.height;
+        var mode = modeEl.value;
+
+        var yaw = parseFloat(yawEl.value);
+        var pitch = parseFloat(pitchEl.value);
+        var roll = parseFloat(rollEl.value);
+        yawOut.textContent = yaw + "°";
+        pitchOut.textContent = pitch + "°";
+        rollOut.textContent = roll + "°";
+
+        var R = eulerToMatrix(yaw, pitch, roll);
+        var q = eulerToQuat(yaw, pitch, roll);
+        var Rq = quatToMatrix(q);
+        var err = frobeniusDiff(R, Rq);
+        var back = matrixToEuler(R);
+        var near = Math.abs(pitch) >= 88;
+
+        if (mode !== "read") {
+          var O = { x: 0, y: 0, z: 0 };
+          var axes = [
+            { p: { x: 1.05, y: 0, z: 0 }, c: WAVE, lab: "x" },
+            { p: { x: 0, y: 1.05, z: 0 }, c: TEAL, lab: "y" },
+            { p: { x: 0, y: 0, z: 1.05 }, c: INK, lab: "z" }
+          ];
+          var i;
+          for (i = 0; i < axes.length; i++) {
+            drawArrow(ctx, project(O, W, H), project(axes[i].p, W, H), axes[i].c, 1.3);
+            var B = project(axes[i].p, W, H);
+            ctx.fillStyle = axes[i].c;
+            ctx.font = "12px sans-serif";
+            ctx.globalAlpha = 0.7;
+            ctx.fillText(axes[i].lab, B.x + 4, B.y - 4);
+            ctx.globalAlpha = 1;
+          }
+
+          var local = craftLocal();
+          var body = [];
+          for (i = 0; i < 4; i++) body.push(project(applyMat(R, local[i]), W, H));
+          var nose = [
+            project(applyMat(R, local[0]), W, H),
+            project(applyMat(R, local[3]), W, H),
+            project(applyMat(R, local[4]), W, H)
+          ];
+          drawPoly(ctx, body, TEAL, INK);
+          drawPoly(ctx, nose, WAVE, INK);
+          var tip = project(applyMat(R, { x: 1.1, y: 0, z: 0 }), W, H);
+          drawArrow(ctx, project(O, W, H), tip, WAVE, 2.2);
+          ctx.fillStyle = WAVE;
+          ctx.font = "bold 12px sans-serif";
+          ctx.fillText("机头", tip.x + 6, tip.y - 4);
+        }
+
+        var panelX = W * 0.60;
+        if (mode !== "craft") {
+          (function () {
+            var x = panelX - 8, y = 14, w = W - panelX, h = H - 28, r = 8;
+            ctx.fillStyle = "#fff8ef";
+            ctx.strokeStyle = "#e6dccb";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + w, y, x + w, y + h, r);
+            ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r);
+            ctx.arcTo(x, y, x + w, y, r);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          })();
+
+          var lines = [
+            "ZYX · 主动 · (w,x,y,z)",
+            "输入  yaw=" + yaw + "° pitch=" + pitch + "° roll=" + roll + "°",
+            "q = " + fmtQ(q),
+            "|q| ≈ " + qNorm(q).toFixed(5),
+            "|R - R(q)| ≈ " + err.toExponential(1),
+            "反解 yaw=" + back.yaw.toFixed(1) + "°",
+            "     pitch=" + back.pitch.toFixed(1) + "°",
+            "     roll=" + back.roll.toFixed(1) + "°",
+            back.sing || near ? "⚠ 俯仰近奇异：欧拉读数慎用" : "奇异：否（反解可用）",
+            "R 行0: " + R[0][0].toFixed(2) + " " + R[0][1].toFixed(2) + " " + R[0][2].toFixed(2),
+            "R 行1: " + R[1][0].toFixed(2) + " " + R[1][1].toFixed(2) + " " + R[1][2].toFixed(2),
+            "R 行2: " + R[2][0].toFixed(2) + " " + R[2][1].toFixed(2) + " " + R[2][2].toFixed(2)
+          ];
+          var y = 34;
+          for (i = 0; i < lines.length; i++) {
+            ctx.fillStyle = (i === 0 || lines[i].indexOf("⚠") === 0) ? WAVE : INK;
+            ctx.font = i === 0 ? "bold 12px sans-serif" : "12px sans-serif";
+            ctx.fillText(lines[i], panelX + 2, y);
+            y += 17;
+          }
+        }
+
+        readout.textContent =
+          "ZYX：yaw " + yaw + "° / pitch " + pitch + "° / roll " + roll +
+          "° → q=" + fmtQ(q) + "；|R-R(q)|≈" + err.toExponential(1) +
+          (back.sing || near ? "；近奇异，欧拉反解慎用。" : "。");
+      }
+
+      function bindDrag() {
+        canvas.addEventListener("pointerdown", function (e) {
+          dragging = true;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          canvas.setPointerCapture(e.pointerId);
+        });
+        canvas.addEventListener("pointermove", function (e) {
+          if (!dragging) return;
+          var dx = e.clientX - lastX;
+          var dy = e.clientY - lastY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          azim += dx * 0.01;
+          elev += dy * 0.01;
+          elev = Math.max(-1.2, Math.min(1.2, elev));
+          draw();
+        });
+        canvas.addEventListener("pointerup", function () { dragging = false; });
+        canvas.addEventListener("pointercancel", function () { dragging = false; });
+      }
+
+      [yawEl, pitchEl, rollEl, modeEl].forEach(function (el) {
+        el.addEventListener("input", draw);
+        el.addEventListener("change", draw);
+      });
+      resetViewBtn.addEventListener("click", function () {
+        elev = 0.38;
+        azim = -0.95;
+        draw();
+      });
+      resetAngBtn.addEventListener("click", function () {
+        yawEl.value = "0";
+        pitchEl.value = "0";
+        rollEl.value = "0";
+        draw();
+      });
+      nearSingBtn.addEventListener("click", function () {
+        pitchEl.value = "89";
+        draw();
+      });
+      hitSingBtn.addEventListener("click", function () {
+        pitchEl.value = "90";
+        draw();
+      });
+
+      bindDrag();
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 8 篇 · 用四元数转向量</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        四元数 · 欧拉角
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="07-quaternion.html">第 7 篇</a>
+        <a href="08-quat-rotate.html" aria-current="page">第 8 篇</a>
+        <a href="09-conversions.html">第 9 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 8 篇 · 四元数登场 · 约 55 分钟</p>
+    <h1>用四元数转向量</h1>
+    <p class="lede">上一篇四个数 \(q=(w,x,y,z)\) 已经能表示一次姿态。这一篇动手：怎么拿 \(q\) 去转一根箭头？口诀是三明治 \(v'=q\,v\,q^{-1}\)（\(v\) 先写成纯虚四元数）。两次转向拼起来，就是四元数相乘——和矩阵的 \(R_2 R_1\) 站在同一侧。主动旋转、右手系、分量顺序 \((w,x,y,z)\)，全文不变。</p>
+    <div class="meta">
+      <span class="pill">先读：第 7 篇 · 四元数是什么</span>
+      <span class="pill">下一篇：三种互转</span>
+      <span class="pill">主动 · (w,x,y,z)</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：四个数怎么拧一根箭头</a></li>
+        <li><a href="#plain">白话：先塞进虚部，再左右夹一下</a></li>
+        <li><a href="#pure">纯虚四元数</a></li>
+        <li><a href="#sandwich">公式：v′ = q v q⁻¹</a></li>
+        <li><a href="#compose">组合 = 四元数乘法</a></li>
+        <li><a href="#vs-mat">和矩阵乘法对照</a></li>
+        <li><a href="#try">交互：拧轴角，看三明治</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：四个数怎么拧一根箭头</h2>
+    <p>手里有一根箭头 \(v=(v_x,v_y,v_z)\)，再有一个单位四元数 \(q\)——它代表「绕某轴转了某角」。问题：转完之后，箭头尖到哪？</p>
+    <p>矩阵写法很直接：\(v'=R v\)，乘一下就完。四元数不能直接「\(q\) 乘三维向量」——维度对不上。做法是：</p>
+    <ol>
+      <li>把 \(v\) 临时写成四个数：标量位填 0，虚部塞进 \(v\) 的三个分量；</li>
+      <li>左边乘 \(q\)，右边乘 \(q\) 的逆；</li>
+      <li>结果还是四个数，取出虚部三个，就是新箭头 \(v'\)。</li>
+    </ol>
+    <p>生活类比：信封（向量）太扁，塞不进「四元数邮局」的窗口。你先把它垫成一张「四格卡片」（纯虚四元数），盖两个邮戳（左乘 \(q\)、右乘逆），再撕掉垫片，取出中间三格——朝向已经变了，长度没变。</p>
+    <figure>
+      <img src="assets/figures/ch08_rotate_vec.png" alt="绕 z 轴转 70 度，向量从 v 转到 v 撇，旁列四元数数值">
+      <figcaption>图 8-1　绕世界 \(+z\) 主动转 70°。青绿是原向量 \(v\)，陶土色是 \(v'\)。右边读出 \(q\)、纯虚写法、以及转前后长度几乎一样。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>教学默认仍是<strong>主动旋转</strong>：世界坐标架钉住，转的是物体 / 向量。\(q\) 用 \((w,x,y,z)\)，标量在前。单位四元数 \(\|q\|=1\) 时，逆就是共轭：\(q^{-1}=(w,-x,-y,-z)\)。</p>
+    </div>
+
+    <h2 id="plain">白话：先塞进虚部，再左右夹一下</h2>
+    <p>把整件事缩成三句人话：</p>
+    <ul>
+      <li><strong>编码</strong>：一次纯旋转用单位 \(q\)；一根箭头用纯虚四元数（标量位 = 0）。</li>
+      <li><strong>操作</strong>：左右夹——\(q\,(\cdots)\,q^{-1}\)。像两片面包夹馅，所以常叫「三明治公式」。</li>
+      <li><strong>读出</strong>：结果虚部三元组 = 新向量。标量位会回到 0（纯旋转保「纯虚」）。</li>
+    </ul>
+    <p class="formula">一次转向作用在向量上　≈　\(v' = q\,v\,q^{-1}\)</p>
+    <p>白话：\(q\) 不只是「存姿态的四个数」，它还能当运算符——夹一下，箭头就跟着姿态走。</p>
+
+    <h2 id="pure">纯虚四元数</h2>
+    <p>三维向量和四元数之间要有一座小桥：</p>
+    <p class="formula">\(\mathbf{v}=(v_x,v_y,v_z)\;\longleftrightarrow\;\tilde{v}=(0,\,v_x,\,v_y,\,v_z)\)</p>
+    <p>白话：四个格子里，第一个（\(w\)）故意写成 0；后面三个原样抄向量。这叫<strong>纯虚四元数</strong>——没有「额外扭转角」那一格，只装方向与长度。</p>
+    <ul>
+      <li>转完再读：\(\tilde{v}'=(0,\,v'_x,\,v'_y,\,v'_z)\)，扔掉前面的 0，拿回 \(v'\)。</li>
+      <li>若 \(q\) 是单位的，\(\|\mathbf{v}'\|=\|\mathbf{v}\|\)——只改朝向，不拉长。</li>
+      <li>有的库用 \(xyzw\) 顺序；本专题教学默认 <strong>\((w,x,y,z)\)</strong>，对接别的 API 时先对一下文档。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch08_pure_imag.png" alt="左侧三维向量箭头，右侧写成纯虚四元数四个格子">
+      <figcaption>图 8-2　左：空间里的箭头。右：塞进四元数——\(w=0\)，虚部三格就是 \(v_x,v_y,v_z\)。</figcaption>
+    </figure>
+
+    <h2 id="sandwich">公式：v′ = q v q⁻¹</h2>
+    <p>设 \(q\) 为单位四元数，\(\tilde{v}=(0,\mathbf{v})\)。主动旋转写成：</p>
+    <p class="formula">\(\tilde{v}' = q\,\tilde{v}\,q^{-1},\qquad q^{-1}=\overline{q}=(w,-x,-y,-z)\)</p>
+    <p>拆成步骤（乘法是 Hamilton 积，上一篇练过）：</p>
+    <ol>
+      <li>算中间量 \(q\,\tilde{v}\)；</li>
+      <li>再右乘 \(q^{-1}\)；</li>
+      <li>取出虚部得 \(\mathbf{v}'\)。</li>
+    </ol>
+    <p>和轴角的关系（复习）：若绕单位轴 \(\hat{n}\) 转 \(\theta\)（弧度；\(\pi\) rad = 180°），则</p>
+    <p class="formula">\(q=\bigl(\cos(\theta/2),\;\hat{n}\sin(\theta/2)\bigr)\)</p>
+    <p>白话：半角进三角——转 90° 时，\(w=\cos 45°=\sqrt{2}/2\)，虚部是轴方向乘 \(\sin 45°\)。角是度时，先换弧度再算半角。</p>
+    <figure>
+      <img src="assets/figures/ch08_sandwich.png" alt="三明治公式示意：左边 q、中间纯虚向量、右边 q 逆">
+      <figcaption>图 8-3　三明治：左乘 \(q\)、右乘 \(q^{-1}\)。单位四元数时逆 = 共轭，不用解方程。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>快速心算：绕 \(+z\) 转 90°，\(q=(\sqrt{2}/2,\,0,\,0,\,\sqrt{2}/2)\)。把 \(\mathbf{e}_1=(1,0,0)\) 夹一下，应得 \((0,1,0)\)——和第 2、3 篇绕 \(z\) 转 90° 同一几何。</p>
+    </div>
+
+    <h2 id="compose">组合 = 四元数乘法</h2>
+    <p>先做旋转 \(q_1\)，再做 \(q_2\)。向量走两步：</p>
+    <p class="formula">\(\tilde{v}' = q_2\,(q_1\,\tilde{v}\,q_1^{-1})\,q_2^{-1} = (q_2 q_1)\,\tilde{v}\,(q_2 q_1)^{-1}\)</p>
+    <p>于是合成一次旋转的四元数是：</p>
+    <p class="formula">\(q = q_2\,q_1\)</p>
+    <p>白话：主动旋转时，<strong>先做的写在右边</strong>（靠近向量的那一侧）。从右往左读：「先 \(q_1\)，再 \(q_2\)」——和第 3 篇矩阵 \(R=R_2 R_1\) 完全同一侧习惯。</p>
+    <ul>
+      <li>交换一般不行：\(q_2 q_1\neq q_1 q_2\)。三维旋转不可随便换序。</li>
+      <li>单位元：\(q=(1,0,0,0)\) 表示「什么都不转」。</li>
+      <li>逆旋转：转回去用 \(q^{-1}\)（单位时即共轭）。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch08_compose.png" alt="分两步四元数旋转与一步乘法对照，并与矩阵终点重合">
+      <figcaption>图 8-4　左：先 \(q_1\)（绕 \(z\) 50°）再 \(q_2\)（绕 \(x\) 60°）。中：一步用 \(q=q_2 q_1\)；叉号是矩阵 \(R_2 R_1\) 的终点——应重合。右：书写顺序备忘。</figcaption>
+    </figure>
+
+    <h2 id="vs-mat">和矩阵乘法对照</h2>
+    <p>同一几何，两种文件格式。对照记，比死背其中一个更稳：</p>
+    <figure>
+      <img src="assets/figures/ch08_compare.png" alt="旋转矩阵与单位四元数在转点、组合、个数、逆、死锁上的对照表">
+      <figcaption>图 8-5　矩阵与四元数对照。转点、组合两侧对称；个数与「怎么取逆」不同。工程里常见：内存存 \(q\)，渲染/碰撞时换成 \(R\)。</figcaption>
+    </figure>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>维度</th>
+            <th>旋转矩阵</th>
+            <th>单位四元数</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>转一个点</td>
+            <td>\(v'=R v\)</td>
+            <td>\(\tilde{v}'=q\,\tilde{v}\,q^{-1}\)</td>
+          </tr>
+          <tr>
+            <td>组合（主动）</td>
+            <td>\(R=R_2 R_1\)</td>
+            <td>\(q=q_2 q_1\)</td>
+          </tr>
+          <tr>
+            <td>个数</td>
+            <td>9（正交约束）</td>
+            <td>4（单位约束）</td>
+          </tr>
+          <tr>
+            <td>逆</td>
+            <td>\(R^\top\)</td>
+            <td>共轭 \(\overline{q}\)</td>
+          </tr>
+          <tr>
+            <td>欧拉死锁</td>
+            <td>无</td>
+            <td>无</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout note">
+      <p>数值上：由 \(q\) 可唯一（差一个整体符号）写出 \(R(q)\)，使得 \(R(q)\,v\) 与三明治公式逐点一致。脚本 <code>self_check</code> 用随机向量锁住这一点。下一篇专讲 \(q\leftrightarrow R\leftrightarrow\) 欧拉的换算与奇异区。</p>
+    </div>
+
+    <h2 id="try">交互：拧轴角，看三明治</h2>
+    <p>选一根轴、拖一个角——页面先把轴角收成单位 \(q\)，再对固定点 \(P\) 做三明治，并与矩阵 \(R(q)P\) 对照。可再开「第二次旋转」看 \(q=q_2 q_1\) 与分步是否一致。</p>
+    <div class="playground">
+      <canvas id="quat-demo" class="demo tall" width="820" height="420" aria-label="四元数转向量交互"></canvas>
+      <div class="controls">
+        <label for="axis1">第一次轴</label>
+        <select id="axis1">
+          <option value="x">绕 x</option>
+          <option value="y">绕 y</option>
+          <option value="z" selected>绕 z</option>
+        </select>
+
+        <label for="ang1">第一次转角</label>
+        <input id="ang1" type="range" min="0" max="180" step="1" value="70">
+        <output id="ang1-out" for="ang1">70°</output>
+
+        <label for="axis2">第二次轴</label>
+        <select id="axis2">
+          <option value="x" selected>绕 x</option>
+          <option value="y">绕 y</option>
+          <option value="z">绕 z</option>
+        </select>
+
+        <label for="ang2">第二次转角</label>
+        <input id="ang2" type="range" min="0" max="180" step="1" value="0">
+        <output id="ang2-out" for="ang2">0°</output>
+
+        <label for="view-mode">显示</label>
+        <select id="view-mode">
+          <option value="both" selected>向量 + 读数</option>
+          <option value="vec">只看向量</option>
+          <option value="read">偏重读数</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="reset-view">复位视角</button>
+        <button type="button" id="reset-ang">角度归零</button>
+        <button type="button" id="swap-order">对调两次顺序</button>
+      </div>
+      <p class="readout" id="quat-readout" aria-live="polite">拖动画布改视角；滑块改两次主动转角。</p>
+    </div>
+    <p>建议这样玩：</p>
+    <ul>
+      <li>第二次角先保持 0：第一次绕 \(z\) 90°，看 \(P'\) 是否接近把 \(+x\) 拧到 \(+y\) 附近（本页 \(P\) 略有偏置）。</li>
+      <li>第一次 50°、第二次绕 \(x\) 60°：读出 \(q=q_2 q_1\)，对照「分步」与「一步」终点是否重合；再与 \(R_2 R_1\) 的误差行。</li>
+      <li>点「对调两次顺序」：终点一般会变——体会乘法不可交换。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 四元数与欧拉角
+.venv\Scripts\python code\ch08_quat_rotate.py</code></pre>
+      <p>会重画 <code>ch08_pure_imag.png</code>、<code>ch08_sandwich.png</code>、<code>ch08_rotate_vec.png</code>、<code>ch08_compose.png</code>、<code>ch08_compare.png</code>，以及你的 <code>ch08_my_rotate.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch08_quat_rotate.py"><code>code/ch08_quat_rotate.py</code></a>，只改文件顶部「改这里」：旋转轴、角度、和一个点。课文对照图用固定参数，不跟这几个量走。</p>
+    <figure>
+      <img src="assets/figures/ch08_my_rotate.png" alt="改这里默认：绕 z 轴转 70 度作用于一个点">
+      <figcaption>图 8-6　改这里的默认：轴沿 \(+z\)，角 70°，点 \((1,0.2,0.1)\)。青绿 \(v\)，陶土色 \(v'\)；叉号是矩阵路径，应几乎重合。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>轴 <code>(0,0,1)</code>、角 90°、点 <code>(1,0,0)</code>。\(v'\) 应接近 <code>(0,1,0)</code>。</li>
+        <li>轴 <code>(1,0,0)</code>、角 90°、点 <code>(0,1,0)</code>。\(v'\) 应接近 <code>(0,0,1)</code>。</li>
+        <li>换一个斜轴如 <code>(1,1,0)</code>，看标题里的 <code>|v'-R v|</code>：应接近 0。</li>
+        <li>角改成 0：\(v'\) 应回到 \(v\)，\(q\) 接近 <code>(1,0,0,0)</code>。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. 为什么不能直接写「q 乘三维向量」？纯虚四元数解决了什么？</summary>
+      <p>四元数是 4 维对象，三维向量维度对不上，乘法没定义。把 \(v\) 写成 \((0,v_x,v_y,v_z)\)，就落在四元数代数里，才能做 \(q\,\tilde{v}\,q^{-1}\)。转完取出虚部即可。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 单位四元数时，q⁻¹ 怎么取？三明治公式在干什么？</summary>
+      <p>\(q^{-1}=\overline{q}=(w,-x,-y,-z)\)（共轭）。三明治 = 左乘 \(q\)、右乘逆：把编码在 \(q\) 里的旋转作用到向量上，得到主动旋转后的 \(v'\)。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 主动旋转下，先做 q₁ 再做 q₂，合成怎么写？能和 q₁ q₂ 随便换吗？</summary>
+      <p>写成 \(q=q_2 q_1\)（先做的在右边）。一般 \(q_2 q_1\neq q_1 q_2\)，不能随便换序——与矩阵 \(R_2 R_1\) 同一习惯。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 三明治结果和矩阵 R(q) v 应该有什么关系？</summary>
+      <p>对同一单位 \(q\)，两者给出同一个 \(v'\)（浮点误差内）。组合时 \(q_2 q_1\) 对应 \(R_2 R_1\)。工程里常存 \(q\)，需要时再转成 \(R\)。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 绕 +z 转 90° 的 q 是什么？它把 (1,0,0) 转到哪里？</summary>
+      <p>\(q=(\sqrt{2}/2,\,0,\,0,\,\sqrt{2}/2)\)。夹一下后 \((1,0,0)\to(0,1,0)\)，与右手系绕 \(z\) 主动转 90° 一致。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>下一篇把三条路接通：欧拉角 ↔ 四元数 ↔ 旋转矩阵。你会拿到常用换算配方，并看到俯仰 ±90° 附近欧拉会「炸」——工程里为什么常「内存存四元数、界面给人看欧拉」。</p>
+    <p><a href="09-conversions.html">第 9 篇 · 互转：欧拉 ↔ 四元数 ↔ 矩阵</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="07-quaternion.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="09-conversions.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+
+      var canvas = document.getElementById("quat-demo");
+      var axis1El = document.getElementById("axis1");
+      var ang1El = document.getElementById("ang1");
+      var ang1Out = document.getElementById("ang1-out");
+      var axis2El = document.getElementById("axis2");
+      var ang2El = document.getElementById("ang2");
+      var ang2Out = document.getElementById("ang2-out");
+      var modeEl = document.getElementById("view-mode");
+      var readout = document.getElementById("quat-readout");
+      var resetViewBtn = document.getElementById("reset-view");
+      var resetAngBtn = document.getElementById("reset-ang");
+      var swapBtn = document.getElementById("swap-order");
+
+      var elev = 0.42;
+      var azim = -0.95;
+      var dragging = false;
+      var lastX = 0;
+      var lastY = 0;
+
+      var P0 = { x: 1.0, y: 0.2, z: 0.15 };
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 420;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function axisVec(name) {
+        if (name === "x") return { x: 1, y: 0, z: 0 };
+        if (name === "y") return { x: 0, y: 1, z: 0 };
+        return { x: 0, y: 0, z: 1 };
+      }
+
+      function qFromAxisAngle(axis, deg) {
+        var half = (deg * Math.PI / 180) * 0.5;
+        var s = Math.sin(half);
+        return {
+          w: Math.cos(half),
+          x: axis.x * s,
+          y: axis.y * s,
+          z: axis.z * s
+        };
+      }
+
+      function qMul(a, b) {
+        return {
+          w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+          x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+          y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+          z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w
+        };
+      }
+
+      function qConj(q) {
+        return { w: q.w, x: -q.x, y: -q.y, z: -q.z };
+      }
+
+      function qRotate(q, p) {
+        var v = { w: 0, x: p.x, y: p.y, z: p.z };
+        var out = qMul(qMul(q, v), qConj(q));
+        return { x: out.x, y: out.y, z: out.z };
+      }
+
+      function qToMatrix(q) {
+        var w = q.w, x = q.x, y = q.y, z = q.z;
+        return [
+          [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+          [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+          [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]
+        ];
+      }
+
+      function applyMat(R, p) {
+        return {
+          x: R[0][0] * p.x + R[0][1] * p.y + R[0][2] * p.z,
+          y: R[1][0] * p.x + R[1][1] * p.y + R[1][2] * p.z,
+          z: R[2][0] * p.x + R[2][1] * p.y + R[2][2] * p.z
+        };
+      }
+
+      function norm3(p) {
+        return Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
+      }
+
+      function fmtQ(q) {
+        function r(t) { return (Math.abs(t) < 1e-10 ? 0 : t).toFixed(3); }
+        return "(" + r(q.w) + ", " + r(q.x) + ", " + r(q.y) + ", " + r(q.z) + ")";
+      }
+
+      function fmtP(p) {
+        function r(t) { return (Math.abs(t) < 1e-10 ? 0 : t).toFixed(3); }
+        return "(" + r(p.x) + ", " + r(p.y) + ", " + r(p.z) + ")";
+      }
+
+      function project(p, W, H) {
+        var ce = Math.cos(elev), se = Math.sin(elev);
+        var ca = Math.cos(azim), sa = Math.sin(azim);
+        var x1 = p.x * ca + p.z * sa;
+        var y1 = p.y;
+        var z1 = -p.x * sa + p.z * ca;
+        var x2 = x1;
+        var y2 = y1 * ce - z1 * se;
+        var z2 = y1 * se + z1 * ce;
+        var scale = Math.min(W, H) * 0.28;
+        var depth = 2.8;
+        var f = scale * (depth / (depth - z2));
+        return {
+          x: W * 0.36 + x2 * f,
+          y: H * 0.52 - y2 * f,
+          z: z2,
+          f: f
+        };
+      }
+
+      function drawArrow(ctx, a, b, color, lw) {
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        var ang = Math.atan2(b.y - a.y, b.x - a.x);
+        var len = 9;
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - len * Math.cos(ang - 0.4), b.y - len * Math.sin(ang - 0.4));
+        ctx.lineTo(b.x - len * Math.cos(ang + 0.4), b.y - len * Math.sin(ang + 0.4));
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function draw() {
+        var surf = surface(canvas);
+        var ctx = surf.ctx;
+        var W = surf.width;
+        var H = surf.height;
+        var mode = modeEl.value;
+
+        var a1 = parseFloat(ang1El.value);
+        var a2 = parseFloat(ang2El.value);
+        ang1Out.textContent = a1 + "°";
+        ang2Out.textContent = a2 + "°";
+
+        var q1 = qFromAxisAngle(axisVec(axis1El.value), a1);
+        var q2 = qFromAxisAngle(axisVec(axis2El.value), a2);
+        var q = qMul(q2, q1);
+        var p1 = qRotate(q1, P0);
+        var pStep = qRotate(q2, p1);
+        var pOnce = qRotate(q, P0);
+        var R = qToMatrix(q);
+        var pMat = applyMat(R, P0);
+        var err = Math.sqrt(
+          (pOnce.x - pMat.x) * (pOnce.x - pMat.x) +
+          (pOnce.y - pMat.y) * (pOnce.y - pMat.y) +
+          (pOnce.z - pMat.z) * (pOnce.z - pMat.z)
+        );
+        var stepErr = Math.sqrt(
+          (pStep.x - pOnce.x) * (pStep.x - pOnce.x) +
+          (pStep.y - pOnce.y) * (pStep.y - pOnce.y) +
+          (pStep.z - pOnce.z) * (pStep.z - pOnce.z)
+        );
+
+        var O = { x: 0, y: 0, z: 0 };
+        var axes = [
+          { p: { x: 1.1, y: 0, z: 0 }, c: WAVE, lab: "x" },
+          { p: { x: 0, y: 1.1, z: 0 }, c: TEAL, lab: "y" },
+          { p: { x: 0, y: 0, z: 1.1 }, c: INK, lab: "z" }
+        ];
+
+        if (mode !== "read") {
+          var i;
+          for (i = 0; i < axes.length; i++) {
+            var A = project(O, W, H);
+            var B = project(axes[i].p, W, H);
+            drawArrow(ctx, A, B, axes[i].c, 1.4);
+            ctx.fillStyle = axes[i].c;
+            ctx.font = "12px sans-serif";
+            ctx.globalAlpha = 0.7;
+            ctx.fillText(axes[i].lab, B.x + 4, B.y - 4);
+            ctx.globalAlpha = 1;
+          }
+          var o = project(O, W, H);
+          var pv = project(P0, W, H);
+          var pp = project(pOnce, W, H);
+          drawArrow(ctx, o, pv, TEAL, 2.4);
+          drawArrow(ctx, o, pp, WAVE, 2.6);
+          ctx.fillStyle = TEAL;
+          ctx.font = "bold 13px sans-serif";
+          ctx.fillText("P", pv.x + 6, pv.y - 6);
+          ctx.fillStyle = WAVE;
+          ctx.fillText("P'", pp.x + 6, pp.y - 6);
+          if (a2 > 0.5) {
+            var pm = project(p1, W, H);
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = MUTED;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(pv.x, pv.y);
+            ctx.lineTo(pm.x, pm.y);
+            ctx.lineTo(pp.x, pp.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = MUTED;
+            ctx.font = "11px sans-serif";
+            ctx.fillText("经 q1", pm.x + 4, pm.y - 4);
+          }
+        }
+
+        // 右侧读数
+        var panelX = W * 0.62;
+        if (mode !== "vec") {
+          (function () {
+            var x = panelX - 8, y = 16, w = W - panelX - 8, h = H - 32, r = 8;
+            ctx.fillStyle = "#fff8ef";
+            ctx.strokeStyle = "#e6dccb";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + w, y, x + w, y + h, r);
+            ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r);
+            ctx.arcTo(x, y, x + w, y, r);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          })();
+          ctx.fillStyle = INK;
+          ctx.font = "12px sans-serif";
+          var lines = [
+            "主动 · (w,x,y,z)",
+            "q1 = " + fmtQ(q1),
+            "q2 = " + fmtQ(q2),
+            "q = q2 q1 = " + fmtQ(q),
+            "|q| ≈ " + Math.sqrt(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z).toFixed(4),
+            "P  = " + fmtP(P0),
+            "P' = " + fmtP(pOnce),
+            "|P|=" + norm3(P0).toFixed(3) + "  |P'|=" + norm3(pOnce).toFixed(3),
+            "|P'_quat - R P| ≈ " + err.toExponential(1),
+            "|分步 - 一步| ≈ " + stepErr.toExponential(1)
+          ];
+          var y = 36;
+          for (i = 0; i < lines.length; i++) {
+            ctx.fillStyle = i === 0 ? WAVE : INK;
+            ctx.fillText(lines[i], panelX + 4, y);
+            y += 18;
+          }
+        }
+
+        readout.textContent =
+          "先绕 " + axis1El.value + " 转 " + a1 + "°，再绕 " + axis2El.value + " 转 " + a2 +
+          "° → q=q2 q1。P'=" + fmtP(pOnce) + "；与矩阵差 ≈ " + err.toExponential(1) + "。";
+      }
+
+      function bindDrag() {
+        canvas.addEventListener("pointerdown", function (e) {
+          dragging = true;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          canvas.setPointerCapture(e.pointerId);
+        });
+        canvas.addEventListener("pointermove", function (e) {
+          if (!dragging) return;
+          var dx = e.clientX - lastX;
+          var dy = e.clientY - lastY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          azim += dx * 0.01;
+          elev += dy * 0.01;
+          elev = Math.max(-1.2, Math.min(1.2, elev));
+          draw();
+        });
+        canvas.addEventListener("pointerup", function () { dragging = false; });
+        canvas.addEventListener("pointercancel", function () { dragging = false; });
+      }
+
+      [axis1El, ang1El, axis2El, ang2El, modeEl].forEach(function (el) {
+        el.addEventListener("input", draw);
+        el.addEventListener("change", draw);
+      });
+      resetViewBtn.addEventListener("click", function () {
+        elev = 0.42;
+        azim = -0.95;
+        draw();
+      });
+      resetAngBtn.addEventListener("click", function () {
+        ang1El.value = "0";
+        ang2El.value = "0";
+        draw();
+      });
+      swapBtn.addEventListener("click", function () {
+        var ax = axis1El.value;
+        var ag = ang1El.value;
+        axis1El.value = axis2El.value;
+        ang1El.value = ang2El.value;
+        axis2El.value = ax;
+        ang2El.value = ag;
+        draw();
+      });
+
+      bindDrag();
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

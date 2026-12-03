@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 2 篇 · 三维：轴、右手定则、转一个点</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        四元数 · 欧拉角
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="01-2d-angle.html">第 1 篇</a>
+        <a href="02-3d-axes.html" aria-current="page">第 2 篇</a>
+        <a href="03-rotation-matrix.html">第 3 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 2 篇 · 三维怎么转 · 约 50 分钟</p>
+    <h1>三维：轴、右手定则、转一个点</h1>
+    <p class="lede">平面上一个角就够了。到了三维，还得先说清「绕哪根轴」。这一篇钉死右手坐标系、正转方向，以及教学默认的主动旋转：坐标系不动，物体（或向量）跟着转。绕 x / y / z 各转一圈，轨迹长什么样，先用眼睛看懂。</p>
+    <div class="meta">
+      <span class="pill">先读：第 1 篇 · 二维一角</span>
+      <span class="pill">下一篇：旋转矩阵</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：同一支笔，绕不同轴翻面</a></li>
+        <li><a href="#axes">三根轴：右手坐标系</a></li>
+        <li><a href="#hand">正转方向：右手定则</a></li>
+        <li><a href="#active">主动旋转：转物体，不转坐标系</a></li>
+        <li><a href="#orbit">绕 x / y / z 各转一圈</a></li>
+        <li><a href="#formula">转一个点的小公式</a></li>
+        <li><a href="#try">交互：选轴、转点、拖视角</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：同一支笔，绕不同轴翻面</h2>
+    <p>桌上放一支笔，笔尖朝前，笔身水平。你可以用三种很不一样的方式「翻」它：</p>
+    <ul>
+      <li>像拧螺丝：绕「笔身那根线」转——笔尖几乎不动，笔杆在原地打转。</li>
+      <li>像点头：绕「左右那根线」转——笔尖抬起来或扎下去。</li>
+      <li>像摇头：绕「上下那根线」转——笔尖在水平面里画圈。</li>
+    </ul>
+    <p>三种动作都叫「转」，但绕的轴不同，结果完全不同。三维旋转必须先点名：绕哪根轴、转多少度、正方向朝哪边。上一篇二维里，轴是隐式的——垂直于纸面那一根。现在要把它画出来。</p>
+    <div class="callout note">
+      <p>生活类比：手机横竖屏，多半是绕「镜头朝外」那根轴拧了 90°；VR 抬头，多半是绕「左右」那根轴点头。同一部手机，三种拧法对应三种轨迹。</p>
+    </div>
+
+    <h2 id="axes">三根轴：右手坐标系</h2>
+    <p>本专题全文默认<strong>右手坐标系</strong>：三根互相垂直的轴，记作 \(x\)、\(y\)、\(z\)，交于原点 \(O\)。</p>
+    <p>记口诀的一种（掌心朝向自己也可以换说法，结果要对上图）：</p>
+    <ul>
+      <li>伸出右手。拇指、食指、中指尽量互相垂直。</li>
+      <li>拇指指 \(+x\)，食指指 \(+y\)，中指指 \(+z\)。</li>
+      <li>这就是「右手系」。反过来（左手）整套正负号都会拧反，后面矩阵、四元数全乱。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch02_axes.png" alt="三维右手坐标系，x 陶土色，y 青色，z 深色">
+      <figcaption>图 2-1　右手坐标系。陶土色是 \(+x\)，青绿是 \(+y\)，深墨是 \(+z\)。原点在中间。后面所有「绕某轴转」都指绕这些轴的正方向。</figcaption>
+    </figure>
+    <p>看图时先找原点，再顺着箭头读三根轴。后面交互里拖视角，轴的相对关系不变，只是你站的位置变了——别把「换角度看」误当成「物体在转」。</p>
+
+    <h2 id="hand">正转方向：右手定则</h2>
+    <p>有了轴，还要规定：角度为正时，往哪边转才算「正」。</p>
+    <p><strong>右手定则</strong>：右手握住转轴，拇指指向该轴的<strong>正方向</strong>；其余四指弯曲的方向，就是正角度的转向。</p>
+    <ul>
+      <li>绕 \(+x\) 正转：在 \(yz\) 平面里，从 \(+y\) 转向 \(+z\)。</li>
+      <li>绕 \(+y\) 正转：在 \(zx\) 平面里，从 \(+z\) 转向 \(+x\)。</li>
+      <li>绕 \(+z\) 正转：在 \(xy\) 平面里，从 \(+x\) 转向 \(+y\)（和上一篇平面逆时针对得上）。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch02_right_hand.png" alt="绕 x、y、z 三轴正转方向的弧线示意">
+      <figcaption>图 2-2　三幅对照。每幅拇指想象成指向该轴正方向；陶土色弧线带箭头，就是正角度的转法。绕 \(z\) 的那幅，看起来最像「纸面上的逆时针」。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>角度：网页滑块用<strong>度</strong>。公式里若写弧度，记住 \(\pi\) rad = 180°。脚本里 <code>np.deg2rad</code> 负责换算。</p>
+    </div>
+
+    <h2 id="active">主动旋转：转物体，不转坐标系</h2>
+    <p>同一句「绕 \(z\) 转 70°」，世上有两种读法：</p>
+    <ul>
+      <li><strong>主动旋转</strong>（本专题教学默认）：坐标系钉在墙上不动，把物体（或向量、点）转过去。</li>
+      <li><strong>被动旋转</strong>（转坐标系）：物体钉在桌上不动，把坐标架拧到新朝向。数字上往往是主动的<strong>逆</strong>（正交矩阵时就是转置）。</li>
+    </ul>
+    <p>两种说法描述的「相对关系」可以一样，但公式里的符号、矩阵左右乘顺序会拧反。所以：</p>
+    <div class="callout try">
+      <p>正文、脚本、交互一律按<strong>主动旋转</strong>写。若某段必须提被动旋转，会显式标明「这是转坐标系」，并提醒与主动互为逆。不要默认混用。</p>
+    </div>
+    <figure>
+      <img src="assets/figures/ch02_active.png" alt="坐标系不动，点 P 绕 z 转到 P 撇">
+      <figcaption>图 2-3　主动旋转示意：坐标架不动；点从青绿的 \(P\) 沿虚线弧走到陶土色的 \(P'\)。这里绕 \(z\) 转了 70°。</figcaption>
+    </figure>
+    <p>白话：你站在地面上（坐标系），手里的遥控器（点）拧了一下。地面的东西没动，动的是遥控器。</p>
+
+    <h2 id="orbit">绕 x / y / z 各转一圈</h2>
+    <p>取同一个点 \(P\)，分别绕三根轴主动转 360°。轨迹都是圆，但圆所在的平面不同：</p>
+    <ul>
+      <li>绕 \(x\)：圆躺在垂直于 \(x\) 的平面里（\(x\) 坐标不变）。</li>
+      <li>绕 \(y\)：\(y\) 坐标不变。</li>
+      <li>绕 \(z\)：\(z\) 坐标不变。</li>
+    </ul>
+    <p>转一圈回到原点位置——这是「纯旋转」该有的脾气。下一篇用矩阵写同一件事；再往后欧拉角会把三次绕轴拼起来。</p>
+    <figure>
+      <img src="assets/figures/ch02_orbit_xyz.png" alt="同一点分别绕 x、y、z 转一圈的三条轨迹">
+      <figcaption>图 2-4　同一点 \(P\) 绕 \(x\)、\(y\)、\(z\) 各转一圈。青绿是起点，陶土色曲线是轨迹。看哪根坐标几乎不动，就能判断绕的是哪根轴。</figcaption>
+    </figure>
+
+    <h2 id="formula">转一个点的小公式</h2>
+    <p>把点写成列向量 \(\mathbf{p} = (x, y, z)^\top\)。绕某轴转角 \(\theta\)（弧度）后得到 \(\mathbf{p}' = R\,\mathbf{p}\)。三个基本矩阵如下（主动、右手）。</p>
+    <p class="formula">
+      \(R_x(\theta)=\begin{pmatrix}1&0&0\\0&\cos\theta&-\sin\theta\\0&\sin\theta&\cos\theta\end{pmatrix}\)
+    </p>
+    <p>白话：\(x\) 不动；\(y\)、\(z\) 像二维里那样拧一下。\(\cos\theta\) 管「留多少原方向」，\(\sin\theta\) 管「掺多少垂直方向」。</p>
+    <p class="formula">
+      \(R_y(\theta)=\begin{pmatrix}\cos\theta&0&\sin\theta\\0&1&0\\-\sin\theta&0&\cos\theta\end{pmatrix}\)
+    </p>
+    <p>白话：\(y\) 不动。注意右上角是 \(+\sin\theta\)、左下角是 \(-\sin\theta\)——这是右手绕 \(y\) 时，\(z\) 往 \(+x\) 倒的符号，别抄成和 \(R_x\) 同一个模样。</p>
+    <p class="formula">
+      \(R_z(\theta)=\begin{pmatrix}\cos\theta&-\sin\theta&0\\\sin\theta&\cos\theta&0\\0&0&1\end{pmatrix}\)
+    </p>
+    <p>白话：\(z\) 不动；\(xy\) 平面上就是上一篇那个 2×2 旋转。正角：\((1,0,0)\) 走向 \((0,1,0)\)。</p>
+    <div class="callout note">
+      <p>验算一口：绕 \(z\) 转 90°（\(\theta=\pi/2\)），\(\cos=0\)，\(\sin=1\)，所以 \((1,0,0)\to(0,1,0)\)；绕 \(x\) 转 90°，\((0,1,0)\to(0,0,1)\)；绕 \(y\) 转 90°，\((0,0,1)\to(1,0,0)\)。脚本 <code>self_check</code> 锁住这三组。</p>
+    </div>
+    <p>任意一点转完，长度不变：\(\|\mathbf{p}'\|=\|\mathbf{p}\|\)。只改朝向，不拉长、不压扁——这就是「纯旋转」。</p>
+
+    <h2 id="try">交互：选轴、转点、拖视角</h2>
+    <p>左边选绕哪根轴，拖「转角」看点沿圆轨迹走；在画布上按住拖动，只改变你的视角（ elev / azim ），不改变旋转本身。读数会给出转前、转后坐标。</p>
+    <div class="playground">
+      <canvas id="axes-demo" class="demo tall" width="820" height="420" aria-label="三维轴与点轨迹交互"></canvas>
+      <div class="controls">
+        <label for="axis-sel">旋转轴</label>
+        <select id="axis-sel">
+          <option value="x">绕 x</option>
+          <option value="y">绕 y</option>
+          <option value="z" selected>绕 z</option>
+        </select>
+
+        <label for="ang">转角 θ</label>
+        <input id="ang" type="range" min="0" max="360" step="1" value="60">
+        <output id="ang-out" for="ang">60°</output>
+
+        <label for="mode-sel">显示</label>
+        <select id="mode-sel">
+          <option value="both" selected>坐标架 + 点轨迹</option>
+          <option value="frame">只看坐标架</option>
+          <option value="path">只看点轨迹</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="reset-view">复位视角</button>
+        <button type="button" id="reset-ang">转角归零</button>
+      </div>
+      <p class="readout" id="axes-readout" aria-live="polite">拖动画布可改视角；滑块改主动转角。</p>
+    </div>
+    <p>建议这样玩：</p>
+    <ul>
+      <li>轴选 \(z\)，转角拖到 90°。起点约在 \((1, 0.25, 0.2)\)，应走到大约 \((-0.25, 1, 0.2)\) 附近——\(z\) 几乎不变。</li>
+      <li>轴改成 \(x\)，同样拖到 90°。看 \(x\) 是否几乎不动，点在 \(yz\) 里翻面。</li>
+      <li>拖动画布换视角，转角不动：确认「换角度看」≠「又转了一次」。</li>
+    </ul>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 四元数与欧拉角
+.venv\Scripts\python code\ch02_3d_axes.py</code></pre>
+      <p>会重画 <code>ch02_axes.png</code>、<code>ch02_right_hand.png</code>、<code>ch02_orbit_xyz.png</code>、<code>ch02_active.png</code>，以及你的 <code>ch02_my_rotate.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch02_3d_axes.py"><code>code/ch02_3d_axes.py</code></a>，只改文件顶部「改这里」里的轴、角度和点。课文四张对照图用固定参数，不跟这三个量走。</p>
+    <figure>
+      <img src="assets/figures/ch02_my_rotate.png" alt="改这里默认：绕 z 转 60 度的点轨迹">
+      <figcaption>图 2-5　改这里的默认：绕 \(z\) 主动转 60°，点从大约 \((1, 0.2, 0)\) 走到新位置。灰圈是整圈轨迹，陶土色是实际转过的弧。</figcaption>
+    </figure>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>设 <code>MY_AXIS = "z"</code>，<code>MY_ANGLE_DEG = 90</code>，<code>MY_POINT = (1, 0, 0)</code>。运行后 \(P'\) 应接近 \((0, 1, 0)\)。</li>
+        <li>改成 <code>MY_AXIS = "x"</code>，点 <code>(0, 1, 0)</code>，角度 90。\(P'\) 应接近 \((0, 0, 1)\)。</li>
+        <li>改成 <code>MY_AXIS = "y"</code>，点 <code>(0, 0, 1)</code>，角度 90。\(P'\) 应接近 \((1, 0, 0)\)。</li>
+        <li>角度改成 360，任意轴、任意点：\(P'\) 应回到 \(P\)。</li>
+      </ol>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. 右手坐标系怎么摆拇指、食指、中指？本专题默认用左手系吗？</summary>
+      <p>一种口诀：拇指 \(+x\)，食指 \(+y\)，中指 \(+z\)。全文默认右手系，不用左手系。左右搞反，后面所有正转方向和矩阵符号都会错。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 「绕 +z 正转」时，xy 平面上点往哪边走？右手定则怎么比划？</summary>
+      <p>拇指指向 \(+z\)（朝外/朝上，视你怎么看图），四指弯曲方向就是正转：从 \(+x\) 转向 \(+y\)，看起来像平面逆时针。所以 \((1,0,0)\) 转 90° 到 \((0,1,0)\)。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 主动旋转和被动旋转差在哪？本专题默认哪一种？</summary>
+      <p>主动：坐标系不动，转物体/向量。被动：物体不动，转坐标系；矩阵上常是主动的逆。教学默认主动。若写被动，必须标明。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 点绕 x 转一整圈，哪一个坐标分量始终不变？轨迹在什么平面上？</summary>
+      <p>\(x\) 不变。轨迹是垂直于 \(x\) 轴的圆，落在某个 \(x=常数\) 的平面里。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 绕 y 转 90°，点 (0,0,1) 走到哪里？为什么 Ry 的 sin 符号和 Rx 摆得不一样？</summary>
+      <p>走到 \((1,0,0)\)。右手拇指朝 \(+y\)，四指把 \(+z\) 弯向 \(+x\)。\(R_y\) 里出现 \(+\sin\) 与 \(-\sin\) 对调的位置，正是为了符合这一定则；抄成和 \(R_x\) 同一模板会得到左手转法。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>下一篇把本篇三个 \(R_x,R_y,R_z\) 收成「一次转向」的 3×3 旋转矩阵：九个数怎么装、列向量是什么意思、两次旋转如何相乘，以及正交加行列式为 1 的约束。</p>
+    <p><a href="03-rotation-matrix.html">第 3 篇 · 旋转矩阵：九点装一次转向</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="01-2d-angle.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="03-rotation-matrix.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GRID = "#e6dccb";
+
+      var canvas = document.getElementById("axes-demo");
+      var axisEl = document.getElementById("axis-sel");
+      var angEl = document.getElementById("ang");
+      var angOut = document.getElementById("ang-out");
+      var modeEl = document.getElementById("mode-sel");
+      var readout = document.getElementById("axes-readout");
+      var resetViewBtn = document.getElementById("reset-view");
+      var resetAngBtn = document.getElementById("reset-ang");
+
+      var elev = 0.42;
+      var azim = -0.95;
+      var dragging = false;
+      var lastX = 0;
+      var lastY = 0;
+
+      var P0 = { x: 1.0, y: 0.25, z: 0.2 };
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 420;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#fffdf8";
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function rotX(p, th) {
+        var c = Math.cos(th), s = Math.sin(th);
+        return { x: p.x, y: c * p.y - s * p.z, z: s * p.y + c * p.z };
+      }
+      function rotY(p, th) {
+        var c = Math.cos(th), s = Math.sin(th);
+        return { x: c * p.x + s * p.z, y: p.y, z: -s * p.x + c * p.z };
+      }
+      function rotZ(p, th) {
+        var c = Math.cos(th), s = Math.sin(th);
+        return { x: c * p.x - s * p.y, y: s * p.x + c * p.y, z: p.z };
+      }
+      function rotate(axis, deg, p) {
+        var th = deg * Math.PI / 180;
+        if (axis === "x") return rotX(p, th);
+        if (axis === "y") return rotY(p, th);
+        return rotZ(p, th);
+      }
+
+      function project(p, W, H) {
+        var ce = Math.cos(elev), se = Math.sin(elev);
+        var ca = Math.cos(azim), sa = Math.sin(azim);
+        var x1 = p.x * ca + p.z * sa;
+        var y1 = p.y;
+        var z1 = -p.x * sa + p.z * ca;
+        var x2 = x1;
+        var y2 = y1 * ce - z1 * se;
+        var z2 = y1 * se + z1 * ce;
+        var scale = Math.min(W, H) * 0.28;
+        var depth = 2.8;
+        var f = scale * (depth / (depth - z2));
+        return {
+          x: W * 0.5 + x2 * f,
+          y: H * 0.52 - y2 * f,
+          z: z2,
+          f: f
+        };
+      }
+
+      function drawLine(ctx, a, b, color, lw) {
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw || 2;
+        ctx.stroke();
+      }
+
+      function drawArrow(ctx, o, tip, color, label) {
+        drawLine(ctx, o, tip, color, 2.4);
+        var ang = Math.atan2(tip.y - o.y, tip.x - o.x);
+        var s = 9;
+        ctx.beginPath();
+        ctx.moveTo(tip.x, tip.y);
+        ctx.lineTo(tip.x - s * Math.cos(ang - 0.4), tip.y - s * Math.sin(ang - 0.4));
+        ctx.lineTo(tip.x - s * Math.cos(ang + 0.4), tip.y - s * Math.sin(ang + 0.4));
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        if (label) {
+          ctx.fillStyle = color;
+          ctx.font = "600 14px sans-serif";
+          ctx.fillText(label, tip.x + 6, tip.y - 4);
+        }
+      }
+
+      function draw() {
+        var axis = axisEl.value;
+        var ang = Number(angEl.value);
+        var mode = modeEl.value;
+        angOut.textContent = ang.toFixed(0) + "°";
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var W = S.width;
+        var H = S.height;
+
+        // 淡网格方框
+        var box = 1.15;
+        var corners = [];
+        var sx, sy, sz;
+        for (sx = -1; sx <= 1; sx += 2) {
+          for (sy = -1; sy <= 1; sy += 2) {
+            for (sz = -1; sz <= 1; sz += 2) {
+              corners.push(project({ x: sx * box * 0.55, y: sy * box * 0.55, z: sz * box * 0.55 }, W, H));
+            }
+          }
+        }
+
+        var origin = project({ x: 0, y: 0, z: 0 }, W, H);
+        var showFrame = mode === "both" || mode === "frame";
+        var showPath = mode === "both" || mode === "path";
+
+        if (showFrame) {
+          var ax = project({ x: 1.15, y: 0, z: 0 }, W, H);
+          var ay = project({ x: 0, y: 1.15, z: 0 }, W, H);
+          var az = project({ x: 0, y: 0, z: 1.15 }, W, H);
+          drawArrow(ctx, origin, ax, WAVE, "x");
+          drawArrow(ctx, origin, ay, TEAL, "y");
+          drawArrow(ctx, origin, az, INK, "z");
+          ctx.fillStyle = INK;
+          ctx.beginPath();
+          ctx.arc(origin.x, origin.y, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        var p1 = rotate(axis, ang, P0);
+        if (showPath) {
+          var i, q, pq, n = 72;
+          ctx.beginPath();
+          for (i = 0; i <= n; i++) {
+            q = rotate(axis, (360 * i) / n, P0);
+            pq = project(q, W, H);
+            if (i === 0) ctx.moveTo(pq.x, pq.y);
+            else ctx.lineTo(pq.x, pq.y);
+          }
+          ctx.strokeStyle = GRID;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          var steps = Math.max(1, Math.round(ang));
+          ctx.beginPath();
+          for (i = 0; i <= steps; i++) {
+            q = rotate(axis, (ang * i) / steps, P0);
+            pq = project(q, W, H);
+            if (i === 0) ctx.moveTo(pq.x, pq.y);
+            else ctx.lineTo(pq.x, pq.y);
+          }
+          ctx.strokeStyle = WAVE;
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+
+          var s0 = project(P0, W, H);
+          var s1 = project(p1, W, H);
+          ctx.fillStyle = TEAL;
+          ctx.beginPath();
+          ctx.arc(s0.x, s0.y, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = WAVE;
+          ctx.beginPath();
+          ctx.arc(s1.x, s1.y, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = TEAL;
+          ctx.font = "12px sans-serif";
+          ctx.fillText("P", s0.x + 8, s0.y - 6);
+          ctx.fillStyle = WAVE;
+          ctx.fillText("P′", s1.x + 8, s1.y - 6);
+
+          // 从原点到点的向量
+          drawLine(ctx, origin, s0, "rgba(14,107,102,0.35)", 1.2);
+          drawLine(ctx, origin, s1, "rgba(194,77,40,0.45)", 1.2);
+        }
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.fillText("主动旋转 · 绕 " + axis + " · " + ang.toFixed(0) + "°", 14, 24);
+        ctx.font = "12px sans-serif";
+        ctx.fillStyle = MUTED;
+        ctx.fillText("拖动画布改视角（不改变旋转）", 14, 44);
+
+        function fmt(p) {
+          return "(" + p.x.toFixed(3) + ", " + p.y.toFixed(3) + ", " + p.z.toFixed(3) + ")";
+        }
+        readout.textContent =
+          "轴 " + axis + "，主动转角 " + ang.toFixed(0) + "°。" +
+          "P = " + fmt(P0) + " → P′ = " + fmt(p1) + "。" +
+          "视角 elev≈" + (elev * 180 / Math.PI).toFixed(0) +
+          "°，azim≈" + (azim * 180 / Math.PI).toFixed(0) + "°。";
+      }
+
+      function onPointerDown(e) {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      }
+      function onPointerMove(e) {
+        if (!dragging) return;
+        var dx = e.clientX - lastX;
+        var dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        azim += dx * 0.01;
+        elev += dy * 0.01;
+        elev = Math.max(-1.2, Math.min(1.2, elev));
+        draw();
+      }
+      function onPointerUp(e) {
+        dragging = false;
+        try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      }
+
+      axisEl.addEventListener("change", draw);
+      angEl.addEventListener("input", draw);
+      modeEl.addEventListener("change", draw);
+      resetViewBtn.addEventListener("click", function () {
+        elev = 0.42;
+        azim = -0.95;
+        draw();
+      });
+      resetAngBtn.addEventListener("click", function () {
+        angEl.value = "0";
+        draw();
+      });
+      canvas.addEventListener("pointerdown", onPointerDown);
+      canvas.addEventListener("pointermove", onPointerMove);
+      canvas.addEventListener("pointerup", onPointerUp);
+      canvas.addEventListener("pointercancel", onPointerUp);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>
