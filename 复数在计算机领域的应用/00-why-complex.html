@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 0 篇 · 为什么计算机要碰复数</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        复数 · 计算机里的用处
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="index.html">上一篇</a>
+        <a href="00-why-complex.html" aria-current="page">第 0 篇</a>
+        <a href="01-complex-plane.html">第 1 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 0 篇 · 先建立感觉 · 约 40 分钟</p>
+    <h1>为什么计算机要碰复数</h1>
+    <p class="lede">旋转一张图、表示一串正弦、读频谱上某一格——三件看起来不挨边的事，底下常共用同一种「盒子」：一个数里同时装着两个量。这一篇几乎不推公式。先把动机钉牢：计算机为什么愿意碰这个听起来怪的东西。</p>
+    <div class="meta">
+      <span class="pill">先读：会打开网页就行</span>
+      <span class="pill">下一篇：复平面，横实纵虚</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#doors">现象：三个入口</a></li>
+        <li><a href="#plain">白话：一个数装两个量</a></li>
+        <li><a href="#why-box">为什么不直接用两个实数？</a></li>
+        <li><a href="#roads">先认三条路的门牌</a></li>
+        <li><a href="#try">交互：拧大小与朝向</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="doors">现象：三个入口</h2>
+    <p>先想三件特别常见的事。你不需要会写信号处理，也不用会线性代数。只要见过「图片转一下」、听过「正弦波」、或者打开过音乐软件里的频谱条，就够。</p>
+    <ul>
+      <li><strong>旋转。</strong>平面上一个点、一张贴纸、一个图标，绕原点转 30°。你要同时记住：它离原点多远，以及它现在朝哪。只记一个「x」不够，只记一个「y」也不够。</li>
+      <li><strong>振荡。</strong>一条正弦在抖：\(A\sin(\omega t + \varphi)\)。口语里就是「抖得多猛」和「从哪一步开始抖」。振幅 \(A\) 与相位 \(\varphi\)——又是一对量，绑在同一条波上。</li>
+      <li><strong>频谱。</strong>把一段声音拆成「各个频率各有多强」。你常看到一排竖条（幅度）。工程里每一格其实还藏着<strong>相位</strong>：这一频率成分相对别处超前还是落后。竖条只画了一半故事。</li>
+    </ul>
+    <p>三件事表面上不同：几何、波形、频谱格子。底下问的是同一句话——<strong>怎样同时管住「大小」和「朝向（或起步早晚）」？</strong></p>
+    <figure>
+      <img src="assets/figures/ch00_three_doors.png" alt="旋转、振荡、频谱三个需要同时记住大小与朝向的入口">
+      <figcaption>图 0-1　三个入口。左：平面箭头转一个角；中：正弦要记振幅和起步相位；右：频谱每一格除了高度（幅度）还有相位。现象不同，成对出现的信息结构很像。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>本篇还不教「怎么算复数」。先只建立感觉：计算机里经常需要<strong>成对</strong>的信息；复数就是把这对信息塞进<strong>一个</strong>代数对象里的常用办法。虚数单位写成 \(i\)（有的工程书写 \(j\)，意思一样；正文统一用 \(i\)）。</p>
+    </div>
+
+    <h2 id="plain">白话：一个数装两个量</h2>
+    <p>普通实数像一把只有刻度的尺子：能量出一个「大小」或「左右」。复数可以先想成<strong>一个小盒子</strong>：盒子里同时放着两张纸条。</p>
+    <ul>
+      <li><strong>读法 1（直角坐标）：</strong>一张写左右（实部 \(a\)），一张写上下（虚部 \(b\)）。合起来常写成 \(a + bi\)。下一篇会在平面上把这一点画出来。</li>
+      <li><strong>读法 2（极坐标直觉）：</strong>一张写「有多长」（模长），一张写「朝哪」（角度）。同一只盒子，换一副眼镜去读。</li>
+    </ul>
+    <p>关键不是「多记了一个怪符号」，而是：<strong>这两张纸条被当成一份东西来加减、来相乘。</strong>后面你会看到——尤其是乘法——整盒一起转、一起缩放，比你亲手同步改两个格子省心得多。</p>
+    <figure>
+      <img src="assets/figures/ch00_two_in_one.png" alt="两个分开的实数格子对比一个复数盒子里的两种读法">
+      <figcaption>图 0-2　左边：两个实数分开存，也能描述平面上的点，但「转一下」时你要自己保证两格一起改对。右边：一个复数盒子，同一份信息可以按「\(a,b\)」读，也可以按「大小与朝向」读。</figcaption>
+    </figure>
+    <p>用寄信类比。同一封内容，你可以拆成两张明信片分开寄——收件人还得自己配对。也可以放进一个信封：邮局按「一封」处理，里面两张纸条不会走散。复数更像<strong>信封</strong>。</p>
+    <p class="formula">一个复数 ≈ 一个盒子里的两个量（\(a,b\) 或 「大小 + 朝向」）</p>
+    <p>白话：上面这一行不是要你背公式。它只是本篇结论的一行标题：复数先当「成对信息的包装」，别一上来就被 \(i^2=-1\) 吓跑。\(i\) 是什么、平面怎么画，第 1 篇慢慢说。</p>
+
+    <h2 id="why-box">为什么不直接用两个实数？</h2>
+    <p>好问题。其实很多程序底层就是两个 <code>float</code>。那为什么还要「复数」这个类型、这套运算法则？</p>
+    <ul>
+      <li><strong>语义绑在一起。</strong>类型提醒你：这两格是一对，不是两个无关变量。读别人的频谱代码时，看到 <code>complex</code>，就知道这一格同时有幅度信息与相位信息。</li>
+      <li><strong>运算自带几何意义。</strong>后面篇章会讲：乘上一个「只转不拉」的单位复数，等于平面旋转；同频正弦收成一个箭头（相量）后，叠加常常变成箭头相加。规矩学一次，旋转、振荡、频谱三条线都能用。</li>
+      <li><strong>写法更短。</strong>一堆三角公式，用复数指数（欧拉公式那一套）常常收成几行。本专题会<strong>当工具用</strong>，不把你拖进复分析长证明。</li>
+    </ul>
+    <div class="callout try">
+      <p>和别的专题怎么分工：完整 DFT / FFT / 语谱图 → <strong>傅里叶专题</strong>；三维姿态与四元数 → <strong>四元数专题</strong>。本套只把「复数这个工具」本身讲清，并接到二维旋转、相量、以及「频谱桶为什么是复数」。</p>
+    </div>
+
+    <h2 id="roads">先认三条路的门牌</h2>
+    <p>整套笔记 9 篇（第 0–8）。第 0 篇只要求你认得门牌，不要求你会算。</p>
+    <figure>
+      <img src="assets/figures/ch00_roadmap.png" alt="认与算、转与波、接到工程三条学习主线的门牌">
+      <figcaption>图 0-3　三条主线。先会认、会算（复平面与四则、极式）；再会转、会表示波（欧拉、二维旋转、相量）；最后接到频谱读数与综合练习。本篇停在「为什么要出发」。</figcaption>
+    </figure>
+    <ol>
+      <li>第 1–3 篇：复平面上认点 → 加减乘除长什么样 → 模长与辐角；</li>
+      <li>第 4–6 篇：\(e^{i\theta}\) 当旋转按钮 → 二维旋转乘单位复数 → 正弦收成相量箭头；</li>
+      <li>第 7–8 篇：频谱格子里的复数怎么读 → 工程习惯与自己练。</li>
+    </ol>
+    <p>若你只想先搞懂「图片在平面上怎么转」，可以盯第 4–5 篇；若你做音频、只想看懂频谱相位，第 6–7 篇更关键。门牌认识了，再进细节不会迷路。</p>
+
+    <h2 id="try">交互：拧大小与朝向</h2>
+    <p>左边是平面上的一只箭头：模长 = 长短，角度 = 朝哪（逆时针为正，单位用度）。右边同步显示两种读法——直角坐标 \((a,b)\) 与「大小 + 朝向」。数字会变，但记住：它们说的是<strong>同一份信息</strong>。</p>
+    <p>先把角度拧到 0、模长拧到 1，看箭头贴着正右方，\(b\) 接近 0。再只拧角度，看 \(a,b\) 怎么换位置，而「模长」可以几乎不动。不必背公式；先感受「一拧，两种读法一起改」。</p>
+    <div class="playground">
+      <canvas id="pack-demo" class="demo stack" width="860" height="400" aria-label="拧模长与角度，对照两种读法"></canvas>
+      <div class="actions">
+        <button type="button" data-preset="1,0" id="btn-unit">单位右指</button>
+        <button type="button" data-preset="1.2,55" id="btn-sample">课文示例</button>
+        <button type="button" data-preset="1,90" id="btn-up">朝上 90°</button>
+        <button type="button" data-preset="0.7,-40" id="btn-clock">顺时针一点</button>
+      </div>
+      <div class="controls">
+        <label for="radius">模长 r（大小）</label>
+        <input id="radius" type="range" min="0.2" max="1.8" step="0.05" value="1.2">
+        <output id="radius-out" for="radius">1.20</output>
+      </div>
+      <div class="controls">
+        <label for="angle">角度 θ（°，逆时针为正）</label>
+        <input id="angle" type="range" min="-180" max="180" step="1" value="55">
+        <output id="angle-out" for="angle">55</output>
+      </div>
+      <p class="readout" id="pack-readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 复数在计算机领域的应用
+.\.venv\Scripts\python code\ch00_why_complex.py</code></pre>
+      <p>在「复数在计算机领域的应用」文件夹里运行。会重画课文图 <code>ch00_three_doors.png</code>、<code>ch00_two_in_one.png</code>、<code>ch00_roadmap.png</code>，以及你的 <code>ch00_my_two_pack.png</code>。结尾打印「自检通过」。</p>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch00_why_complex.py"><code>code/ch00_why_complex.py</code></a>，只改文件顶部「改这里」里面的数。课文三张对照图不会跟着变。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_RADIUS</code> / <code>MY_ANGLE_DEG</code> 改成和网页滑块一样的一组数，再运行。打开 <code>ch00_my_two_pack.png</code>：右边两种读法应和网页 readout 对得上（允许小数四舍五入差异）。</li>
+        <li>设 <code>MY_ANGLE_DEG = 0</code>，模长随便。箭头应贴着正右（实轴正向），虚部接近 0。</li>
+        <li>只改 <code>MY_ANGLE_DEG = 90</code>，模长保持不变。箭头应朝正上；实部接近 0，虚部接近模长。</li>
+        <li>把 <code>MY_DOOR</code> 改成 <code>"oscillate"</code> 或 <code>"spectrum"</code>，只影响图标题里的入口名，不改变数学。改完可以改回 <code>"rotate"</code>。</li>
+      </ol>
+      <p>本篇脚本故意不算「复数乘法」。它只把极坐标直觉画成箭头，并打印两种读法——好让你先信：一个盒子，两张纸条。</p>
+    </div>
+
+    <h2 id="check">自测</h2>
+    <details class="quiz">
+      <summary>1. 「一个数装两个量」是什么意思？和「往左挪 3 厘米」那种单个实数有什么不同？</summary>
+      <p>单个实数通常只回答一个问题（多长、多左、多大）。复数像一个盒子，里面同时放着成对信息，例如平面上的左右与上下，或「大小与朝向」，或正弦的振幅与相位。电脑仍可用两个 float 存，但复数把这对信息绑成一份对象来运算。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 旋转、振荡、频谱三个入口，共同点是什么？</summary>
+      <p>都经常需要同时记住「大小类」和「朝向 / 起步早晚类」信息：点离原点多远且朝哪、波有多猛且从哪起步、频率桶有多高且相位如何。复数是把这类成对信息打包的常用工具。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 既然两个实数也能存平面上的点，为什么还要复数类型？</summary>
+      <p>两个实数能存，但复数把语义绑在一起，并且乘法等运算自带「转角 + 缩放」等几何意义，写法也常更短。类型本身提醒你：这两格是一对，不是无关变量。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 同一只「盒子」的两种读法是什么？本篇要求你会互转公式吗？</summary>
+      <p>读法 1：实部 \(a\) 与虚部 \(b\)（直角坐标）。读法 2：模长与角度（极坐标直觉）。本篇不要求背互转公式，只要求感到「同一份信息，两种拆法」。互转在第 3 篇钉牢。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 本专题和傅里叶专题、四元数专题怎么分工？</summary>
+      <p>本专题讲清复数工具本身，并接到二维旋转、相量、频谱桶为何是复数。完整 DFT/FFT 线留给傅里叶专题；三维姿态与四元数留给四元数专题。不展开复分析、留数、分形长文。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>动机有了。下一篇把盒子拆开放到纸上：横轴实部、纵轴虚部，一个点就是一个复数。你会见到 \(a+bi\)、共轭，以及那句听起来凶、其实很好用的 \(i^2=-1\)。</p>
+    <p><a href="01-complex-plane.html">第 1 篇 · 复平面：横实纵虚</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="index.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="01-complex-plane.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var PAPER = "#fffdf8";
+      var PEACH = "#fde8df";
+      var TEAL_SOFT = "#e5f3f1";
+      var MUTED = "#5c564c";
+      var INK_SOFT = "#efeae2";
+      var GRID = "#e6dccb";
+
+      var canvas = document.getElementById("pack-demo");
+      var radiusEl = document.getElementById("radius");
+      var angleEl = document.getElementById("angle");
+      var radiusOut = document.getElementById("radius-out");
+      var angleOut = document.getElementById("angle-out");
+      var readout = document.getElementById("pack-readout");
+      var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-preset]"));
+
+      function deg2rad(d) { return d * Math.PI / 180; }
+
+      function fmt(n, d) {
+        var x = Number(n);
+        var s = x.toFixed(d);
+        return (x >= 0 ? "+" : "") + s;
+      }
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 400;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function roundRect(ctx, x, y, w, h, r, face, edge) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+        ctx.fillStyle = face;
+        ctx.strokeStyle = edge;
+        ctx.lineWidth = 1.5;
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      function drawPanel(ctx, x, y, w, h, face, edge, title, lines) {
+        roundRect(ctx, x, y, w, h, 10, face, edge);
+        ctx.fillStyle = edge;
+        ctx.font = "600 14px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillText(title, x + 12, y + 10);
+        ctx.fillStyle = INK;
+        ctx.font = "13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+        for (var i = 0; i < lines.length; i++) {
+          ctx.fillText(lines[i], x + 12, y + 34 + i * 18);
+        }
+      }
+
+      function drawArrow(ctx, x0, y0, x1, y1, color, lw) {
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+        var ang = Math.atan2(y1 - y0, x1 - x0);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x1 - 11 * Math.cos(ang - 0.4), y1 - 11 * Math.sin(ang - 0.4));
+        ctx.lineTo(x1 - 11 * Math.cos(ang + 0.4), y1 - 11 * Math.sin(ang + 0.4));
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+
+      function draw() {
+        var r = Number(radiusEl.value);
+        var angDeg = Number(angleEl.value);
+        radiusOut.textContent = r.toFixed(2);
+        angleOut.textContent = String(angDeg);
+
+        var ang = deg2rad(angDeg);
+        var a = r * Math.cos(ang);
+        var b = r * Math.sin(ang);
+
+        var S = surface(canvas);
+        var ctx = S.ctx;
+        var leftW = Math.floor(S.width * 0.48);
+        var margin = 14;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 15px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("示意：大小 + 朝向 → 一只箭头", leftW / 2, 18);
+        ctx.fillText("两种读法一起变", margin + leftW + (S.width - leftW) / 2, 18);
+
+        // 左：平面
+        var cx = leftW / 2;
+        var cy = S.height * 0.54;
+        var scale = Math.min(leftW, S.height) * 0.28;
+
+        ctx.strokeStyle = GRID;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(24, cy);
+        ctx.lineTo(leftW - 24, cy);
+        ctx.moveTo(cx, 40);
+        ctx.lineTo(cx, S.height - 28);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, scale * r, 0, Math.PI * 2);
+        ctx.strokeStyle = MUTED;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        var tipX = cx + scale * a;
+        var tipY = cy - scale * b;
+        drawArrow(ctx, cx, cy, tipX, tipY, WAVE, 2.4);
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = TEAL;
+        ctx.fill();
+
+        if (Math.abs(angDeg) > 0.5) {
+          ctx.beginPath();
+          var arcR = scale * Math.min(r, 0.55);
+          var start = 0;
+          var end = -ang;
+          ctx.strokeStyle = TEAL;
+          ctx.lineWidth = 1.6;
+          ctx.arc(cx, cy, Math.max(arcR, 18), start, end, angDeg < 0);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px Songti SC, STSong, Microsoft YaHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("红箭头 = 盒子在平面上的样子", leftW / 2, S.height - 16);
+
+        // 分隔线
+        ctx.strokeStyle = GRID;
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(leftW, 36);
+        ctx.lineTo(leftW, S.height - 12);
+        ctx.stroke();
+
+        var px = leftW + 18;
+        var pw = S.width - leftW - 32;
+        var ph = Math.floor((S.height - 70) / 2) - 8;
+        drawPanel(ctx, px, 42, pw, ph, PEACH, WAVE, "读法 1 · 直角坐标", [
+          "a（实部）= " + fmt(a, 3),
+          "b（虚部）= " + fmt(b, 3),
+          "可写成 a + b i"
+        ]);
+        drawPanel(ctx, px, 42 + (ph + 12), pw, ph, TEAL_SOFT, TEAL, "读法 2 · 大小与朝向", [
+          "r（模长）= " + r.toFixed(3),
+          "θ（角度）= " + angDeg + "°",
+          "逆时针为正"
+        ]);
+
+        if (Math.abs(angDeg) < 0.5 && Math.abs(r - 1) < 0.03) {
+          readout.textContent = "接近「单位右指」：模长约 1，角度约 0。实部接近 +1，虚部接近 0。这是平面上最简单的「只朝右、长度为 1」的盒子。";
+        } else {
+          readout.textContent =
+            "同一份信息的两种读法：直角 (" +
+            fmt(a, 3) +
+            ", " +
+            fmt(b, 3) +
+            ")；极式直觉 r=" +
+            r.toFixed(2) +
+            "、θ=" +
+            angDeg +
+            "°。拧任何一个滑块，两种读法一起改——因为它们说的是同一个盒子。";
+        }
+      }
+
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var parts = btn.getAttribute("data-preset").split(",");
+          radiusEl.value = parts[0];
+          angleEl.value = parts[1];
+          draw();
+        });
+      });
+      radiusEl.addEventListener("input", draw);
+      angleEl.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

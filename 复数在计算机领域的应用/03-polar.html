@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 3 篇 · 极坐标：模长和辐角</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        复数 · 计算机里的用处
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="02-arithmetic.html">第 2 篇</a>
+        <a href="03-polar.html" aria-current="page">第 3 篇</a>
+        <a href="04-euler.html">第 4 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 3 篇 · 极坐标 · 约 45 分钟</p>
+    <h1>极坐标：模长和辐角</h1>
+    <p class="lede">上一篇说乘法是「转角 + 缩放」。这一篇给每根箭头正式量出两个数：多长叫模长 \(r\)，朝哪叫辐角 \(\theta\)。你会写 \(r\angle\theta\)，会在直角坐标和极式之间来回换，并搞清「主值」和「再加 360°」为什么还是同一个点。</p>
+    <div class="meta">
+      <span class="pill">先读：第 2 篇，四则运算</span>
+      <span class="pill">下一篇：欧拉公式 \(e^{i\theta}\)</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：箭头的「多长」和「朝哪」</a></li>
+        <li><a href="#polar">白话：\(r\angle\theta\)</a></li>
+        <li><a href="#to-polar">直角 → 极式</a></li>
+        <li><a href="#to-rect">极式 → 直角</a></li>
+        <li><a href="#principal">主值与 +2π</a></li>
+        <li><a href="#try">交互：拖模长和角度</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：箭头的「多长」和「朝哪」</h2>
+    <p>第 1 篇用横、纵两个数钉住一个点：\(z = a + bi\)。这叫<strong>直角坐标</strong>（也叫笛卡尔形式）。</p>
+    <p>现在换一种问法。想象你站在原点，手里捏着那根橙色箭头：</p>
+    <ul>
+      <li>这根箭头有多长？</li>
+      <li>它相对正实轴拧了多少度？（逆时针为正）</li>
+    </ul>
+    <p>两个答案合起来，也能唯一确定同一个点。这就是<strong>极坐标</strong>：不记「往右多少、往上多少」，改记「多长、朝哪」。</p>
+    <p>生活类比：导航有时说「东偏北多少米」（直角），有时说「沿某方向走多少米」（极式）。同一条路，两种报法。</p>
+    <div class="callout note">
+      <p>上一篇乘法口诀「模长相乘、角度相加」，用的就是这对量。极坐标把口诀变成可算的公式；下一篇欧拉公式会再把它写成 \(r e^{i\theta}\)。</p>
+    </div>
+
+    <h2 id="polar">白话：\(r\angle\theta\)</h2>
+    <p>对复数 \(z = a + bi\)，定义：</p>
+    <ul>
+      <li><strong>模长</strong>（modulus / magnitude）\(r = |z|\)：箭头长度，永远 \(\ge 0\)。</li>
+      <li><strong>辐角</strong>（argument）\(\theta = \arg(z)\)：相对正实轴的方位角。本专题交互用<strong>度</strong>；公式里常写弧度，旁注对照。</li>
+    </ul>
+    <p>工程里常把极式写成：</p>
+    <p class="formula">\(z = r\angle\theta\)</p>
+    <p>人话：先报长度 \(r\)，再报角度 \(\theta\)。和直角式 \(a+bi\) 是同一点的两种身份证。</p>
+    <figure>
+      <img src="assets/figures/ch03_polar_anatomy.png" alt="复平面上标出模长 r 与辐角 θ 的箭头">
+      <figcaption>图 3-1　橙色箭头是 \(z = 2.5+1.5i\)。弧线标出从正实轴逆时针转到箭头的角 \(\theta\)；旁边写出模长 \(r=|z|\)。极式就是「这根有多长、朝哪」。</figcaption>
+    </figure>
+    <p>特例先记牢，后面换算不慌：</p>
+    <ul>
+      <li>\(3 = 3\angle 0^\circ\)（躺在正实轴）。</li>
+      <li>\(i = 1\angle 90^\circ\)（竖在正虚轴）。</li>
+      <li>\(-2 = 2\angle 180^\circ\)（指负实轴；长度仍是 2）。</li>
+      <li>\(-i = 1\angle (-90^\circ)\)（指负虚轴）。</li>
+    </ul>
+    <div class="callout try">
+      <p>口诀：<strong>直角记横纵，极式记长短朝向</strong>。看到 \(r\angle\theta\)，脑海里先画一根从原点出发、拧 \(\theta\)、拉到长度 \(r\) 的箭头。</p>
+    </div>
+
+    <h2 id="to-polar">直角 → 极式</h2>
+    <p>已知 \(a\)、\(b\)，求 \(r\) 和 \(\theta\)：</p>
+    <p class="formula">\(r = |z| = \sqrt{a^2 + b^2}\)</p>
+    <p>白话：勾股定理。直角边是实部、虚部，斜边就是模长。所以 \(|3+4i| = 5\)。</p>
+    <p class="formula">\(\theta = \operatorname{atan2}(b,\ a)\)</p>
+    <p>白话：不要用普通的 \(\arctan(b/a)\) 硬套——它分不清第二、三象限。编程里请用 <code>atan2(虚部, 实部)</code>（Python：<code>cmath.phase</code> / <code>numpy.angle</code>），它会根据 \(a\)、\(b\) 的正负把角放到正确象限。</p>
+    <p>角度单位：</p>
+    <ul>
+      <li>交互与读图：用<strong>度</strong>（更直观）。</li>
+      <li>公式与多数库内部：用<strong>弧度</strong>。换算：\(\text{度} = \text{弧度}\times 180/\pi\)。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch03_rect_to_polar.png" alt="四个方位的复数各自标出模长与辐角">
+      <figcaption>图 3-2　四个常见方位：正实轴 \(\theta=0^\circ\)，正虚轴 \(90^\circ\)，负实轴 \(\pm 180^\circ\)，第四象限角为负。同一套公式，象限不同只是 \(\operatorname{atan2}\) 给出的符号不同。</figcaption>
+    </figure>
+    <p><strong>算例。</strong> \(z = 1+i\)。</p>
+    <ul>
+      <li>\(r = \sqrt{1+1} = \sqrt{2}\)。</li>
+      <li>\(\theta = \operatorname{atan2}(1,1) = 45^\circ\)（弧度 \(\pi/4\)）。</li>
+      <li>极式：\(\sqrt{2}\angle 45^\circ\)。</li>
+    </ul>
+    <div class="callout note">
+      <p>\(z=0\) 时模长是 0，但「朝哪」没有意义——原点没有方向。程序里对 0 取辐角常给 0，那只是约定，不是几何事实。</p>
+    </div>
+
+    <h2 id="to-rect">极式 → 直角</h2>
+    <p>反过来：已知 \(r\)、\(\theta\)，拆回横纵：</p>
+    <p class="formula">\(a = r\cos\theta,\quad b = r\sin\theta\)</p>
+    <p>白话：在角度 \(\theta\) 的方向上走长度 \(r\)，投影到横轴是 \(r\cos\theta\)，投影到纵轴是 \(r\sin\theta\)。于是</p>
+    <p class="formula">\(z = r(\cos\theta + i\sin\theta)\)</p>
+    <p>（下一篇会认出右边就是 \(r e^{i\theta}\)。本篇先当三角拆分用。）</p>
+    <p>注意：公式里的 \(\theta\) 若写成 \(\cos/\sin\)，要用<strong>弧度</strong>喂给大多数数学库；你脑子里用度思考时，先换算再算，或让库的度数模式接手。</p>
+    <figure>
+      <img src="assets/figures/ch03_polar_to_rect.png" alt="从极坐标 r 与 θ 用直角三角形拆出实部虚部">
+      <figcaption>图 3-3　已知 \(r=2.5\)、\(\theta=50^\circ\)。灰色横边是实部 \(a=r\cos\theta\)，青色竖边是虚部 \(b=r\sin\theta\)，橙色斜边就是原来的箭头。</figcaption>
+    </figure>
+    <p><strong>算例。</strong> \(r=2\)，\(\theta=90^\circ\)：\(a=2\cos 90^\circ=0\)，\(b=2\sin 90^\circ=2\)，得到 \(2i\)。和「正虚轴上长度为 2」对得上。</p>
+    <p><strong>闭环验算。</strong> 任意非零 \(z\)：直角 → 极 → 再直角，应回到原 \(a\)、\(b\)（允许浮点误差）。这是检查自己有没有把象限搞反的好办法。</p>
+
+    <h2 id="principal">主值与 +2π</h2>
+    <p>转一圈是 \(360^\circ\)（弧度 \(2\pi\)）。所以：</p>
+    <p class="formula">\(\theta\) 与 \(\theta + 360^\circ\cdot k\quad(k\in\mathbb{Z})\)</p>
+    <p>描述<strong>同一条射线</strong>。平面上的点不变；写法可以差好多圈。</p>
+    <p>为了说话有个标准答案，我们挑一个区间里的代表角，叫<strong>主值</strong>（principal value）。常见约定：</p>
+    <ul>
+      <li>许多教材 / NumPy：\((-180^\circ,\ 180^\circ]\)（弧度 \((-\pi,\pi]\)）。</li>
+      <li>有的工程文档：\([0^\circ,\ 360^\circ)\)。</li>
+    </ul>
+    <p>两种约定差在「负实轴附近怎么报」：一个说 \(180^\circ\)，一个说 \(-180^\circ\) 或 \(180^\circ\)，本质同一方向。读别人代码时先看清库用哪套。</p>
+    <figure>
+      <img src="assets/figures/ch03_principal.png" alt="左侧同一箭头标注主值与加360度，右侧单位圆示意主值区间">
+      <figcaption>图 3-4　左：同一橙色箭头，既可以写主值 \(\theta\)，也可以写 \(\theta+360^\circ\)——点没动，只是多绕了一圈。右：主值把角度折进标准区间；负实轴是「切开」的地方，左右极限一个靠近 \(+180^\circ\)、一个靠近 \(-180^\circ\)。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>相位解缠（unwrap）以后会碰到：连续信号的角度若突然从 \(+179^\circ\) 跳到 \(-179^\circ\)，几何上只动了 \(2^\circ\)，主值却跳了将近一圈。处理办法是允许 \(\theta\) 走出主值区间、按时间连续累加。本篇先记住：<strong>主值是标签，不是唯一真相</strong>。</p>
+    </div>
+
+    <h2 id="try">交互：拖模长和角度</h2>
+    <p>下面画布用极式驱动：拖 \(r\)（模长）和 \(\theta\)（度）。橙色箭头会跟着转、跟着伸缩；读数区同步给出直角式 \(a+bi\)、极式 \(r\angle\theta\)，以及「主值」和「+360°」两种写法。</p>
+    <p>建议手感：① \(r=1,\ \theta=0^\circ\) 得到 1；② \(\theta=90^\circ\) 得到 \(i\)；③ \(\theta=180^\circ\) 与 \(\theta=-180^\circ\) 都在负实轴附近；④ 把 \(\theta\) 拖过 \(\pm 180^\circ\) 看主值如何折回。</p>
+    <div class="playground">
+      <canvas id="polar-demo" class="demo tall" width="820" height="440" aria-label="拖动模长和角度，观察极式与直角式互转"></canvas>
+      <div class="actions">
+        <button type="button" data-r="1" data-th="0">1∠0°</button>
+        <button type="button" data-r="1" data-th="90">i（90°）</button>
+        <button type="button" data-r="2" data-th="180">2∠180°</button>
+        <button type="button" data-r="1" data-th="-90">−i</button>
+        <button type="button" data-r="2.5" data-th="50">课文示例</button>
+        <button type="button" id="polar-reset">恢复</button>
+      </div>
+      <div class="controls">
+        <label for="polar-r">模长 r</label>
+        <input id="polar-r" type="range" min="0" max="3" step="0.05" value="2.5">
+        <output id="polar-r-out" for="polar-r">2.50</output>
+        <label for="polar-th">辐角 θ（度）</label>
+        <input id="polar-th" type="range" min="-180" max="180" step="1" value="50">
+        <output id="polar-th-out" for="polar-th">50°</output>
+      </div>
+      <p class="readout" id="polar-readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 复数在计算机领域的应用
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; .\.venv\Scripts\python.exe code\ch03_polar.py</code></pre>
+      <p>在「复数在计算机领域的应用」文件夹里运行。会重画课文图 <code>ch03_polar_anatomy.png</code>、<code>ch03_rect_to_polar.png</code>、<code>ch03_polar_to_rect.png</code>、<code>ch03_principal.png</code>，以及你的 <code>ch03_my_polar.png</code>。结尾打印「自检通过」。</p>
+      <p>若用类 Unix 环境，可写成：</p>
+      <pre class="terminal"><code>MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch03_polar.py</code></pre>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch03_polar.py"><code>code/ch03_polar.py</code></a>，只改文件顶部「改这里」里的两个量（直角坐标输入）。课文四张图仍按固定参数重画。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_A = 2.0</code>、<code>MY_B = 1.5</code> 改成 <code>0.0</code> 和 <code>2.0</code>，再运行。打开 <code>ch03_my_polar.png</code>：应接近 \(2\angle 90^\circ\)（也就是 \(2i\)）。</li>
+        <li>改成 <code>MY_A = -3.0</code>、<code>MY_B = 0.0</code>。模长 3，辐角主值约 \(180^\circ\)（或显示为 \(180^\circ\) 附近）。</li>
+        <li>改成 <code>MY_A = 1.0</code>、<code>MY_B = -1.0</code>。极式约 \(\sqrt{2}\angle (-45^\circ)\)；图上角弧应在第四象限。</li>
+      </ol>
+    </div>
+    <figure>
+      <img src="assets/figures/ch03_my_polar.png" alt="改这里参数生成的个人极坐标图">
+      <figcaption>图 3-5　脚本「改这里」生成的图。默认 \(a=2,\ b=1.5\)；你改参数后这张会变，课文图 3-1～3-4 不变。</figcaption>
+    </figure>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. \(r\angle\theta\) 里的 \(r\) 和 \(\theta\) 各表示什么？\(3\angle 0^\circ\) 对应哪个直角式？</summary>
+      <p>\(r\) 是模长（箭头长度），\(\theta\) 是辐角（相对正实轴的方位，逆时针为正）。\(3\angle 0^\circ\) 就是正实轴上的 3，直角式为 \(3+0i\)。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 为什么求辐角要用 \(\operatorname{atan2}(b,a)\)，而不是随便用 \(\arctan(b/a)\)？</summary>
+      <p>\(\arctan(b/a)\) 会丢掉象限信息：例如 \(1+i\) 与 \(-1-i\) 的 \(b/a\) 都是 1，但一个在 45°、一个在 −135°（或 225°）。\(\operatorname{atan2}\) 同时看 \(a\)、\(b\) 的符号，能落到正确象限。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 已知 \(r=2\)、\(\theta=90^\circ\)，直角坐标是什么？若改成 \(\theta=90^\circ+360^\circ\)，点会变吗？</summary>
+      <p>\(a=2\cos 90^\circ=0\)，\(b=2\sin 90^\circ=2\)，得到 \(2i\)。加上 \(360^\circ\) 仍是同一条射线，平面上的点不变；只是角度写法多绕了一圈。主值通常仍报 \(90^\circ\)。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. \(|3+4i|\) 等于多少？极式怎么写（角度用度，约数即可）？</summary>
+      <p>模长 \(\sqrt{3^2+4^2}=5\)。辐角 \(\operatorname{atan2}(4,3)\approx 53.1^\circ\)。极式约 \(5\angle 53.1^\circ\)。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>极式 \(r\angle\theta\) 会认了。下一篇把它和指数粘在一起：\(e^{i\theta}=\cos\theta+i\sin\theta\)，单位圆上转圈的那套写法——欧拉公式当工具用。</p>
+    <p><a href="04-euler.html">第 4 篇 · 欧拉公式：\(e^{i\theta}\) 就是转圈 →</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="02-arithmetic.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="04-euler.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GRID = "#e6dccb";
+      var PAPER = "#fffdf8";
+
+      var canvas = document.getElementById("polar-demo");
+      var ctx = canvas.getContext("2d");
+      var rEl = document.getElementById("polar-r");
+      var thEl = document.getElementById("polar-th");
+      var rOut = document.getElementById("polar-r-out");
+      var thOut = document.getElementById("polar-th-out");
+      var readout = document.getElementById("polar-readout");
+
+      function num(el) { return parseFloat(el.value); }
+
+      function fmt(x) {
+        return (Math.round(x * 1000) / 1000).toString();
+      }
+
+      function fmtC(re, im) {
+        var sign = im >= 0 ? "+" : "−";
+        return fmt(re) + " " + sign + " " + fmt(Math.abs(im)) + " i";
+      }
+
+      function wrapPrincipal(deg) {
+        var x = deg;
+        while (x <= -180) x += 360;
+        while (x > 180) x -= 360;
+        return x;
+      }
+
+      function drawArrow(ox, oy, x, y, color, lw) {
+        var dx = x - ox;
+        var dy = y - oy;
+        var len = Math.hypot(dx, dy);
+        if (len < 1e-6) {
+          ctx.beginPath();
+          ctx.fillStyle = color;
+          ctx.arc(ox, oy, 4, 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
+        var ux = dx / len;
+        var uy = dy / len;
+        var head = Math.min(14, len * 0.35);
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = lw;
+        ctx.lineCap = "round";
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(x - ux * head * 0.85, y - uy * head * 0.85);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - ux * head - uy * head * 0.45, y - uy * head + ux * head * 0.45);
+        ctx.lineTo(x - ux * head + uy * head * 0.45, y - uy * head - ux * head * 0.45);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function draw() {
+        var dpr = window.devicePixelRatio || 1;
+        var cssW = canvas.clientWidth;
+        var cssH = canvas.clientHeight;
+        if (cssW < 10 || cssH < 10) {
+          cssW = 820;
+          cssH = 440;
+        }
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        var r = num(rEl);
+        var thDeg = num(thEl);
+        rOut.textContent = r.toFixed(2);
+        thOut.textContent = thDeg.toFixed(0) + "°";
+
+        var thRad = thDeg * Math.PI / 180;
+        var a = r * Math.cos(thRad);
+        var b = r * Math.sin(thRad);
+        var thPrin = wrapPrincipal(thDeg);
+        var thPlus = thPrin + 360;
+
+        var lim = Math.max(3.2, r * 1.25);
+        lim = Math.min(Math.max(lim, 2.5), 4.5);
+
+        var pad = 28;
+        var W = cssW;
+        var H = cssH;
+        var cx = W / 2;
+        var cy = H / 2;
+        var scale = Math.min((W - 2 * pad) / (2 * lim), (H - 2 * pad) / (2 * lim));
+
+        function tx(x) { return cx + x * scale; }
+        function ty(y) { return cy - y * scale; }
+
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, W, H);
+
+        var g;
+        ctx.strokeStyle = GRID;
+        ctx.lineWidth = 1;
+        for (g = Math.ceil(-lim); g <= Math.floor(lim); g++) {
+          ctx.beginPath();
+          ctx.moveTo(tx(g), ty(-lim));
+          ctx.lineTo(tx(g), ty(lim));
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(tx(-lim), ty(g));
+          ctx.lineTo(tx(lim), ty(g));
+          ctx.stroke();
+        }
+
+        // 单位圆参考（若 lim 够大）
+        if (lim >= 1) {
+          ctx.beginPath();
+          ctx.strokeStyle = "#d4cbb8";
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([4, 4]);
+          ctx.arc(tx(0), ty(0), scale * 1, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(tx(-lim), ty(0));
+        ctx.lineTo(tx(lim), ty(0));
+        ctx.moveTo(tx(0), ty(-lim));
+        ctx.lineTo(tx(0), ty(lim));
+        ctx.stroke();
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("Re", tx(lim) - 22, ty(0) - 8);
+        ctx.fillText("Im", tx(0) + 8, ty(lim) + 14);
+
+        // 投影虚线
+        if (r > 1e-6) {
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = MUTED;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(tx(a), ty(0));
+          ctx.lineTo(tx(a), ty(b));
+          ctx.moveTo(tx(0), ty(b));
+          ctx.lineTo(tx(a), ty(b));
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // 角弧
+        if (r > 1e-6 && Math.abs(thDeg) > 0.5) {
+          var arcR = Math.min(0.85, r * 0.45) * scale;
+          ctx.beginPath();
+          ctx.strokeStyle = TEAL;
+          ctx.lineWidth = 2;
+          var start = 0;
+          var end = -thRad; // canvas y 向下，取负
+          ctx.arc(tx(0), ty(0), arcR, start, end, thDeg < 0);
+          ctx.stroke();
+        }
+
+        drawArrow(tx(0), ty(0), tx(a), ty(b), WAVE, 2.6);
+
+        ctx.fillStyle = WAVE;
+        ctx.font = "13px sans-serif";
+        ctx.fillText("z", tx(a) + 8, ty(b) - 8);
+
+        if (r > 1e-6) {
+          ctx.fillStyle = TEAL;
+          ctx.fillText("θ", tx(0.55 * Math.cos(thRad * 0.45)), ty(0.55 * Math.sin(thRad * 0.45)));
+        }
+
+        var lines;
+        if (r < 1e-9) {
+          lines = "z = 0　模长 0，辐角无几何意义（程序里常约定 0°）";
+        } else {
+          lines = "直角：" + fmtC(a, b);
+          lines += "　极式：" + fmt(r) + "∠" + fmt(thPrin) + "°";
+          lines += "　也可写：" + fmt(r) + "∠" + fmt(thPlus) + "°（+360°）";
+          lines += "　弧度 θ≈" + fmt(thPrin * Math.PI / 180);
+        }
+        readout.textContent = lines;
+      }
+
+      ["input", "change"].forEach(function (ev) {
+        rEl.addEventListener(ev, draw);
+        thEl.addEventListener(ev, draw);
+      });
+
+      document.querySelectorAll("[data-r]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          rEl.value = btn.getAttribute("data-r");
+          thEl.value = btn.getAttribute("data-th");
+          draw();
+        });
+      });
+
+      document.getElementById("polar-reset").addEventListener("click", function () {
+        rEl.value = "2.5";
+        thEl.value = "50";
+        draw();
+      });
+
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>复数在计算机领域的应用 · 平面上的数</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        复数 · 计算机里的用处
+      </a>
+      <nav>
+        <a href="../index.html">总目录</a>
+        <a href="index.html" aria-current="page">目录</a>
+      </nav>
+    </header>
+
+    <p class="kicker">全 9 篇 · 可以按顺序读</p>
+    <h1>复数：计算机里为什么总碰上它</h1>
+    <p class="lede">旋转一张图、表示一串正弦、读频谱上的相位——背后常是「一个数里塞了两个量」。这一套从复平面讲到欧拉公式与二维旋转，再接到相量和「DFT 桶为什么是复数」，专讲工具本身；完整傅里叶推导留给傅里叶专题。</p>
+
+    <div class="callout note">
+      <p>当前状态：第 0–8 篇都已写完，可以从第 0 篇读起。全套 9 篇，不凑 12。</p>
+    </div>
+
+    <h2>这套笔记要算清的事</h2>
+    <p>复数不是为了难倒你，而是给计算机一个<strong>同时管住大小和方向（或振幅和相位）</strong>的盒子。你会用它转平面上的点、把正弦波收成一个箭头，并看懂频谱格子里那个「又有实部又有虚部」的数在说什么。</p>
+    <ul>
+      <li><strong>复平面</strong>：横轴实部、纵轴虚部；一个点 = 一个复数。</li>
+      <li><strong>极式与欧拉</strong>：模长 × 角度；\(e^{i\theta}\) 就是单位圆上转 θ。</li>
+      <li><strong>二维旋转</strong>：乘上一个单位复数 = 转一个角（四元数专题的平面热身在这里展开）。</li>
+      <li><strong>相量</strong>：同频正弦用一个复数箭头表示，加减滤波更省事。</li>
+      <li><strong>频谱里的复数</strong>：每个频率桶同时带幅度与相位；细节算法回傅里叶专题。</li>
+    </ul>
+    <div class="callout try">
+      <p>和别的专题怎么分工：<strong>傅里叶专题</strong>负责 DFT/FFT/语谱图整条线；本专题只讲「为什么要用复数、复数怎么算」。 <strong>四元数专题</strong>负责 3D 姿态；本专题把 2D「复数乘法 = 旋转」讲透。不展开复分析、留数、分形长文。</p>
+    </div>
+
+    <h2>三条主线</h2>
+    <ol>
+      <li><strong>会认、会算</strong>（第 0–3 篇）：现象 → 复平面 → 四则 → 极式。</li>
+      <li><strong>会转、会表示波</strong>（第 4–6 篇）：欧拉公式 → 二维旋转 → 相量。</li>
+      <li><strong>接到工程</strong>（第 7–8 篇）：频谱里的复数 → 习惯坑与综合练习。</li>
+    </ol>
+
+    <h2>章节卡片</h2>
+    <div class="cards">
+      <a class="card" href="00-why-complex.html">
+        <span class="pill">第 0 篇 · 约 40 分钟 · 已写</span>
+        <h2>为什么计算机要碰复数</h2>
+        <p>旋转、振荡、频谱——三个入口现象。先立「一个数装两个量」的动机，少公式。</p>
+      </a>
+      <a class="card" href="01-complex-plane.html">
+        <span class="pill">第 1 篇 · 约 45 分钟 · 已写</span>
+        <h2>复平面：横实纵虚</h2>
+        <p>\(a+bi\) 就是平面上的点。实部、虚部、共轭；\(i^2=-1\) 白话。</p>
+      </a>
+      <a class="card" href="02-arithmetic.html">
+        <span class="pill">第 2 篇 · 约 50 分钟 · 已写</span>
+        <h2>加减乘除在平面上长什么样</h2>
+        <p>向量加减；乘法怎么拧角度、拉长度。除法 = 乘倒数。配图 + 交互。</p>
+      </a>
+      <a class="card" href="03-polar.html">
+        <span class="pill">第 3 篇 · 约 45 分钟 · 已写</span>
+        <h2>极坐标：模长和辐角</h2>
+        <p>\(r\angle\theta\)；直角 ↔ 极坐标互转。角度主值、绕圈 +2π。</p>
+      </a>
+      <a class="card" href="04-euler.html">
+        <span class="pill">第 4 篇 · 约 50 分钟 · 已写</span>
+        <h2>欧拉公式：\(e^{i\theta}\) 就是转圈</h2>
+        <p>单位圆上的点；\(\cos\theta + i\sin\theta\)。先当工具用，不证分析全文。</p>
+      </a>
+      <a class="card" href="05-2d-rotation.html">
+        <span class="pill">第 5 篇 · 约 50 分钟 · 已写</span>
+        <h2>二维旋转：乘一个单位复数</h2>
+        <p>点当作复数，乘 \(e^{i\theta}\) 就转 θ。和 2×2 矩阵对照；接四元数专题。</p>
+      </a>
+      <a class="card" href="06-phasor.html">
+        <span class="pill">第 6 篇 · 约 50 分钟 · 已写</span>
+        <h2>相量：正弦波收成一个箭头</h2>
+        <p>同频正弦 ↔ 复数。叠加、滤波时加减箭头。I/Q、复包络点到为止。</p>
+      </a>
+      <a class="card" href="07-spectrum-complex.html">
+        <span class="pill">第 7 篇 · 约 50 分钟 · 已写</span>
+        <h2>频谱里的复数：幅度与相位</h2>
+        <p>DFT 每个桶为何是复数；模长=幅度、辐角=相位。不重写整套 DFT，指向傅里叶专题。</p>
+      </a>
+      <a class="card" href="08-playground.html">
+        <span class="pill">第 8 篇 · 约 50 分钟 · 已写</span>
+        <h2>工程习惯与自己练</h2>
+        <p>共轭对称、实信号、数值精度；综合 playground 串起旋转 / 相量 / 频谱读数。</p>
+      </a>
+    </div>
+
+    <h2>建议阅读顺序</h2>
+    <ol>
+      <li>零基础按第 0–5 篇顺序读，先会转平面上的点。</li>
+      <li>做音频/信号：第 6–7 篇 + 傅里叶专题 DFT 篇。</li>
+      <li>已会四元数、只补平面旋转：第 5 篇即可。</li>
+    </ol>
+
+    <h2>整套路线与章节简介</h2>
+    <ol class="route">
+      <li id="ch00">
+        <span class="no">第 0 篇</span>
+        <span>
+          <strong><a href="00-why-complex.html">动机</a></strong>
+          <span class="goal">旋转 / 振荡 / 频谱三个现象。少公式，立问题。</span>
+        </span>
+      </li>
+      <li id="ch01">
+        <span class="no">第 1 篇</span>
+        <span>
+          <strong><a href="01-complex-plane.html">复平面</a></strong>
+          <span class="goal">\(a+bi\)；实部虚部；共轭；\(i^2=-1\)。</span>
+        </span>
+      </li>
+      <li id="ch02">
+        <span class="no">第 2 篇</span>
+        <span>
+          <strong><a href="02-arithmetic.html">四则运算</a></strong>
+          <span class="goal">加减=平移合成；乘=转角+缩放；除法。</span>
+        </span>
+      </li>
+      <li id="ch03">
+        <span class="no">第 3 篇</span>
+        <span>
+          <strong><a href="03-polar.html">极式</a></strong>
+          <span class="goal">模长、辐角；互转；主值与 +2π。</span>
+        </span>
+      </li>
+      <li id="ch04">
+        <span class="no">第 4 篇</span>
+        <span>
+          <strong><a href="04-euler.html">欧拉公式</a></strong>
+          <span class="goal">\(e^{i\theta}=\cos\theta+i\sin\theta\)；当旋转按钮用。</span>
+        </span>
+      </li>
+      <li id="ch05">
+        <span class="no">第 5 篇</span>
+        <span>
+          <strong><a href="05-2d-rotation.html">二维旋转</a></strong>
+          <span class="goal">\(z' = e^{i\theta} z\)；对照矩阵；链到四元数。</span>
+        </span>
+      </li>
+      <li id="ch06">
+        <span class="no">第 6 篇</span>
+        <span>
+          <strong><a href="06-phasor.html">相量</a></strong>
+          <span class="goal">正弦 ↔ 箭头；同频叠加；I/Q 点到。</span>
+        </span>
+      </li>
+      <li id="ch07">
+        <span class="no">第 7 篇</span>
+        <span>
+          <strong><a href="07-spectrum-complex.html">频谱中的复数</a></strong>
+          <span class="goal">桶 = 幅度+相位；不重复 DFT 教程。</span>
+        </span>
+      </li>
+      <li id="ch08">
+        <span class="no">第 8 篇</span>
+        <span>
+          <strong><a href="08-playground.html">习惯与综合</a></strong>
+          <span class="goal">共轭对称、精度；大 playground 收束。</span>
+        </span>
+      </li>
+    </ol>
+
+    <footer class="site-foot">
+      <p>第 0–8 篇都已写完。建议从第 0 篇按顺序读，或按上面「建议阅读顺序」挑着读。</p>
+    </footer>
+  </div>
+</body>
+</html>

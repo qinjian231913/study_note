@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 2 篇 · 加减乘除在平面上长什么样</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        复数 · 计算机里的用处
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="01-complex-plane.html">第 1 篇</a>
+        <a href="02-arithmetic.html" aria-current="page">第 2 篇</a>
+        <a href="03-polar.html">第 3 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 2 篇 · 四则运算 · 约 50 分钟</p>
+    <h1>加减乘除在平面上长什么样</h1>
+    <p class="lede">上一篇把复数钉成复平面上的点。这一篇问：两个点之间做加减乘除，箭头会怎么动？你会看到——加减像走路拼路径，乘法像拧角再拉长，除法就是乘上「倒数那根箭头」。</p>
+    <div class="meta">
+      <span class="pill">先读：第 1 篇，复平面</span>
+      <span class="pill">下一篇：极坐标模长与辐角</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：两个箭头怎么合成</a></li>
+        <li><a href="#add">加减：向量合成</a></li>
+        <li><a href="#mul">乘法：转角 + 缩放</a></li>
+        <li><a href="#div">除法：乘以倒数</a></li>
+        <li><a href="#try">交互：拖参数看四则</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：两个箭头怎么合成</h2>
+    <p>桌上画一张坐标纸。从原点拉出橙色箭头到点 (2, 1)，再拉出青色箭头到 (1, 2)。现在问电脑三件事：</p>
+    <ul>
+      <li>两根箭头「接在一起」走到哪？——这是<strong>加</strong>。</li>
+      <li>一根箭头把另一根「拧一下、拉长一点」，结果指哪？——这是<strong>乘</strong>。</li>
+      <li>反过来，「拧回去、缩短回去」是什么？——这是<strong>除</strong>。</li>
+    </ul>
+    <p>代数上你早就背过公式；几何上它们各自有一张很直观的图。本篇就钉这四张图。</p>
+    <div class="callout note">
+      <p>工程书里虚数单位常写成 \(j\)（怕和电流 \(i\) 撞车）。本专题正文统一写 \(i\)，意思完全一样：\(i^2 = -1\)。</p>
+    </div>
+
+    <h2 id="add">加减：向量合成</h2>
+    <p>把复数 \(z = a + bi\) 看成从原点指到 \((a,b)\) 的箭头。另一个 \(w = c + di\) 同理。</p>
+    <p class="formula">\(z + w = (a+c) + (b+d)i\)</p>
+    <p>白话：横着的数加横着的数，竖着的数加竖着的数。平面上就是<strong>向量合成</strong>——两种画法，结果同一个点：</p>
+    <ul>
+      <li><strong>首尾相接</strong>：先沿 \(z\) 走到终点，再从那里画一根和 \(w\) 一样长、一样方向的箭头，新终点就是 \(z+w\)。</li>
+      <li><strong>平行四边形</strong>：两根箭头都从原点出发，补成平行四边形，对角线就是和。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch02_add.png" alt="左侧首尾相接画 z+w，右侧平行四边形对角线为和">
+      <figcaption>图 2-1　左：先走 \(z=2+i\)，再接上 \(w=1+2i\)，落到 \(3+3i\)。右：同一对箭头拼成平行四边形，对角线仍是 \(z+w\)。</figcaption>
+    </figure>
+    <p>减法只多一步：\(z - w = z + (-w)\)。把 \(w\) 箭头翻到对面（实部、虚部都变号），再做一次加法。</p>
+    <p><strong>算例。</strong> \(z = 1+2i\)，\(w = 3+4i\)。</p>
+    <ul>
+      <li>\(z+w = 4+6i\)（右移 4、上移 6）</li>
+      <li>\(z-w = -2-2i\)（左移 2、下移 2）</li>
+    </ul>
+    <div class="callout try">
+      <p>生活类比：你在操场先走东北两步，再走西北三步——两段位移接起来，就是加法。减法相当于「把第二段反向走」。</p>
+    </div>
+
+    <h2 id="mul">乘法：转角 + 缩放</h2>
+    <p>代数公式（按分配律硬乘）是：</p>
+    <p class="formula">\((a+bi)(c+di) = (ac-bd) + (ad+bc)i\)</p>
+    <p>人话可以先记两句几何口诀（下一篇极坐标会把「为什么」讲透）：</p>
+    <ul>
+      <li><strong>模长相乘</strong>：结果箭头的长度 = 两根箭头长度的乘积。</li>
+      <li><strong>角度相加</strong>：结果箭头相对实轴的方位 = 两根箭头方位角之和。</li>
+    </ul>
+    <p>所以乘法不是「两条路接起来」，而是：拿着 \(z\) 这根箭头，按 \(w\) 告诉你的角<strong>拧一下</strong>，再按 \(w\) 的长度<strong>拉长或缩短</strong>。</p>
+    <figure>
+      <img src="assets/figures/ch02_mul.png" alt="z 与 w 相乘：结果箭头转过 w 的角并按模长相乘缩放">
+      <figcaption>图 2-2　灰色是 \(z\)，青色是 \(w=1+i\)（模长 \(\sqrt{2}\)、角 45°），橙色是积 \(z\cdot w\)。青色虚线弧标出「拧过的角」；橙色比灰色更长，因为还乘上了 \(|w|&gt;1\)。</figcaption>
+    </figure>
+    <p>两个特别好记的特例：</p>
+    <ul>
+      <li>乘实数 \(k&gt;0\)：不转，只缩放（箭头仍指同一方向）。</li>
+      <li>乘 \(i\)：长度不变，逆时针转 90°。因为 \(i\) 自己就站在虚轴正方向，方位角 90°。</li>
+    </ul>
+    <p><strong>算例。</strong> \((1+2i)(3+4i) = 3+4i+6i+8i^2 = 3+10i-8 = -5+10i\)。验一下：左边模长 \(\sqrt{5}\cdot 5=\sqrt{5}\times 5\)，右边模长 \(\sqrt{125}=5\sqrt{5}\)，对上了。</p>
+    <div class="callout note">
+      <p>「角度相加」要等第 3 篇用极坐标写漂亮。本篇先建立肌肉记忆：<strong>乘法 = 转角 + 缩放</strong>，别和加法的「首尾相接」搞混。</p>
+    </div>
+
+    <h2 id="div">除法：乘以倒数</h2>
+    <p>除法不想另记一套几何。一句话就够：</p>
+    <p class="formula">\(\dfrac{z}{w} = z \cdot \dfrac{1}{w}\quad (w\neq 0)\)</p>
+    <p>所以关键是画出倒数 \(1/w\)。代数上常用「分子分母同乘共轭」：</p>
+    <p class="formula">\(\dfrac{1}{c+di} = \dfrac{c-di}{c^2+d^2}\)</p>
+    <p>白话拆开：</p>
+    <ul>
+      <li>方向翻到<strong>共轭</strong>那一侧（虚部变号：上变下、下变上）；</li>
+      <li>长度变成原来的 \(1/|w|\)（因为分母是 \(|w|^2\)，整体模长是 \(1/|w|\)）。</li>
+    </ul>
+    <p>几何上：除以 \(w\) = 把 \(z\) 的箭头<strong>反向拧</strong> \(\arg(w)\) 那么多，再按 \(1/|w|\) 缩放。</p>
+    <figure>
+      <img src="assets/figures/ch02_div.png" alt="左侧画出 w 与其倒数，右侧 z 乘倒数得到商">
+      <figcaption>图 2-3　左：\(w=1+i\) 的倒数落到第四象限 \(0.5-0.5i\)。右：\(z/w\) 就是把 \(z\) 再对 \(1/w\) 做一次「转角+缩放」。</figcaption>
+    </figure>
+    <p><strong>算例。</strong> \((1+i)/(1-i)\)。分子分母同乘 \(1+i\)：分子 \((1+i)^2=1+2i-1=2i\)，分母 \(1+1=2\)，商正好是 \(i\)。几何上：\(1+i\) 在 45°，\(1-i\) 在 −45°，相除角度变成 90°，模长都是 \(\sqrt{2}\)，商的模长为 1——落在虚轴正方向的单位点，就是 \(i\)。</p>
+
+    <h2 id="try">交互：拖参数看四则</h2>
+    <p>下面画布里两根箭头：灰色 \(z\)、青色 \(w\)，橙色是运算结果。先切换「加 / 减 / 乘 / 除」，再拖四个滑块改实部、虚部。读数区会同步写出代数结果和（乘除时）模长、角度变化。</p>
+    <p>建议手感三连：① 加法模式拖到图 2-1 的数；② 乘法模式把 \(w\) 拖成接近 \(i\)（实部≈0、虚部≈1），看 \(z\) 是否转约 90°；③ 除法模式试 \(w\) 靠近原点——结果会飙很长（除数太小）。</p>
+    <div class="playground">
+      <canvas id="arith-demo" class="demo tall" width="820" height="420" aria-label="拖动两个复数的实部虚部，观察加减乘除在平面上的结果"></canvas>
+      <div class="actions">
+        <button type="button" data-op="add">加</button>
+        <button type="button" data-op="sub">减</button>
+        <button type="button" data-op="mul">乘</button>
+        <button type="button" data-op="div">除</button>
+        <button type="button" id="arith-reset">恢复示例</button>
+      </div>
+      <div class="controls">
+        <label for="za">z 实部 a</label>
+        <input id="za" type="range" min="-3" max="3" step="0.1" value="2">
+        <output id="za-out" for="za">2.0</output>
+        <label for="zb">z 虚部 b</label>
+        <input id="zb" type="range" min="-3" max="3" step="0.1" value="1">
+        <output id="zb-out" for="zb">1.0</output>
+        <label for="wc">w 实部 c</label>
+        <input id="wc" type="range" min="-3" max="3" step="0.1" value="1">
+        <output id="wc-out" for="wc">1.0</output>
+        <label for="wd">w 虚部 d</label>
+        <input id="wd" type="range" min="-3" max="3" step="0.1" value="2">
+        <output id="wd-out" for="wd">2.0</output>
+      </div>
+      <p class="readout" id="arith-readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 复数在计算机领域的应用
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; .\.venv\Scripts\python.exe code\ch02_arithmetic.py</code></pre>
+      <p>在「复数在计算机领域的应用」文件夹里运行。会重画课文图 <code>ch02_add.png</code>、<code>ch02_mul.png</code>、<code>ch02_div.png</code>，以及你的 <code>ch02_my_ops.png</code>。结尾打印「自检通过」。</p>
+      <p>若用类 Unix 环境，可写成：</p>
+      <pre class="terminal"><code>MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch02_arithmetic.py</code></pre>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch02_arithmetic.py"><code>code/ch02_arithmetic.py</code></a>，只改文件顶部「改这里」里的三个量。课文三张图仍按固定参数重画。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_OP = "mul"</code> 改成 <code>"add"</code>，保持 <code>MY_Z = (2.0, 1.0)</code>、<code>MY_W = (1.0, 1.5)</code>，再运行。打开 <code>ch02_my_ops.png</code>：结果应在 \(3+2.5i\) 附近，并出现平行四边形辅助虚线。</li>
+        <li>改成 <code>MY_OP = "mul"</code>，把 <code>MY_W = (0.0, 1.0)</code>（也就是乘 \(i\)）。结果应约等于把 \(z\) 逆时针转 90°。</li>
+        <li>改成 <code>MY_OP = "div"</code>，<code>MY_Z = (1.0, 1.0)</code>、<code>MY_W = (1.0, -1.0)</code>。结果应接近 \(i\)（和正文算例一致）。</li>
+      </ol>
+    </div>
+    <figure>
+      <img src="assets/figures/ch02_my_ops.png" alt="改这里参数生成的个人四则运算图">
+      <figcaption>图 2-4　脚本「改这里」生成的图。默认乘法、\(z=2+i\)、\(w=1+1.5i\)；你改参数后这张会变，课文图 2-1～2-3 不变。</figcaption>
+    </figure>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. 复数加法在平面上像什么？减法和它差在哪一步？</summary>
+      <p>加法是向量合成：首尾相接，或平行四边形对角线。减法先把减数箭头反向成 \(-w\)，再做一次加法。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 为什么说「乘 \(i\)」等于逆时针转 90°？长度变吗？</summary>
+      <p>\(i\) 的模长是 1、方位角 90°。乘法 = 角度相加 + 模长相乘，所以只转 90°、长度不变。例如 \(2\cdot i = 2i\)，从实轴正方向转到虚轴正方向。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 除以 \(w\) 为什么可以改写成「乘 \(1/w\)」？\(1/w\) 的箭头大致往哪指？</summary>
+      <p>除法定义就是乘倒数（\(w\neq 0\)）。\(1/w\) 指向共轭方向（虚部变号），长度是 \(1/|w|\)。所以除以 \(w\) = 反向拧 \(\arg(w)\)，再按 \(1/|w|\) 缩放。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. \((1+2i)+(3+4i)\) 和 \((1+2i)\cdot(3+4i)\) 结果各是什么？哪个能用「首尾相接」画出来？</summary>
+      <p>和是 \(4+6i\)，积是 \(-5+10i\)。只有加法（以及「先反向再加」的减法）用首尾相接；乘法要用转角+缩放，不能把两根箭头接成小路。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>加减乘除的平面图有了。下一篇给每根箭头正式量出「多长、朝哪」——模长与辐角，并学会直角坐标 ↔ 极坐标互转。</p>
+    <p><a href="03-polar.html">第 3 篇 · 极坐标：模长和辐角 →</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="01-complex-plane.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="03-polar.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GRID = "#e6dccb";
+      var PAPER = "#fffdf8";
+
+      var canvas = document.getElementById("arith-demo");
+      var ctx = canvas.getContext("2d");
+      var za = document.getElementById("za");
+      var zb = document.getElementById("zb");
+      var wc = document.getElementById("wc");
+      var wd = document.getElementById("wd");
+      var zaOut = document.getElementById("za-out");
+      var zbOut = document.getElementById("zb-out");
+      var wcOut = document.getElementById("wc-out");
+      var wdOut = document.getElementById("wd-out");
+      var readout = document.getElementById("arith-readout");
+      var op = "add";
+
+      function num(el) { return parseFloat(el.value); }
+
+      function fmt(x) {
+        var s = (Math.round(x * 1000) / 1000).toString();
+        return s;
+      }
+
+      function fmtC(re, im) {
+        var sign = im >= 0 ? "+" : "−";
+        return fmt(re) + " " + sign + " " + fmt(Math.abs(im)) + " i";
+      }
+
+      function mag(re, im) { return Math.hypot(re, im); }
+
+      function argDeg(re, im) {
+        return Math.atan2(im, re) * 180 / Math.PI;
+      }
+
+      function compute(a, b, c, d, mode) {
+        if (mode === "add") return { re: a + c, im: b + d, ok: true };
+        if (mode === "sub") return { re: a - c, im: b - d, ok: true };
+        if (mode === "mul") return { re: a * c - b * d, im: a * d + b * c, ok: true };
+        var den = c * c + d * d;
+        if (den < 1e-12) return { re: 0, im: 0, ok: false };
+        return { re: (a * c + b * d) / den, im: (b * c - a * d) / den, ok: true };
+      }
+
+      function drawArrow(ox, oy, x, y, color, lw) {
+        var dx = x - ox;
+        var dy = y - oy;
+        var len = Math.hypot(dx, dy);
+        if (len < 1e-6) {
+          ctx.beginPath();
+          ctx.fillStyle = color;
+          ctx.arc(ox, oy, 4, 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
+        var ux = dx / len;
+        var uy = dy / len;
+        var head = Math.min(14, len * 0.35);
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = lw;
+        ctx.lineCap = "round";
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(x - ux * head * 0.85, y - uy * head * 0.85);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - ux * head - uy * head * 0.45, y - uy * head + ux * head * 0.45);
+        ctx.lineTo(x - ux * head + uy * head * 0.45, y - uy * head - ux * head * 0.45);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function draw() {
+        var dpr = window.devicePixelRatio || 1;
+        var cssW = canvas.clientWidth;
+        var cssH = canvas.clientHeight;
+        if (cssW < 10 || cssH < 10) {
+          cssW = 820;
+          cssH = 420;
+        }
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        var a = num(za), b = num(zb), c = num(wc), d = num(wd);
+        zaOut.textContent = a.toFixed(1);
+        zbOut.textContent = b.toFixed(1);
+        wcOut.textContent = c.toFixed(1);
+        wdOut.textContent = d.toFixed(1);
+
+        var res = compute(a, b, c, d, op);
+        var lim = 3.6;
+        if (res.ok) {
+          lim = Math.max(lim, mag(a, b), mag(c, d), mag(res.re, res.im), mag(a, b) + mag(c, d) * 0.5) * 1.2;
+        } else {
+          lim = Math.max(lim, mag(a, b), mag(c, d)) * 1.2;
+        }
+        lim = Math.min(Math.max(lim, 2.5), 12);
+
+        var pad = 28;
+        var W = cssW;
+        var H = cssH;
+        var cx = W / 2;
+        var cy = H / 2;
+        var scale = Math.min((W - 2 * pad) / (2 * lim), (H - 2 * pad) / (2 * lim));
+
+        function tx(x) { return cx + x * scale; }
+        function ty(y) { return cy - y * scale; }
+
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, W, H);
+
+        // grid
+        ctx.strokeStyle = GRID;
+        ctx.lineWidth = 1;
+        var g;
+        for (g = Math.ceil(-lim); g <= Math.floor(lim); g++) {
+          ctx.beginPath();
+          ctx.moveTo(tx(g), ty(-lim));
+          ctx.lineTo(tx(g), ty(lim));
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(tx(-lim), ty(g));
+          ctx.lineTo(tx(lim), ty(g));
+          ctx.stroke();
+        }
+
+        // axes
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(tx(-lim), ty(0));
+        ctx.lineTo(tx(lim), ty(0));
+        ctx.moveTo(tx(0), ty(-lim));
+        ctx.lineTo(tx(0), ty(lim));
+        ctx.stroke();
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("Re", tx(lim) - 22, ty(0) - 8);
+        ctx.fillText("Im", tx(0) + 8, ty(lim) + 14);
+
+        // parallelogram helpers for add
+        if (op === "add" && res.ok) {
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = MUTED;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(tx(a), ty(b));
+          ctx.lineTo(tx(res.re), ty(res.im));
+          ctx.moveTo(tx(c), ty(d));
+          ctx.lineTo(tx(res.re), ty(res.im));
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        if (op === "sub" && res.ok) {
+          drawArrow(tx(0), ty(0), tx(-c), ty(-d), "#8a7f70", 1.6);
+          ctx.fillStyle = "#8a7f70";
+          ctx.font = "12px sans-serif";
+          ctx.fillText("−w", tx(-c) + 6, ty(-d) - 6);
+        }
+
+        drawArrow(tx(0), ty(0), tx(a), ty(b), MUTED, 2.0);
+        drawArrow(tx(0), ty(0), tx(c), ty(d), TEAL, 2.0);
+        if (res.ok) {
+          drawArrow(tx(0), ty(0), tx(res.re), ty(res.im), WAVE, 2.6);
+        }
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "13px sans-serif";
+        ctx.fillText("z", tx(a) + 6, ty(b) - 6);
+        ctx.fillStyle = TEAL;
+        ctx.fillText("w", tx(c) + 6, ty(d) - 6);
+        if (res.ok) {
+          ctx.fillStyle = WAVE;
+          ctx.fillText("结果", tx(res.re) + 6, ty(res.im) - 6);
+        }
+
+        var opLabel = { add: "z + w", sub: "z − w", mul: "z · w", div: "z / w" }[op];
+        var lines;
+        if (!res.ok) {
+          lines = "当前：" + opLabel + "　⚠ w 太靠近 0，除法没有定义。把 w 拖远一点。";
+        } else {
+          lines = "当前：" + opLabel + "　→　" + fmtC(res.re, res.im);
+          lines += "　|结果|≈" + fmt(mag(res.re, res.im));
+          lines += "　arg≈" + fmt(argDeg(res.re, res.im)) + "°";
+          if (op === "mul" || op === "div") {
+            var mz = mag(a, b), mw = mag(c, d);
+            lines += "　（|z|≈" + fmt(mz) + "，|w|≈" + fmt(mw);
+            if (op === "mul") lines += "，|z|·|w|≈" + fmt(mz * mw) + "）";
+            else lines += "，|z|/|w|≈" + fmt(mz / mw) + "）";
+          }
+        }
+        readout.textContent = lines;
+      }
+
+      ["input", "change"].forEach(function (ev) {
+        [za, zb, wc, wd].forEach(function (el) {
+          el.addEventListener(ev, draw);
+        });
+      });
+
+      document.querySelectorAll("[data-op]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          op = btn.getAttribute("data-op");
+          draw();
+        });
+      });
+
+      document.getElementById("arith-reset").addEventListener("click", function () {
+        op = "add";
+        za.value = "2";
+        zb.value = "1";
+        wc.value = "1";
+        wd.value = "2";
+        draw();
+      });
+
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

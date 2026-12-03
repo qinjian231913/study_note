@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 1 篇 · 复平面：横实纵虚</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        复数 · 计算机里的用处
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="00-why-complex.html">第 0 篇</a>
+        <a href="01-complex-plane.html" aria-current="page">第 1 篇</a>
+        <a href="02-arithmetic.html">第 2 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 1 篇 · 复平面 · 约 45 分钟</p>
+    <h1>复平面：横实纵虚</h1>
+    <p class="lede">上一篇说「一个数里塞两个量」。这一篇把那个盒子摊开成一张纸：横轴管实部，纵轴管虚部。你会认 \(a+bi\)、读实部虚部、找共轭，并用人话理解为什么 \(i^2=-1\)。</p>
+    <div class="meta">
+      <span class="pill">先读：第 0 篇，为什么碰复数</span>
+      <span class="pill">下一篇：加减乘除长什么样</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：两个数钉成一个点</a></li>
+        <li><a href="#form">白话：\(z = a + bi\)</a></li>
+        <li><a href="#parts">实部与虚部</a></li>
+        <li><a href="#conj">共轭：对实轴翻个面</a></li>
+        <li><a href="#i2">\(i^2=-1\) 的人话</a></li>
+        <li><a href="#try">交互：拖实部虚部看点动</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：两个数钉成一个点</h2>
+    <p>普通实数可以排在一条数轴上：−2、0、3.5……位置只有「左或右」。</p>
+    <p>现在给你两个数，比如「往右 2、往上 1.5」。它们合在一起，正好钉住平面上的一个点。计算机里，这个「两个分量绑成一个数」的东西，就叫<strong>复数</strong>。</p>
+    <p>生活类比：城市坐标（东偏多少、北偏多少）也可以写成一对数字。复平面就是把这对数字画在同一张纸上——只不过纵轴不叫「北」，叫「虚轴」。</p>
+    <div class="callout note">
+      <p>「虚」不是「假」。它只是历史名字：当年有人觉得「平方等于 −1」很怪，就叫虚数。今天在信号、旋转、频谱里，它和实数一样真实、一样可算。</p>
+    </div>
+
+    <h2 id="form">白话：\(z = a + bi\)</h2>
+    <p>一个复数通常写成：</p>
+    <p class="formula">\(z = a + bi\)</p>
+    <ul>
+      <li>\(a\)：实部（横轴读数）。</li>
+      <li>\(b\)：虚部（纵轴读数）。注意：虚部指的是 \(b\) 这个<strong>实数</strong>，不是 \(bi\) 整块。</li>
+      <li>\(i\)：虚数单位，约定 \(i^2 = -1\)（下面专节讲）。</li>
+      <li>\(z\)：整个复数的名字，像变量名。</li>
+    </ul>
+    <p>例子：\(z = 2 + 1.5i\)。到原点画一根箭头，箭头尖就落在点 \((2,\ 1.5)\)。</p>
+    <figure>
+      <img src="assets/figures/ch01_point_on_plane.png" alt="复平面上点 2+1.5i，横轴实部纵轴虚部，带投影虚线">
+      <figcaption>图 1-1　橙色箭头指向 \(z = 2 + 1.5i\)。脚下的横读数是实部 \(a\)，旁边的纵读数是虚部 \(b\)。一个复数 ↔ 平面上一个点（也可以看成从原点出发的一根箭头）。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>工程文献里虚数单位常写成 \(j\)（因为 \(i\) 留给电流）。本专题正文统一用 \(i\)；看到 \(a+bj\) 时，把它当成同一个东西即可。</p>
+    </div>
+
+    <h2 id="parts">实部与虚部</h2>
+    <p>从复数里拆出两个实数，有两个常用记号：</p>
+    <p class="formula">\(\operatorname{Re}(z) = a,\quad \operatorname{Im}(z) = b\)</p>
+    <p>人话：</p>
+    <ul>
+      <li>\(\operatorname{Re}\) = Real = 实部 = 「左右」。</li>
+      <li>\(\operatorname{Im}\) = Imaginary = 虚部 = 「上下」。</li>
+    </ul>
+    <p>纯实数是虚部为 0 的复数：\(3 = 3 + 0i\)，躺在横轴上。纯虚数是实部为 0：\(2i = 0 + 2i\)，竖在纵轴上。</p>
+    <p>虚部也可以是负数。\(z = 1.8 - 1.2i\) 表示「往右 1.8、往下 1.2」——点落在第四象限。</p>
+    <figure>
+      <img src="assets/figures/ch01_real_imag.png" alt="复数箭头及其在实轴虚轴上的投影分量">
+      <figcaption>图 1-2　橙色短箭头标实部，青色短箭头标虚部。完整的 \(z\) 是两者合起来的那根斜箭头。后面做加减，就是在动这两段投影。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>记口诀：<strong>横实纵虚</strong>。写 \(a+bi\) 时，先想「横坐标 \(a\)、纵坐标 \(b\)」，再想代数式——比死背公式牢。</p>
+    </div>
+
+    <h2 id="conj">共轭：对实轴翻个面</h2>
+    <p>把虚部变号、实部不动，得到的新复数叫 \(z\) 的<strong>共轭</strong>，记作 \(\bar{z}\) 或 \(z^*\)：</p>
+    <p class="formula">若 \(z = a + bi，则 \bar{z} = a - bi\)</p>
+    <p>几何上：以实轴为镜子，把点翻到对面。上边变成下边，下边变成上边；左右位置不变。</p>
+    <ul>
+      <li>\(2 + 1.6i\) 的共轭是 \(2 - 1.6i\)。</li>
+      <li>纯实数的共轭是自己（已经在镜子上）。</li>
+      <li>再共轭一次：\(\overline{\bar{z}} = z\)，翻两下回到原处。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch01_conjugate.png" alt="复数与其共轭关于实轴对称">
+      <figcaption>图 1-3　橙色是 \(z\)，青色是 \(\bar{z}\)。竖直虚线提醒你：两个点的横坐标相同，纵坐标一正一负——典型的轴对称。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>共轭后面会反复出场：除法要它、模长平方 \(z\bar{z}=a^2+b^2\) 要用它、实信号的频谱左右对称也和它有关。本篇先认形状，计算细节放到第 2 篇。</p>
+    </div>
+
+    <h2 id="i2">\(i^2=-1\) 的人话</h2>
+    <p>实数里找不到一个数，平方之后等于 −1。于是我们<strong>规定</strong>有一个新单位 \(i\)，满足：</p>
+    <p class="formula">\(i^2 = -1\)</p>
+    <p>先别当玄学。把它放回复平面上看：</p>
+    <ul>
+      <li>数 \(1\) 在正实轴上。</li>
+      <li>乘一次 \(i\)：转到正虚轴，变成 \(i\)。</li>
+      <li>再乘一次 \(i\)：再转 90°，到负实轴，变成 \(-1\)。</li>
+    </ul>
+    <p>所以 \(i \cdot i = -1\)。不是「开方开出怪物」，而是<strong>连续转两个直角</strong>的结果。再乘两次，绕回 \(1\)：\(i^4 = 1\)。</p>
+    <figure>
+      <img src="assets/figures/ch01_i_powers.png" alt="单位圆上 1、i、−1、−i 四点，示意每次乘 i 转 90 度">
+      <figcaption>图 1-4　从 \(1\) 出发，每乘一次 \(i\) 就逆时针跳 90°。两跳到 \(-1\)，这就是 \(i^2=-1\)；四跳回家。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>后面第 5 篇会把「乘单位复数 = 旋转」讲透。现在只要记住画面：<strong>\(i\) 是「左转 90°」按钮</strong>，按两下朝向就反了，等于乘 −1。</p>
+    </div>
+
+    <h2 id="try">交互：拖实部虚部看点动</h2>
+    <p>拖两个滑块改 \(a\)、\(b\)。画布会画出 \(z\)（橙）和 \(\bar{z}\)（青），读数区同步写出代数式、实部、虚部。</p>
+    <p>建议先试：\((2,\ 0)\) 纯实；\((0,\ 1)\) 就是 \(i\)；\((2,\ 1.5)\) 对照图 1-1；再把 \(b\) 拖成负数看共轭怎样对折。</p>
+    <div class="playground">
+      <canvas id="plane-demo" class="demo tall" width="820" height="440" aria-label="拖动实部虚部，在复平面上移动复数点"></canvas>
+      <div class="actions">
+        <button type="button" data-a="2" data-b="0">2（纯实）</button>
+        <button type="button" data-a="0" data-b="1">i</button>
+        <button type="button" data-a="2" data-b="1.5">2+1.5i</button>
+        <button type="button" data-a="1.8" data-b="-1.2">1.8−1.2i</button>
+        <button type="button" data-a="-1" data-b="0">−1</button>
+      </div>
+      <div class="controls">
+        <label for="re-a">实部 a</label>
+        <input id="re-a" type="range" min="-3" max="3" step="0.1" value="2">
+        <output id="re-out" for="re-a">2.0</output>
+      </div>
+      <div class="controls">
+        <label for="im-b">虚部 b</label>
+        <input id="im-b" type="range" min="-3" max="3" step="0.1" value="1.5">
+        <output id="im-out" for="im-b">1.5</output>
+      </div>
+      <p class="readout" id="plane-readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 复数在计算机领域的应用
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; .\.venv\Scripts\python.exe code\ch01_complex_plane.py</code></pre>
+      <p>在「复数在计算机领域的应用」文件夹里运行。会重画课文图 <code>ch01_point_on_plane.png</code>、<code>ch01_real_imag.png</code>、<code>ch01_conjugate.png</code>、<code>ch01_i_powers.png</code>，以及你的 <code>ch01_my_point.png</code>。结尾打印「自检通过」。</p>
+      <p>若用类 Unix 环境，可写成：</p>
+      <pre class="terminal"><code>MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch01_complex_plane.py</code></pre>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch01_complex_plane.py"><code>code/ch01_complex_plane.py</code></a>，只改文件顶部「改这里」里的两个量。课文四张图仍按固定参数重画。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_A = 2.0</code>、<code>MY_B = 1.5</code> 改成 <code>0.0</code> 和 <code>1.0</code>，再运行。打开 <code>ch01_my_point.png</code>：点应落在正虚轴，标签接近 \(i\)。</li>
+        <li>改成 <code>MY_A = 2.0</code>、<code>MY_B = -1.5</code>。橙色点在第四象限，青色共轭翻到第一象限。</li>
+        <li>改成 <code>MY_A = -2.0</code>、<code>MY_B = 0.0</code>。点应在负实轴上，共轭与自身重合。</li>
+      </ol>
+    </div>
+    <figure>
+      <img src="assets/figures/ch01_my_point.png" alt="改这里参数生成的个人复平面图">
+      <figcaption>图 1-5　脚本「改这里」生成的图。默认 \(a=2,\ b=1.5\)；你改参数后这张会变，课文图 1-1～1-4 不变。</figcaption>
+    </figure>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. 复平面上，横轴和纵轴分别表示什么？\(3-2i\) 落在哪个象限？</summary>
+      <p>横轴是实轴（实部），纵轴是虚轴（虚部）。\(3-2i\) 实部为正、虚部为负，落在第四象限（右下）。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. \(z = 4 + 3i\) 的实部、虚部、共轭各是什么？</summary>
+      <p>实部 \(\operatorname{Re}(z)=4\)，虚部 \(\operatorname{Im}(z)=3\)（虚部是 3，不是 \(3i\)）。共轭 \(\bar{z}=4-3i\)。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 为什么说 \(i^2=-1\) 可以理解成「转两下」？</summary>
+      <p>在复平面上，乘一次 \(i\) 相当于逆时针转 90°。从 \(1\) 转一次到 \(i\)，再转一次到 \(-1\)，所以 \(i\cdot i=-1\)。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 纯实数的共轭是什么？纯虚数 \(5i\) 的共轭呢？</summary>
+      <p>纯实数虚部为 0，共轭等于自己。\(5i=0+5i\) 的共轭是 \(0-5i=-5i\)，从正虚轴翻到负虚轴。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>点会认了。下一篇看这些点怎样加减乘除：加减像箭头拼接，乘法会拧角度、拉长度。</p>
+    <p><a href="02-arithmetic.html">第 2 篇 · 加减乘除在平面上长什么样 →</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="00-why-complex.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="02-arithmetic.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var PAPER = "#fffdf8";
+      var GRID = "#e6dccb";
+
+      var canvas = document.getElementById("plane-demo");
+      var reRange = document.getElementById("re-a");
+      var imRange = document.getElementById("im-b");
+      var reOut = document.getElementById("re-out");
+      var imOut = document.getElementById("im-out");
+      var readout = document.getElementById("plane-readout");
+      var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-a]"));
+
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          reRange.value = btn.getAttribute("data-a");
+          imRange.value = btn.getAttribute("data-b");
+          draw();
+        });
+      });
+      reRange.addEventListener("input", draw);
+      imRange.addEventListener("input", draw);
+      window.addEventListener("resize", draw);
+
+      function surface(node) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = node.clientWidth || 640;
+        var height = node.clientHeight || 440;
+        var pw = Math.round(width * dpr);
+        var ph = Math.round(height * dpr);
+        if (node.width !== pw || node.height !== ph) {
+          node.width = pw;
+          node.height = ph;
+        }
+        var ctx = node.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, width, height);
+        return { ctx: ctx, width: width, height: height };
+      }
+
+      function fmt(n) {
+        var v = Math.round(Number(n) * 10) / 10;
+        return (v === 0 ? 0 : v).toFixed(1);
+      }
+
+      function formatZ(a, b) {
+        var aa = fmt(a);
+        var bb = fmt(b);
+        var bn = Number(bb);
+        if (bn === 0) return aa;
+        if (Number(aa) === 0) {
+          if (bn === 1) return "i";
+          if (bn === -1) return "−i";
+          return (bn < 0 ? "−" : "") + Math.abs(bn).toFixed(1) + "i";
+        }
+        var sign = bn < 0 ? " − " : " + ";
+        var absB = Math.abs(bn);
+        var bPart = absB === 1 ? "i" : absB.toFixed(1) + "i";
+        return aa + sign + bPart;
+      }
+
+      function draw() {
+        var a = Number(reRange.value);
+        var b = Number(imRange.value);
+        reOut.textContent = fmt(a);
+        imOut.textContent = fmt(b);
+
+        var box = surface(canvas);
+        var ctx = box.ctx;
+        var W = box.width;
+        var H = box.height;
+        var cx = W * 0.40;
+        var cy = H * 0.52;
+        var scale = Math.min(W, H) * 0.26;
+
+        function X(x) { return cx + x * scale; }
+        function Y(y) { return cy - y * scale; }
+
+        var g;
+        ctx.strokeStyle = GRID;
+        ctx.lineWidth = 1;
+        for (g = -3; g <= 3; g++) {
+          ctx.beginPath();
+          ctx.moveTo(X(g), Y(-2.8));
+          ctx.lineTo(X(g), Y(2.8));
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(X(-3.0), Y(g));
+          ctx.lineTo(X(3.0), Y(g));
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(X(-2.9), Y(0));
+        ctx.lineTo(X(2.9), Y(0));
+        ctx.moveTo(X(0), Y(-2.6));
+        ctx.lineTo(X(0), Y(2.6));
+        ctx.stroke();
+        ctx.fillStyle = MUTED;
+        ctx.font = "13px Microsoft YaHei, sans-serif";
+        ctx.fillText("实", X(2.7), Y(0) - 8);
+        ctx.fillText("虚", X(0) + 8, Y(2.5));
+        ctx.fillText("O", X(0) - 16, Y(0) + 16);
+
+        // 投影
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(X(a), Y(0));
+        ctx.lineTo(X(a), Y(b));
+        ctx.lineTo(X(0), Y(b));
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        function arrow(x1, y1, color, width) {
+          ctx.strokeStyle = color;
+          ctx.fillStyle = color;
+          ctx.lineWidth = width;
+          ctx.beginPath();
+          ctx.moveTo(X(0), Y(0));
+          ctx.lineTo(X(x1), Y(y1));
+          ctx.stroke();
+          var len = Math.hypot(x1, y1) || 1;
+          var ux = x1 / len;
+          var uy = y1 / len;
+          var px = -uy;
+          var py = ux;
+          var ah = 0.18;
+          var aw = 0.1;
+          var bx = x1 - ux * ah;
+          var by = y1 - uy * ah;
+          ctx.beginPath();
+          ctx.moveTo(X(x1), Y(y1));
+          ctx.lineTo(X(bx + px * aw), Y(by + py * aw));
+          ctx.lineTo(X(bx - px * aw), Y(by - py * aw));
+          ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(X(x1), Y(y1), 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        arrow(a, -b, TEAL, 2.0);
+        arrow(a, b, WAVE, 2.6);
+
+        ctx.fillStyle = TEAL;
+        ctx.font = "12px Microsoft YaHei, sans-serif";
+        ctx.fillText("共轭 z̄", X(a) + 8, Y(-b) - 8);
+        ctx.fillStyle = WAVE;
+        ctx.fillText("z", X(a) + 8, Y(b) - 8);
+
+        // 右侧读数
+        var panelX = W * 0.70;
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px Microsoft YaHei, sans-serif";
+        ctx.fillText("z = " + formatZ(a, b), panelX, 40);
+        ctx.font = "12px Microsoft YaHei, sans-serif";
+        ctx.fillStyle = WAVE;
+        ctx.fillText("Re(z) = a = " + fmt(a), panelX, 72);
+        ctx.fillStyle = TEAL;
+        ctx.fillText("Im(z) = b = " + fmt(b), panelX, 96);
+        ctx.fillStyle = MUTED;
+        ctx.fillText("z̄ = " + formatZ(a, -b), panelX, 128);
+        ctx.fillStyle = INK;
+        ctx.fillText("点坐标：(" + fmt(a) + ", " + fmt(b) + ")", panelX, 160);
+        ctx.fillStyle = MUTED;
+        ctx.fillText("横实 · 纵虚", panelX, 192);
+
+        readout.textContent =
+          "z = " + formatZ(a, b) +
+          "。实部 a = " + fmt(a) +
+          "，虚部 b = " + fmt(b) +
+          "。共轭 z̄ = " + formatZ(a, -b) +
+          "（对实轴反射）。";
+      }
+
+      draw();
+    })();
+  </script>
+</body>
+</html>

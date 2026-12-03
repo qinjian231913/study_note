@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 5 篇 · 二维旋转：乘一个单位复数</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        复数 · 计算机里的用处
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="04-euler.html">第 4 篇</a>
+        <a href="05-2d-rotation.html" aria-current="page">第 5 篇</a>
+        <a href="06-phasor.html">第 6 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 5 篇 · 二维旋转 · 约 50 分钟</p>
+    <h1>二维旋转：乘一个单位复数</h1>
+    <p class="lede">上一篇把 \(e^{i\theta}\) 钉成单位圆上的点。这一篇把它当成<strong>旋转按钮</strong>：平面上的点写成复数 \(z\)，乘上 \(e^{i\theta}\)，整根箭头就绕原点转 θ——长度不变，只改朝向。再和 2×2 旋转矩阵对一眼：两种写法算的是同一件事。</p>
+    <div class="meta">
+      <span class="pill">先读：第 4 篇，欧拉公式</span>
+      <span class="pill">下一篇：相量，正弦收成箭头</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：图标转一下</a></li>
+        <li><a href="#unit">白话：乘单位复数 = 只转不缩放</a></li>
+        <li><a href="#sign">正方向：逆时针为正</a></li>
+        <li><a href="#formula">公式：\(z' = e^{i\theta} z\)</a></li>
+        <li><a href="#matrix">对照：和 2×2 矩阵是一回事</a></li>
+        <li><a href="#bridge">桥接：3D 留给四元数专题</a></li>
+        <li><a href="#try">交互：拖角、拖点看旋转</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：图标转一下</h2>
+    <p>打开地图 App，捏一下屏幕让北偏东转 30°；或者游戏里把角色精灵绕脚底转半圈。屏幕还是那张平面，每个像素到中心的距离几乎没变，只是<strong>集体拧了一个角</strong>。</p>
+    <p>电脑怎么记这件事？二维绕原点转，其实只要一个角 θ。你已经会用矩阵乘坐标；若点本来就写成复数，还有更短的写法：</p>
+    <p class="formula">\(z' = e^{i\theta}\, z\)</p>
+    <p>人话：拿着原来的箭头 \(z\)，再乘一个「长度刚好是 1、方位角是 θ」的数——结果只转角、不拉长。</p>
+    <div class="callout note">
+      <p>工程书里虚数单位常写成 \(j\)。本专题正文统一写 \(i\)，意思一样：\(i^2 = -1\)。</p>
+    </div>
+
+    <h2 id="unit">白话：乘单位复数 = 只转不缩放</h2>
+    <p>第 2 篇说过口诀：乘法 = <strong>角度相加 + 模长相乘</strong>。现在把乘数特化成单位复数：</p>
+    <p class="formula">\(e^{i\theta} = \cos\theta + i\sin\theta\)</p>
+    <p>它的模长永远是 1（落在单位圆上）。所以：</p>
+    <ul>
+      <li>\(|z'| = |e^{i\theta}|\,\cdot\,|z| = 1\cdot|z| = |z|\)——长度原封不动；</li>
+      <li>\(\arg(z') = \arg(e^{i\theta}) + \arg(z) = \theta + \arg(z)\)——方位角多拧 θ。</li>
+    </ul>
+    <p>生活类比：单位复数像「只拧旋钮、不推拉」的旋钮。普通复数乘法还会缩放；单位复数把缩放关掉，只剩旋转。</p>
+    <figure>
+      <img src="assets/figures/ch05_unit_rotate.png" alt="灰色箭头 z 乘单位复数后转到橙色 z′，青色虚线弧标出逆时针角">
+      <figcaption>图 5-1　灰色是转前的 \(z\)，青色短箭头是落在单位圆上的 \(e^{i\theta}\)，橙色是积 \(z'\)。弧上小箭头指向正方向（逆时针）；\(|z|=|z'|\)。</figcaption>
+    </figure>
+    <p>特例很好记：乘 \(i = e^{i\pi/2}\) 就是逆时针转 90°；乘 \(-1 = e^{i\pi}\) 转 180°；乘 \(-i\) 转 −90°（顺时针 90°）。</p>
+
+    <h2 id="sign">正方向：逆时针为正</h2>
+    <p>角有正有负。不说清楚，同一句「转 30°」会有人顺、有人逆，结果差一截。</p>
+    <p>本专题与四元数专题平面约定一致：</p>
+    <ul>
+      <li><strong>θ &gt; 0</strong>：逆时针（从实轴正方向往虚轴正方向拧）；</li>
+      <li><strong>θ &lt; 0</strong>：顺时针；</li>
+      <li>θ = +90°：指向 +Re 的箭头转到指向 +Im；</li>
+      <li>θ = −90°：指向 +Re 的箭头转到指向 −Im。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch05_ccw_positive.png" alt="左侧 +90° 逆时针转到虚轴正方向，右侧 −90° 顺时针转到虚轴负方向">
+      <figcaption>图 5-2　左：θ = +90°，等价于乘 \(i\)。右：θ = −90°，等价于乘 \(-i\)。正负只差一个方向，长度都不变。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>交互滑块用<strong>度</strong>；公式里的 \(\cos/\sin\) 通常吃<strong>弧度</strong>（π rad = 180°）。脚本和下面 playground 都会替你换算。</p>
+    </div>
+
+    <h2 id="formula">公式：\(z' = e^{i\theta} z\)</h2>
+    <p>把 \(z = x + yi\) 与 \(e^{i\theta} = \cos\theta + i\sin\theta\) 硬乘开：</p>
+    <p class="formula">\(z' = (x\cos\theta - y\sin\theta) + (x\sin\theta + y\cos\theta)\,i\)</p>
+    <p>白话两行：</p>
+    <ul>
+      <li>新实部 \(x' = x\cos\theta - y\sin\theta\)</li>
+      <li>新虚部 \(y' = x\sin\theta + y\cos\theta\)</li>
+    </ul>
+    <p>验一个熟例子。θ = 90°，\(\cos 90°=0\)，\(\sin 90°=1\)。点 \(z=1\)（也就是 (1, 0)）：</p>
+    <ul>
+      <li>\(x' = 1\cdot 0 - 0\cdot 1 = 0\)</li>
+      <li>\(y' = 1\cdot 1 + 0\cdot 0 = 1\)</li>
+    </ul>
+    <p>得到 \(z' = i\)。箭头从指向右，转到指向上——和「乘 \(i\)」完全一致。</p>
+    <div class="callout try">
+      <p>记住口诀卡：<strong>单位复数当旋钮，θ 为正就逆时针</strong>。缩放想另做，再单独乘一个实数 \(r\)：\(z' = r\,e^{i\theta} z\)。</p>
+    </div>
+
+    <h2 id="matrix">对照：和 2×2 矩阵是一回事</h2>
+    <p>图形学教材更常写列向量乘旋转矩阵：</p>
+    <p class="formula">\(\begin{bmatrix}x'\\y'\end{bmatrix}
+=
+\begin{bmatrix}\cos\theta &amp; -\sin\theta\\ \sin\theta &amp; \cos\theta\end{bmatrix}
+\begin{bmatrix}x\\y\end{bmatrix}\)</p>
+    <p>把矩阵乘开，得到的两行，和上面复数硬乘的 \(x'\)、\(y'\) <strong>一字不差</strong>。所以：</p>
+    <ul>
+      <li>复数写法：一个乘法 \(e^{i\theta} z\)；</li>
+      <li>矩阵写法：一个 2×2 方阵乘一个 2 维向量；</li>
+      <li>数值结果：同一点。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch05_matrix_vs_complex.png" alt="左侧复数乘法旋转，右侧同一角的矩阵旋转，终点重合">
+      <figcaption>图 5-3　左：复数路径 \(z'=e^{i\theta}z\)。右：矩阵路径 \(p'=Rp\)，框里写出 R 的四个数。两条路径落到同一个橙色终点。</figcaption>
+    </figure>
+    <p>右上角那个 \(-\sin\theta\) 不是随便写的：它保证正 θ 走逆时针。若改成 \(+\sin\theta\)，正角会变成顺时针，和全文约定打架。</p>
+    <div class="callout note">
+      <p>教学默认是<strong>主动旋转</strong>：坐标系钉死，把点（物体）转走。若看到「转坐标系、点不动」，那是被动写法，矩阵差一个转置；本篇不展开。</p>
+    </div>
+
+    <h2 id="bridge">桥接：3D 留给四元数专题</h2>
+    <p>二维里一根「垂直纸面的轴」就够，所以一个角 / 一个单位复数 / 一个 2×2 矩阵三选一都行。三维要绕任意轴转，复数不够用了——请出<strong>四元数</strong>（四个数）或 3×3 矩阵。</p>
+    <p>平面热身若还想对照「一个角就够了」的矩阵版叙事，可看四元数专题第 1 篇；真正的 3D 姿态从那边第 2 篇往后走。</p>
+    <div class="callout try">
+      <p>延伸阅读：<a href="../四元数与欧拉角/01-2d-angle.html">四元数专题 · 第 1 篇「二维：一个角就够了」</a>（矩阵主线）→ 再到该专题的三维与四元数篇章。本篇只钉死 2D「乘单位复数 = 旋转」，不抢 3D 题。</p>
+    </div>
+
+    <h2 id="try">交互：拖角、拖点看旋转</h2>
+    <p>画布里灰色是转前的 \(z\)，橙色是 \(z' = e^{i\theta} z\)，青色短箭头是单位旋钮 \(e^{i\theta}\)。拖 θ，或改点的实部/虚部；读数区同步写出复数结果、矩阵四个元，以及「长度是否守恒」。</p>
+    <p>建议手感：① 点钉在 (2, 0)，点 90° / −90° / 180°；② 把点拖到第一象限，看弧是否仍逆时针；③ 任意角下核 |z| 与 |z′| 是否始终相等。</p>
+    <div class="playground">
+      <canvas id="rot-demo" class="demo tall" width="820" height="440" aria-label="拖动角度与点的坐标，观察乘单位复数造成的二维旋转"></canvas>
+      <div class="actions">
+        <button type="button" data-deg="0">0°</button>
+        <button type="button" data-deg="45">45°</button>
+        <button type="button" data-deg="90">90°</button>
+        <button type="button" data-deg="-90">−90°</button>
+        <button type="button" data-deg="180">180°</button>
+        <button type="button" id="rot-reset">恢复示例</button>
+      </div>
+      <div class="controls">
+        <label for="theta-deg">角度 θ（度）</label>
+        <input id="theta-deg" type="range" min="-180" max="180" step="1" value="55">
+        <output id="theta-out" for="theta-deg">55°</output>
+        <label for="zx">点实部 x</label>
+        <input id="zx" type="range" min="-2.5" max="2.5" step="0.1" value="2">
+        <output id="zx-out" for="zx">2.0</output>
+        <label for="zy">点虚部 y</label>
+        <input id="zy" type="range" min="-2.5" max="2.5" step="0.1" value="0">
+        <output id="zy-out" for="zy">0.0</output>
+      </div>
+      <p class="readout" id="rot-readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 复数在计算机领域的应用
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; .\.venv\Scripts\python.exe code\ch05_2d_rotation.py</code></pre>
+      <p>在「复数在计算机领域的应用」文件夹里运行。会重画课文图 <code>ch05_unit_rotate.png</code>、<code>ch05_ccw_positive.png</code>、<code>ch05_matrix_vs_complex.png</code>，以及你的 <code>ch05_my_rotate.png</code>。结尾打印「自检通过」。</p>
+      <p>若用类 Unix 环境，可写成：</p>
+      <pre class="terminal"><code>MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch05_2d_rotation.py</code></pre>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch05_2d_rotation.py"><code>code/ch05_2d_rotation.py</code></a>，只改文件顶部「改这里」里的两个量。课文三张图仍按固定参数重画。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_THETA_DEG = 60.0</code> 改成 <code>90.0</code>，保持 <code>MY_POINT = (2.0, 0.5)</code>，再运行。打开 <code>ch05_my_rotate.png</code>：转后应约在 \((-0.5,+2)\) 附近（逆时针 90°）。</li>
+        <li>改成 <code>-90.0</code>。应走到顺时针 90° 一侧。</li>
+        <li>保持角度，把 <code>MY_POINT = (1.0, 0.0)</code>。+90° 时应落到约 \(i\)（0, 1），和正文验算一致。</li>
+      </ol>
+    </div>
+    <figure>
+      <img src="assets/figures/ch05_my_rotate.png" alt="改这里参数生成的个人旋转图">
+      <figcaption>图 5-4　脚本「改这里」生成的图。默认 θ = 60°、点 (2.0, 0.5)；你改参数后这张会变，课文图 5-1～5-3 不变。</figcaption>
+    </figure>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. 为什么乘 \(e^{i\theta}\) 只会旋转、不会把箭头拉长或缩短？</summary>
+      <p>因为 \(|e^{i\theta}|=1\)。乘法口诀是「模长相乘、角度相加」，模长乘 1 等于不变，只剩角度加上 θ。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 本专题里 θ = +90° 时，点 \(z=2\) 转到哪里？写成乘哪个很短的复数最省事？</summary>
+      <p>转到 \(2i\)（虚轴正方向）。最省事的写法是乘 \(i\)（因为 \(i=e^{i\pi/2}\)）。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. \(z'=e^{i\theta}z\) 展开后的 \(x'\)、\(y'\)，和 2×2 旋转矩阵两行公式是什么关系？</summary>
+      <p>完全一样：\(x'=x\cos\theta-y\sin\theta\)，\(y'=x\sin\theta+y\cos\theta\)。复数乘法与矩阵乘法是同一几何操作的两种编码。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 为什么本篇不讲四元数？二维旋转和三维旋转差在哪？</summary>
+      <p>二维绕原点只需一个角，单位复数够用。三维要指定转轴，复数装不下；四元数专题用四个数（或 3×3 矩阵）管 3D 姿态。本篇只把平面「乘单位复数 = 旋转」钉死，并链到那边。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>平面上的点会转了。下一篇换场景：同频率的正弦波也能收成一根复数箭头——相量，加减滤波时直接搬箭头。</p>
+    <p><a href="06-phasor.html">第 6 篇 · 相量：正弦波收成一个箭头 →</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="04-euler.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="06-phasor.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GRID = "#e6dccb";
+      var PAPER = "#fffdf8";
+
+      var canvas = document.getElementById("rot-demo");
+      var ctx = canvas.getContext("2d");
+      var thetaEl = document.getElementById("theta-deg");
+      var zxEl = document.getElementById("zx");
+      var zyEl = document.getElementById("zy");
+      var thetaOut = document.getElementById("theta-out");
+      var zxOut = document.getElementById("zx-out");
+      var zyOut = document.getElementById("zy-out");
+      var readout = document.getElementById("rot-readout");
+
+      function num(el) { return parseFloat(el.value); }
+
+      function fmt(x) {
+        return (Math.round(x * 1000) / 1000).toString();
+      }
+
+      function fmtC(re, im) {
+        var sign = im >= 0 ? "+" : "−";
+        return fmt(re) + " " + sign + " " + fmt(Math.abs(im)) + " i";
+      }
+
+      function drawArrow(ox, oy, x, y, color, lw) {
+        var dx = x - ox;
+        var dy = y - oy;
+        var len = Math.hypot(dx, dy);
+        if (len < 1e-6) {
+          ctx.beginPath();
+          ctx.fillStyle = color;
+          ctx.arc(ox, oy, 4, 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
+        var ux = dx / len;
+        var uy = dy / len;
+        var head = Math.min(14, len * 0.35);
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = lw;
+        ctx.lineCap = "round";
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(x - ux * head * 0.85, y - uy * head * 0.85);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - ux * head - uy * head * 0.45, y - uy * head + ux * head * 0.45);
+        ctx.lineTo(x - ux * head + uy * head * 0.45, y - uy * head - ux * head * 0.45);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function draw() {
+        var dpr = window.devicePixelRatio || 1;
+        var cssW = canvas.clientWidth;
+        var cssH = canvas.clientHeight;
+        if (cssW < 10 || cssH < 10) {
+          cssW = 820;
+          cssH = 440;
+        }
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        var deg = num(thetaEl);
+        var x = num(zxEl);
+        var y = num(zyEl);
+        thetaOut.textContent = deg + "°";
+        zxOut.textContent = x.toFixed(1);
+        zyOut.textContent = y.toFixed(1);
+
+        var rad = deg * Math.PI / 180;
+        var c = Math.cos(rad);
+        var s = Math.sin(rad);
+        var xp = x * c - y * s;
+        var yp = x * s + y * c;
+        var ur = c;
+        var ui = s;
+        var mag0 = Math.hypot(x, y);
+        var mag1 = Math.hypot(xp, yp);
+
+        var lim = Math.max(2.8, mag0, mag1, 1.2) * 1.25;
+        lim = Math.min(Math.max(lim, 2.5), 8);
+
+        var pad = 28;
+        var W = cssW;
+        var H = cssH;
+        var cx = W * 0.42;
+        var cy = H / 2;
+        var scale = Math.min((W * 0.72 - 2 * pad) / (2 * lim), (H - 2 * pad) / (2 * lim));
+
+        function tx(px) { return cx + px * scale; }
+        function ty(py) { return cy - py * scale; }
+
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, W, H);
+
+        var g;
+        ctx.strokeStyle = GRID;
+        ctx.lineWidth = 1;
+        for (g = Math.ceil(-lim); g <= Math.floor(lim); g++) {
+          ctx.beginPath();
+          ctx.moveTo(tx(g), ty(-lim));
+          ctx.lineTo(tx(g), ty(lim));
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(tx(-lim), ty(g));
+          ctx.lineTo(tx(lim), ty(g));
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(tx(-lim), ty(0));
+        ctx.lineTo(tx(lim), ty(0));
+        ctx.moveTo(tx(0), ty(-lim));
+        ctx.lineTo(tx(0), ty(lim));
+        ctx.stroke();
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("Re", tx(lim) - 22, ty(0) - 8);
+        ctx.fillText("Im", tx(0) + 8, ty(lim) + 14);
+
+        // 单位圆
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(tx(0), ty(0), scale, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 转过的弧（沿 |z|）
+        if (mag0 > 0.05 && Math.abs(deg) > 0.5) {
+          var a0 = Math.atan2(y, x);
+          var a1 = a0 + rad;
+          ctx.strokeStyle = TEAL;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          // canvas 角度：0 在 +x，顺时针为正；几何逆时针要取负
+          ctx.arc(tx(0), ty(0), mag0 * scale, -a0, -a1, deg > 0);
+          ctx.stroke();
+        }
+
+        drawArrow(tx(0), ty(0), tx(ur), ty(ui), TEAL, 1.8);
+        drawArrow(tx(0), ty(0), tx(x), ty(y), MUTED, 2.0);
+        drawArrow(tx(0), ty(0), tx(xp), ty(yp), WAVE, 2.6);
+
+        ctx.fillStyle = TEAL;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("e^{iθ}", tx(ur) + 6, ty(ui) - 6);
+        ctx.fillStyle = MUTED;
+        ctx.fillText("z", tx(x) + 6, ty(y) - 6);
+        ctx.fillStyle = WAVE;
+        ctx.fillText("z′", tx(xp) + 6, ty(yp) - 6);
+
+        // 右侧读数
+        var panelX = W * 0.74;
+        var dirWord = deg > 0 ? "逆时针" : (deg < 0 ? "顺时针" : "未转");
+        ctx.fillStyle = INK;
+        ctx.font = "600 14px sans-serif";
+        ctx.fillText("θ = " + deg + "°", panelX, 36);
+        ctx.font = "12px sans-serif";
+        ctx.fillStyle = MUTED;
+        ctx.fillText("（" + rad.toFixed(3) + " rad，" + dirWord + "）", panelX, 56);
+        ctx.fillStyle = INK;
+        ctx.fillText("e^{iθ} = " + fmtC(ur, ui), panelX, 88);
+        ctx.fillText("z  = " + fmtC(x, y), panelX, 112);
+        ctx.fillStyle = WAVE;
+        ctx.fillText("z′ = " + fmtC(xp, yp), panelX, 136);
+        ctx.fillStyle = MUTED;
+        ctx.fillText("|z|≈" + fmt(mag0) + "  |z′|≈" + fmt(mag1), panelX, 164);
+        ctx.fillStyle = INK;
+        ctx.fillText("R =", panelX, 198);
+        ctx.font = "12px ui-monospace, Consolas, monospace";
+        ctx.fillStyle = WAVE;
+        ctx.fillText("[" + c.toFixed(3) + "  " + (-s).toFixed(3) + "]", panelX + 28, 198);
+        ctx.fillText("[" + s.toFixed(3) + "   " + c.toFixed(3) + "]", panelX + 28, 218);
+
+        readout.textContent =
+          "θ = " + deg + "°（" + dirWord + "）。" +
+          "e^{iθ} ≈ " + fmtC(ur, ui) + "。" +
+          "z ≈ " + fmtC(x, y) + " → z′ ≈ " + fmtC(xp, yp) + "。" +
+          " |z|≈" + fmt(mag0) + "，|z′|≈" + fmt(mag1) +
+          "（应相等）。矩阵 [[" + c.toFixed(3) + ", " + (-s).toFixed(3) + "], [" +
+          s.toFixed(3) + ", " + c.toFixed(3) + "]]。";
+      }
+
+      ["input", "change"].forEach(function (ev) {
+        [thetaEl, zxEl, zyEl].forEach(function (el) {
+          el.addEventListener(ev, draw);
+        });
+      });
+
+      document.querySelectorAll("[data-deg]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          thetaEl.value = btn.getAttribute("data-deg");
+          draw();
+        });
+      });
+
+      document.getElementById("rot-reset").addEventListener("click", function () {
+        thetaEl.value = "55";
+        zxEl.value = "2";
+        zyEl.value = "0";
+        draw();
+      });
+
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

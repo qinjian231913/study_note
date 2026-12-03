@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 8 篇 · 工程习惯与自己练</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        复数 · 计算机里的用处
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="07-spectrum-complex.html">第 7 篇</a>
+        <a href="08-playground.html" aria-current="page">第 8 篇</a>
+        <a href="index.html">回目录</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 8 篇 · 收官 · 约 50 分钟</p>
+    <h1>工程习惯与自己练</h1>
+    <p class="lede">前面八篇（第 0–7）已经把盒子拆开又装回去：会认点、会乘转、会把正弦收成箭头、会读频谱桶里的复数。收官这一篇不抢新算法，专钉<strong>工程习惯</strong>——实信号的共轭对称、浮点残渣、何时该把虚部当 0——再用一个大 playground 把旋转、相量、频谱读数串在同一张台子上。三条主线到此收束。</p>
+    <div class="meta">
+      <span class="pill">先读：第 7 篇，频谱里的复数</span>
+      <span class="pill">下一站：回目录，或去傅里叶 / 四元数专题</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#habit">现象：程序里两个常见「咦？」</a></li>
+        <li><a href="#conj">白话：实信号 → 共轭对称</a></li>
+        <li><a href="#prec">数值精度：1e−16 不是真虚部</a></li>
+        <li><a href="#checklist">工程习惯清单</a></li>
+        <li><a href="#roads">三条主线回顾</a></li>
+        <li><a href="#try">大 playground：旋转 / 相量 / 频谱</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="habit">现象：程序里两个常见「咦？」</h2>
+    <p>你刚跑完一段实数音频的 DFT（细节算法留给<a href="../傅里叶变换/05-dft.html">傅里叶专题 · DFT 篇</a>）。打印出来却看到两件怪事：</p>
+    <ul>
+      <li><strong>咦 1：</strong>频率桶 \(k=1\) 有能量，对称的另一头 \(k=N-1\) 也有几乎一样高的竖条。是不是算重了？</li>
+      <li><strong>咦 2：</strong>直流桶理论上该是「纯实数」，打印却是 <code>4.0+1.2e-16j</code>。多出来的虚部从哪来？要不要当真？</li>
+    </ul>
+    <p>两件事都和「复数在计算机里怎么落地」有关，不是你算错了。这一篇把它们钉成习惯：<strong>看见成对竖条先想共轭对称；看见 1e−16 先想浮点残渣。</strong></p>
+    <div class="callout note">
+      <p>工程书里虚数单位常写成 \(j\)。本专题正文统一写 \(i\)，意思一样：\(i^2=-1\)。</p>
+    </div>
+
+    <h2 id="conj">白话：实信号 → 共轭对称</h2>
+    <p>麦克风采到的波形、灰度图一行像素、游戏里的音效采样——绝大多数日常信号是<strong>实数序列</strong>：每个采样点没有虚部。</p>
+    <p>对长度为 \(N\) 的实序列做 DFT，频谱满足一条铁律（第 7 篇读桶时已经埋过伏笔）：</p>
+    <p class="formula">\(X[N-k] = \overline{X[k]}\)</p>
+    <p>人话三句：</p>
+    <ul>
+      <li>桶 \(k\) 和桶 \(N-k\) <strong>成对出现</strong>；</li>
+      <li>两只桶的<strong>模长相等</strong>（竖条一样高）；</li>
+      <li>两只桶的<strong>相位相反</strong>（一个超前、一个落后同样多）——因为共轭 = 虚部变号 = 对实轴翻折。</li>
+    </ul>
+    <p>生活类比：你照镜子。镜子里的人（共轭）和你身高一样（模长），左右手却反了（相位符号翻过来）。实信号的频谱，正是「一半真身 + 一半镜像」；能量看起来「成双」，其实在说同一件物理频率。</p>
+    <figure>
+      <img src="assets/figures/ch08_conjugate_symmetry.png" alt="左侧实余弦时域，右侧频谱在 k=1 与 k=7 成对出现">
+      <figcaption>图 8-1　左：一段实余弦（带起步相位）。右：\(N=8\) 时能量落在 \(k=1\) 与 \(k=7=N-1\)；弧线标出共轭对。幅度对称，相位相反。</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/figures/ch08_conj_mirror.png" alt="复平面上 X[k] 与其共轭关于实轴镜像">
+      <figcaption>图 8-2　共轭在复平面上就是<strong>关于实轴翻折</strong>。\(|X[k]|=|X[N-k]|\)，辐角一正一负。实信号频谱里，这两只箭头总是成对出现。</figcaption>
+    </figure>
+    <div class="callout try">
+      <p>记住口诀：<strong>信号是实的 → 频谱对实轴对称（共轭对称）</strong>。若你<strong>故意</strong>喂进去复信号（例如通信里的 I/Q），这条对称会被打破——那是功能，不是 bug。</p>
+    </div>
+
+    <h2 id="prec">数值精度：1e−16 不是真虚部</h2>
+    <p>计算机用有限位的浮点数转圈、加减。理论上「纯实」的结果，打印时常拖着 \(10^{-15}\)～\(10^{-16}\) 量级的虚部尾巴。那不是物理上的振荡，是<strong>舍入误差</strong>。</p>
+    <p>习惯做法：</p>
+    <ul>
+      <li>比较两个复数时，别写 <code>z1 == z2</code>；看差值的模长是否小于阈值（比如 <code>1e-9</code>）。</li>
+      <li>明知结果该是实数（逆变换回去的波形、直流桶），可取 <code>z.real</code>，或把 <code>|Im|</code> 小于阈值的虚部洗成 0。</li>
+      <li>读相位用 <code>atan2(im, re)</code>（Python 里 <code>np.angle</code>）。它会在 ±π 处跳变——这是主值约定，不是信号突然翻了个面；跨过跳变时要自己做相位解缠（unwrap），本篇点到为止。</li>
+    </ul>
+    <p class="formula">若 \(|\mathrm{Im}(z)| &lt; \varepsilon\)（如 \(10^{-12}\)），工程上常令 \(\mathrm{Im}(z)=0\)</p>
+    <p>白话：阈值 \(\varepsilon\) 像扫帚。扫掉浮点灰，留下真有意义的虚部。阈值太松会误伤真信号；太紧又扫不干净。音频 / 图像里 \(10^{-12}\)～\(10^{-9}\) 往往够用，按量级自己调。</p>
+    <figure>
+      <img src="assets/figures/ch08_precision.png" alt="左侧浮点残渣虚部，右侧按阈值清洗后">
+      <figcaption>图 8-3　左：理论应为 0 的虚部拖着 1e−16 尾巴；真共轭对（X[1]、X[7]）虚部约 ±0.5，别误伤。右：用阈值清洗后，残渣归零，真虚部保留。</figcaption>
+    </figure>
+
+    <h2 id="checklist">工程习惯清单</h2>
+    <p>收工前贴一张可随身带着的卡片：</p>
+    <ul>
+      <li><strong>单位：</strong>交互与口语用度；公式里的 \(\cos/\sin\)、\(e^{i\theta}\) 吃弧度。换算：\(\theta_{\mathrm{rad}}=\theta_{\mathrm{deg}}\cdot\pi/180\)。</li>
+      <li><strong>旋转正方向：</strong>本专题逆时针为正。\(z'=e^{i\theta}z\)；乘 \(i\) = 逆时针 90°。</li>
+      <li><strong>相量：</strong>同频率才能加减箭头。不同频请回第 6 篇那句提醒——不能只用一个箭头硬加。</li>
+      <li><strong>频谱桶：</strong>模长 → 幅度，辐角 → 相位。完整 DFT/FFT/归一化去傅里叶专题。</li>
+      <li><strong>实信号：</strong>先检查共轭对称是否还在；若被破坏，先查是不是不小心引入了虚部，或窗/截断写错。</li>
+      <li><strong>精度：</strong>残渣虚部、角度主值跳变、不要用 <code>==</code> 比复数。</li>
+    </ul>
+    <div class="callout note">
+      <p>本专题<strong>不写</strong>完整 DFT 教程、不写 3D 四元数、不写复分析。缺哪块，按门牌去对应专题补。</p>
+    </div>
+
+    <h2 id="roads">三条主线回顾</h2>
+    <p>把目录页那三条主线再走一遍，对照你脑子里有没有对应的画面：</p>
+    <ol>
+      <li><strong>会认、会算</strong>（第 0–3 篇）：一个数装两个量 → 复平面 → 四则在平面上的样子 → 极式 \(r\angle\theta\)。</li>
+      <li><strong>会转、会表示波</strong>（第 4–6 篇）：\(e^{i\theta}\) 当旋钮 → \(z'=e^{i\theta}z\) → 同频正弦收成相量箭头。</li>
+      <li><strong>接到工程</strong>（第 7–8 篇）：频谱桶 = 幅度 + 相位；共轭对称与精度习惯；下面的综合台把前两线接上第三线。</li>
+    </ol>
+    <figure>
+      <img src="assets/figures/ch08_three_threads.png" alt="三条主线：复平面点、旋转与相量、频谱桶">
+      <figcaption>图 8-4　三条主线收束。左：认数。中：旋转与相量。右：频谱与工程习惯。本篇 playground 把三块放进同一张台子。</figcaption>
+    </figure>
+
+    <h2 id="try">大 playground：旋转 / 相量 / 频谱</h2>
+    <p>一张画布，三个模式。灰色 / 青色 / 橙色分别对应「转前的点」「相量或单位旋钮」「结果 / 桶」。下面读数区同步写出复数、模长、角度。建议手感：</p>
+    <ol>
+      <li><strong>旋转：</strong>点钉在 (2, 0)，点 90° / −90°，核 |z| 是否守恒。</li>
+      <li><strong>相量：</strong>振幅 1，相位从 0° 拖到 −90°，看箭头与右侧小正弦的起步是否一起动。</li>
+      <li><strong>频谱桶：</strong>实部 0.8、虚部 −0.6，读 |X| 与 arg；再点「共轭」按钮，看镜像翻到实轴下方/上方。</li>
+      <li>任意模式下点「清洗残渣」：给当前复数加一点假虚部再扫掉，体会阈值扫帚。</li>
+    </ol>
+    <div class="playground">
+      <div class="actions">
+        <button type="button" data-mode="rotate" aria-pressed="true">旋转</button>
+        <button type="button" data-mode="phasor">相量</button>
+        <button type="button" data-mode="bucket">频谱桶</button>
+        <button type="button" id="pg-conj">共轭翻折</button>
+        <button type="button" id="pg-clean">清洗残渣</button>
+        <button type="button" id="pg-reset">恢复示例</button>
+      </div>
+      <canvas id="lab-demo" class="demo tall" width="900" height="480" aria-label="综合练习台：切换旋转、相量、频谱桶三种模式"></canvas>
+      <div class="controls" id="ctrl-rotate">
+        <label for="theta-deg">角度 θ（度）</label>
+        <input id="theta-deg" type="range" min="-180" max="180" step="1" value="45">
+        <output id="theta-out" for="theta-deg">45°</output>
+        <label for="zx">点实部 x</label>
+        <input id="zx" type="range" min="-2.5" max="2.5" step="0.1" value="2">
+        <output id="zx-out" for="zx">2.0</output>
+        <label for="zy">点虚部 y</label>
+        <input id="zy" type="range" min="-2.5" max="2.5" step="0.1" value="0.5">
+        <output id="zy-out" for="zy">0.5</output>
+      </div>
+      <div class="controls" id="ctrl-phasor" hidden>
+        <label for="amp">振幅 A</label>
+        <input id="amp" type="range" min="0.2" max="2.5" step="0.1" value="1.2">
+        <output id="amp-out" for="amp">1.2</output>
+        <label for="phase-deg">相位 φ（度）</label>
+        <input id="phase-deg" type="range" min="-180" max="180" step="1" value="-30">
+        <output id="phase-out" for="phase-deg">−30°</output>
+      </div>
+      <div class="controls" id="ctrl-bucket" hidden>
+        <label for="bre">桶实部 Re</label>
+        <input id="bre" type="range" min="-2" max="2" step="0.1" value="0.8">
+        <output id="bre-out" for="bre">0.8</output>
+        <label for="bim">桶虚部 Im</label>
+        <input id="bim" type="range" min="-2" max="2" step="0.1" value="-0.6">
+        <output id="bim-out" for="bim">−0.6</output>
+      </div>
+      <p class="readout" id="lab-readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 复数在计算机领域的应用
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; .\.venv\Scripts\python.exe code\ch08_playground.py</code></pre>
+      <p>在「复数在计算机领域的应用」文件夹里运行。会重画课文图 <code>ch08_conjugate_symmetry.png</code>、<code>ch08_conj_mirror.png</code>、<code>ch08_precision.png</code>、<code>ch08_three_threads.png</code>，以及你的 <code>ch08_my_lab.png</code>。结尾打印「自检通过」。</p>
+      <p>若用类 Unix 环境，可写成：</p>
+      <pre class="terminal"><code>MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch08_playground.py</code></pre>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch08_playground.py"><code>code/ch08_playground.py</code></a>，只改文件顶部「改这里」里的量。课文四张图仍按固定参数重画。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_THETA_DEG = 45.0</code> 改成 <code>90.0</code>，保持点 <code>(2.0, 0.5)</code>，再运行。打开 <code>ch08_my_lab.png</code> 左图：转后应约在 (−0.5, +2)。</li>
+        <li>把 <code>MY_PHASE_DEG</code> 改成 <code>90.0</code>，振幅保持 1.2。中图相量应指到虚轴正方向附近。</li>
+        <li>把 <code>MY_BUCKET_RE, MY_BUCKET_IM</code> 改成共轭：例如原来是 (0.8, −0.6)，改成 (0.8, 0.6)。右图箭头翻到实轴上方，|X| 不变、arg 变号。</li>
+      </ol>
+    </div>
+    <figure>
+      <img src="assets/figures/ch08_my_lab.png" alt="改这里参数生成的综合练习台图">
+      <figcaption>图 8-5　脚本「改这里」生成的综合台。左旋转、中相量、右频谱桶。你改 <code>MY_*</code> 后这张会变；课文图 8-1～8-4 不变。</figcaption>
+    </figure>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. 为什么实信号的 DFT 频谱常常「成对」出现两根一样高的竖条？</summary>
+      <p>因为实序列满足共轭对称：\(X[N-k]=\overline{X[k]}\)。模长相等所以竖条一样高；相位相反。它们描述的是同一物理频率在「正频率 / 镜像」两边的数学成对，不是算重了两遍无关的东西。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 打印出 <code>3.0+2e-16j</code>，能不能说「这个数有虚部」？正确习惯是什么？</summary>
+      <p>多半不能当真。那是浮点残渣。习惯：用容忍比较，或把 |Im| 小于阈值（如 1e−12）的虚部洗成 0；明知该实数时直接取 <code>.real</code>。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 综合台上「旋转」模式：为什么拖 θ 时 |z| 与 |z′| 应始终相等？</summary>
+      <p>因为乘的是单位复数 \(e^{i\theta}\)，模长为 1。乘法口诀「模长相乘、角度相加」→ 模长乘 1 不变，只拧角。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 把频谱桶 (0.8, −0.6) 改成它的共轭，幅度和相位各怎么变？这和实信号对称有什么关系？</summary>
+      <p>幅度不变；相位变号（约从 −37° 到 +37°）。实信号频谱里，\(X[N-k]\) 正好是 \(X[k]\) 的共轭，所以你会在对称的另一只桶上看到这只「翻折后的箭头」。</p>
+    </details>
+    <details class="quiz">
+      <summary>5. 三条主线各用一句话概括；缺哪块该去哪个专题？</summary>
+      <p>① 会认会算：复平面与四则/极式。② 会转会表示波：欧拉、二维旋转、相量。③ 接到工程：频谱桶的幅度相位 + 共轭对称与精度习惯。完整 DFT/FFT → 傅里叶专题；3D 姿态 → 四元数专题。</p>
+    </details>
+
+    <h2>下一站</h2>
+    <p>本专题到此收官。若要继续：</p>
+    <ul>
+      <li>信号处理整条线 → <a href="../傅里叶变换/index.html">傅里叶专题</a>（DFT / FFT / 语谱图）；</li>
+      <li>三维旋转与姿态 → <a href="../四元数与欧拉角/index.html">四元数与欧拉角</a>；</li>
+      <li>把本套再过一遍 → <a href="index.html">回本专题目录</a>，从第 0 篇或你最生疏的那条主线重读。</li>
+    </ul>
+    <p><a href="index.html">回目录 · 复数在计算机领域的应用 →</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="07-spectrum-complex.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="index.html">回目录</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GRID = "#e6dccb";
+      var PAPER = "#fffdf8";
+
+      var canvas = document.getElementById("lab-demo");
+      var ctx = canvas.getContext("2d");
+      var readout = document.getElementById("lab-readout");
+      var mode = "rotate";
+      var dirtyIm = 0;
+
+      var thetaEl = document.getElementById("theta-deg");
+      var zxEl = document.getElementById("zx");
+      var zyEl = document.getElementById("zy");
+      var ampEl = document.getElementById("amp");
+      var phaseEl = document.getElementById("phase-deg");
+      var breEl = document.getElementById("bre");
+      var bimEl = document.getElementById("bim");
+
+      var thetaOut = document.getElementById("theta-out");
+      var zxOut = document.getElementById("zx-out");
+      var zyOut = document.getElementById("zy-out");
+      var ampOut = document.getElementById("amp-out");
+      var phaseOut = document.getElementById("phase-out");
+      var breOut = document.getElementById("bre-out");
+      var bimOut = document.getElementById("bim-out");
+
+      function num(el) { return parseFloat(el.value); }
+
+      function fmt(x) {
+        return (Math.round(x * 1000) / 1000).toString();
+      }
+
+      function fmtC(re, im) {
+        var sign = im >= 0 ? "+" : "−";
+        return fmt(re) + " " + sign + " " + fmt(Math.abs(im)) + " i";
+      }
+
+      function degLabel(d) {
+        return (d < 0 ? "−" : "") + Math.abs(d) + "°";
+      }
+
+      function setMode(next) {
+        mode = next;
+        document.getElementById("ctrl-rotate").hidden = next !== "rotate";
+        document.getElementById("ctrl-phasor").hidden = next !== "phasor";
+        document.getElementById("ctrl-bucket").hidden = next !== "bucket";
+        document.querySelectorAll("[data-mode]").forEach(function (btn) {
+          btn.setAttribute("aria-pressed", btn.getAttribute("data-mode") === next ? "true" : "false");
+        });
+        dirtyIm = 0;
+        draw();
+      }
+
+      function drawArrow(ox, oy, x, y, color, lw) {
+        var dx = x - ox;
+        var dy = y - oy;
+        var len = Math.hypot(dx, dy);
+        if (len < 1e-6) {
+          ctx.beginPath();
+          ctx.fillStyle = color;
+          ctx.arc(ox, oy, 4, 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
+        var ux = dx / len;
+        var uy = dy / len;
+        var head = Math.min(14, len * 0.35);
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = lw;
+        ctx.lineCap = "round";
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(x - ux * head * 0.85, y - uy * head * 0.85);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - ux * head - uy * head * 0.45, y - uy * head + ux * head * 0.45);
+        ctx.lineTo(x - ux * head + uy * head * 0.45, y - uy * head - ux * head * 0.45);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawPlane(W, H, lim, drawContent) {
+        var pad = 28;
+        var cx = W * 0.38;
+        var cy = H / 2;
+        var scale = Math.min((W * 0.62 - 2 * pad) / (2 * lim), (H - 2 * pad) / (2 * lim));
+
+        function tx(px) { return cx + px * scale; }
+        function ty(py) { return cy - py * scale; }
+
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, W, H);
+
+        var g;
+        ctx.strokeStyle = GRID;
+        ctx.lineWidth = 1;
+        for (g = Math.ceil(-lim); g <= Math.floor(lim); g++) {
+          ctx.beginPath();
+          ctx.moveTo(tx(g), ty(-lim));
+          ctx.lineTo(tx(g), ty(lim));
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(tx(-lim), ty(g));
+          ctx.lineTo(tx(lim), ty(g));
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(tx(-lim), ty(0));
+        ctx.lineTo(tx(lim), ty(0));
+        ctx.moveTo(tx(0), ty(-lim));
+        ctx.lineTo(tx(0), ty(lim));
+        ctx.stroke();
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("Re", tx(lim) - 22, ty(0) - 8);
+        ctx.fillText("Im", tx(0) + 8, ty(lim) + 14);
+
+        drawContent(tx, ty, scale, cx, cy);
+        return { tx: tx, ty: ty, scale: scale };
+      }
+
+      function panelText(lines, W) {
+        var panelX = W * 0.72;
+        var y = 36;
+        lines.forEach(function (line) {
+          ctx.fillStyle = line.color || INK;
+          ctx.font = line.bold ? "600 14px sans-serif" : "12px sans-serif";
+          ctx.fillText(line.text, panelX, y);
+          y += line.gap || 22;
+        });
+      }
+
+      function drawMiniSine(W, H, amp, phaseDeg) {
+        var x0 = W * 0.72;
+        var y0 = H * 0.55;
+        var ww = W * 0.24;
+        var hh = H * 0.28;
+        ctx.strokeStyle = GRID;
+        ctx.strokeRect(x0, y0, ww, hh);
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("同频余弦示意", x0, y0 - 8);
+        ctx.beginPath();
+        ctx.strokeStyle = WAVE;
+        ctx.lineWidth = 1.8;
+        var i;
+        for (i = 0; i <= 80; i++) {
+          var t = (i / 80) * Math.PI * 2;
+          var yy = amp * Math.cos(t + phaseDeg * Math.PI / 180);
+          var px = x0 + (i / 80) * ww;
+          var py = y0 + hh / 2 - (yy / 2.6) * (hh * 0.42);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0 + hh / 2);
+        ctx.lineTo(x0 + ww, y0 + hh / 2);
+        ctx.stroke();
+      }
+
+      function draw() {
+        var dpr = window.devicePixelRatio || 1;
+        var cssW = canvas.clientWidth;
+        var cssH = canvas.clientHeight;
+        if (cssW < 10 || cssH < 10) {
+          cssW = 900;
+          cssH = 480;
+        }
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        var W = cssW;
+        var H = cssH;
+
+        if (mode === "rotate") {
+          var deg = num(thetaEl);
+          var x = num(zxEl);
+          var y = num(zyEl) + dirtyIm;
+          thetaOut.textContent = degLabel(deg);
+          zxOut.textContent = num(zxEl).toFixed(1);
+          zyOut.textContent = num(zyEl).toFixed(1);
+
+          var rad = deg * Math.PI / 180;
+          var c = Math.cos(rad);
+          var s = Math.sin(rad);
+          var xp = x * c - y * s;
+          var yp = x * s + y * c;
+          var mag0 = Math.hypot(x, y);
+          var mag1 = Math.hypot(xp, yp);
+          var lim = Math.min(Math.max(2.8, mag0, mag1, 1.2) * 1.25, 8);
+
+          drawPlane(W, H, lim, function (tx, ty, scale) {
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = TEAL;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(tx(0), ty(0), scale, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            if (mag0 > 0.05 && Math.abs(deg) > 0.5) {
+              var a0 = Math.atan2(y, x);
+              var a1 = a0 + rad;
+              ctx.strokeStyle = TEAL;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(tx(0), ty(0), mag0 * scale, -a0, -a1, deg > 0);
+              ctx.stroke();
+            }
+            drawArrow(tx(0), ty(0), tx(c), ty(s), TEAL, 1.8);
+            drawArrow(tx(0), ty(0), tx(x), ty(y), MUTED, 2.0);
+            drawArrow(tx(0), ty(0), tx(xp), ty(yp), WAVE, 2.6);
+            ctx.fillStyle = TEAL;
+            ctx.font = "12px sans-serif";
+            ctx.fillText("e^{iθ}", tx(c) + 6, ty(s) - 6);
+            ctx.fillStyle = MUTED;
+            ctx.fillText("z", tx(x) + 6, ty(y) - 6);
+            ctx.fillStyle = WAVE;
+            ctx.fillText("z′", tx(xp) + 6, ty(yp) - 6);
+          });
+
+          var dirWord = deg > 0 ? "逆时针" : (deg < 0 ? "顺时针" : "未转");
+          panelText([
+            { text: "模式：旋转", bold: true },
+            { text: "θ = " + degLabel(deg) + "（" + dirWord + "）", color: MUTED },
+            { text: "z  ≈ " + fmtC(x, y) },
+            { text: "z′ ≈ " + fmtC(xp, yp), color: WAVE },
+            { text: "|z|≈" + fmt(mag0) + "  |z′|≈" + fmt(mag1), color: MUTED }
+          ], W);
+
+          readout.textContent =
+            "旋转模式。θ = " + degLabel(deg) + "（" + dirWord + "）。" +
+            "z ≈ " + fmtC(x, y) + " → z′ ≈ " + fmtC(xp, yp) +
+            "。|z|≈" + fmt(mag0) + "，|z′|≈" + fmt(mag1) + "（应相等）。" +
+            (dirtyIm ? " 当前点含演示残渣 dirtyIm=" + dirtyIm.toExponential(1) + "。" : "");
+        } else if (mode === "phasor") {
+          var amp = num(ampEl);
+          var phi = num(phaseEl);
+          ampOut.textContent = amp.toFixed(1);
+          phaseOut.textContent = degLabel(phi);
+          var pr = amp * Math.cos(phi * Math.PI / 180);
+          var pi = amp * Math.sin(phi * Math.PI / 180) + dirtyIm;
+          var pmag = Math.hypot(pr, pi);
+          var lim2 = Math.min(Math.max(2.4, pmag * 1.35, 1.5), 6);
+
+          drawPlane(W, H, lim2, function (tx, ty) {
+            drawArrow(tx(0), ty(0), tx(pr), ty(pi), TEAL, 2.6);
+            ctx.fillStyle = TEAL;
+            ctx.font = "12px sans-serif";
+            ctx.fillText("相量", tx(pr) + 6, ty(pi) - 6);
+          });
+          drawMiniSine(W, H, amp, phi);
+          panelText([
+            { text: "模式：相量", bold: true },
+            { text: "A = " + fmt(amp) + "，φ = " + degLabel(phi), color: MUTED },
+            { text: "箭头 ≈ " + fmtC(pr, pi), color: TEAL },
+            { text: "对应 A cos(ωt + φ)", color: MUTED },
+            { text: "同频才能加减箭头", color: MUTED, gap: 20 }
+          ], W);
+
+          readout.textContent =
+            "相量模式。振幅 A=" + fmt(amp) + "，相位 φ=" + degLabel(phi) +
+            "。箭头 ≈ " + fmtC(pr, pi) + "，模长 ≈ " + fmt(pmag) +
+            "。小图是同频余弦 A cos(ωt+φ)。";
+        } else {
+          var br = num(breEl);
+          var bi = num(bimEl) + dirtyIm;
+          breOut.textContent = num(breEl).toFixed(1);
+          bimOut.textContent = (num(bimEl) < 0 ? "−" : "") + Math.abs(num(bimEl)).toFixed(1);
+          var bmag = Math.hypot(br, bi);
+          var bang = Math.atan2(bi, br) * 180 / Math.PI;
+          var lim3 = Math.min(Math.max(2.4, bmag * 1.4, 1.5), 6);
+
+          drawPlane(W, H, lim3, function (tx, ty) {
+            // 共轭虚线镜像
+            ctx.setLineDash([4, 3]);
+            ctx.strokeStyle = TEAL;
+            ctx.beginPath();
+            ctx.moveTo(tx(br), ty(bi));
+            ctx.lineTo(tx(br), ty(-bi));
+            ctx.stroke();
+            ctx.setLineDash([]);
+            drawArrow(tx(0), ty(0), tx(br), ty(-bi), MUTED, 1.6);
+            drawArrow(tx(0), ty(0), tx(br), ty(bi), WAVE, 2.6);
+            ctx.fillStyle = WAVE;
+            ctx.font = "12px sans-serif";
+            ctx.fillText("X[k]", tx(br) + 6, ty(bi) - 6);
+            ctx.fillStyle = MUTED;
+            ctx.fillText("共轭", tx(br) + 6, ty(-bi) + 14);
+          });
+
+          panelText([
+            { text: "模式：频谱桶", bold: true },
+            { text: "X ≈ " + fmtC(br, bi), color: WAVE },
+            { text: "|X| ≈ " + fmt(bmag) },
+            { text: "arg ≈ " + fmt(bang) + "°", color: MUTED },
+            { text: "灰色 = 共轭镜像", color: MUTED }
+          ], W);
+
+          readout.textContent =
+            "频谱桶模式。X ≈ " + fmtC(br, bi) +
+            " → 幅度 |X|≈" + fmt(bmag) + "，相位 arg≈" + fmt(bang) +
+            "°。灰色箭头是共轭（实信号里常落在 N−k 桶）。";
+        }
+      }
+
+      document.querySelectorAll("[data-mode]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          setMode(btn.getAttribute("data-mode"));
+        });
+      });
+
+      document.getElementById("pg-conj").addEventListener("click", function () {
+        if (mode === "bucket") {
+          bimEl.value = String((-num(bimEl)).toFixed(1));
+        } else if (mode === "phasor") {
+          phaseEl.value = String(-num(phaseEl));
+        } else {
+          zyEl.value = String((-num(zyEl)).toFixed(1));
+        }
+        dirtyIm = 0;
+        draw();
+      });
+
+      document.getElementById("pg-clean").addEventListener("click", function () {
+        // 先注入残渣再清洗：演示「咦，有虚部」→ 扫帚扫掉
+        if (dirtyIm === 0) {
+          dirtyIm = 1.5e-16;
+          readout.textContent = (readout.textContent || "") + " 已注入演示残渣 1.5e−16；再点一次「清洗残渣」扫掉。";
+          draw();
+        } else {
+          dirtyIm = 0;
+          draw();
+        }
+      });
+
+      document.getElementById("pg-reset").addEventListener("click", function () {
+        thetaEl.value = "45";
+        zxEl.value = "2";
+        zyEl.value = "0.5";
+        ampEl.value = "1.2";
+        phaseEl.value = "-30";
+        breEl.value = "0.8";
+        bimEl.value = "-0.6";
+        dirtyIm = 0;
+        setMode("rotate");
+      });
+
+      ["input", "change"].forEach(function (ev) {
+        [thetaEl, zxEl, zyEl, ampEl, phaseEl, breEl, bimEl].forEach(function (el) {
+          el.addEventListener(ev, function () {
+            dirtyIm = 0;
+            draw();
+          });
+        });
+      });
+
+      window.addEventListener("resize", draw);
+      setMode("rotate");
+    })();
+  </script>
+</body>
+</html>

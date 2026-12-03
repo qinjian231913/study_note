@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 6 篇 · 相量：正弦波收成一个箭头</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        复数 · 计算机里的用处
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="05-2d-rotation.html">第 5 篇</a>
+        <a href="06-phasor.html" aria-current="page">第 6 篇</a>
+        <a href="07-spectrum-complex.html">第 7 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 6 篇 · 相量 · 约 50 分钟</p>
+    <h1>相量：正弦波收成一个箭头</h1>
+    <p class="lede">上一篇用复数转平面上的点。这一篇换场景：同频率的正弦波，其实也可以收成<strong>一根固定的复数箭头</strong>——相量。振幅管长度、初相管朝向；两路同频叠加，就变成箭头相加。不同频率？别硬塞进一根箭头。</p>
+    <div class="meta">
+      <span class="pill">先读：第 4–5 篇，欧拉与旋转</span>
+      <span class="pill">下一篇：频谱桶里的复数</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：波形很长，箭头很短</a></li>
+        <li><a href="#map">白话：同频正弦 ↔ 一根箭头</a></li>
+        <li><a href="#add">叠加：加减箭头就行</a></li>
+        <li><a href="#diff">不同频：不能只用一根箭头</a></li>
+        <li><a href="#iq">点到为止：I/Q 与复包络</a></li>
+        <li><a href="#try">交互：拖振幅与初相</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：波形很长，箭头很短</h2>
+    <p>示波器上，正弦波一上一下画很长一串点。可是你真正关心的常常只有两样：</p>
+    <ul>
+      <li><strong>有多高</strong>——振幅 \(A\)；</li>
+      <li><strong>相对「标准钟」偏了多少</strong>——初相 \(\varphi\)。</li>
+    </ul>
+    <p>频率 \(\omega\) 若事先说好（比如都是 50 Hz 市电、或同一载波），那它就是大家共用的「背景转速」，不必每个时刻再记一遍。于是：一整条 \(A\cos(\omega t+\varphi)\)，信息量浓缩成「长度 \(A\)、朝向 \(\varphi\)」的一根箭头——这就是<strong>相量</strong>。</p>
+    <div class="callout note">
+      <p>工程书里虚数单位常写成 \(j\)。本专题正文统一写 \(i\)，意思一样。相量有时也叫「矢量」；这里强调的是<strong>同频条件下</strong>的复数表示，不是随便哪根几何向量。</p>
+    </div>
+
+    <h2 id="map">白话：同频正弦 ↔ 一根箭头</h2>
+    <p>约定（余弦相量，本篇默认）：</p>
+    <p class="formula">\(x(t)=A\cos(\omega t+\varphi)=\operatorname{Re}\!\big\{A e^{i\varphi}\,e^{i\omega t}\big\}\)</p>
+    <p>人话拆开：</p>
+    <ul>
+      <li>先做一根固定箭头 \(P = A e^{i\varphi}\)——长度 \(A\)，辐角 \(\varphi\)；</li>
+      <li>再乘上转动因子 \(e^{i\omega t}\)（整根箭头以角速度 \(\omega\) 转）；</li>
+      <li>最后取实部，就得到你看见的余弦波。</li>
+    </ul>
+    <p>因为 \(\omega\) 大家一样，比较两路信号时，可以<strong>把共同的转动因子拿掉</strong>，只盯着相对固定的 \(P\)。生活类比：摩天轮每只吊舱都在转，但若只问「相对车厢中心，你坐在几点钟方向、离轴多远」，一张座位图就够了——不必把整圈动画逐帧存下来。</p>
+    <figure>
+      <img src="assets/figures/ch06_sine_to_phasor.png" alt="左侧时域余弦波，右侧复平面上的相量箭头">
+      <figcaption>图 6-1　左：\(x(t)=A\cos(\omega t+\varphi)\)。右：相量 \(P=A e^{i\varphi}\)。箭头长度是振幅，朝向是初相；\(t=0\) 时波形高度等于 \(A\cos\varphi\)（实部投影）。</figcaption>
+    </figure>
+    <p>特例好记：\(\varphi=0\) 时箭头贴在正实轴，\(x(t)=A\cos\omega t\)；\(\varphi=90°\) 时箭头贴在正虚轴，\(x(t)=A\cos(\omega t+\pi/2)=-A\sin\omega t\)。</p>
+    <div class="callout try">
+      <p>口诀卡：<strong>同频 → 一根箭头装 A 和 φ；看波形 ↔ 取 \(\operatorname{Re}\{P e^{i\omega t}\}\)</strong>。交互滑块用度；公式里的 \(\omega t\)、\(\varphi\) 进 \(\cos/\sin\) 时按弧度算。</p>
+    </div>
+
+    <h2 id="add">叠加：加减箭头就行</h2>
+    <p>两路<strong>同一 \(\omega\)</strong>：</p>
+    <p class="formula">\(x_a+x_b=\operatorname{Re}\!\big\{(P_a+P_b)\,e^{i\omega t}\big\}\)</p>
+    <p>白话：时域里把两个余弦点对点相加，等价于把两根相量<strong>当向量加起来</strong>，得到新的合相量 \(P_s=P_a+P_b\)，再用同一 \(\omega\) 转回去。滤波、分压、同频干扰对消——很多电路题就是在搬箭头。</p>
+    <figure>
+      <img src="assets/figures/ch06_same_freq_add.png" alt="左侧两路同频正弦与其和，右侧两相量与合相量">
+      <figcaption>图 6-2　左：同频两路波形叠出橙色和。右：灰色、青色箭头相加得橙色合相量；平行四边形虚线是「首尾相接」的几何加法。</figcaption>
+    </figure>
+    <p>加减法在复平面上就是第 2 篇那套：实部加实部、虚部加虚部。乘一个实增益 \(G\) 就是把箭头拉长/缩短；乘 \(e^{i\theta}\)（第 5 篇）则是整根相量再拧一个固定角——对应「同频移相」。</p>
+
+    <h2 id="diff">不同频：不能只用一根箭头</h2>
+    <p>若两路频率不同，共同的 \(e^{i\omega t}\) 不存在了。两根箭头以<strong>不同角速度</strong>转，相对夹角一直在拧——合向量的长度会忽大忽小（拍频）。这时你<strong>不能</strong>再用「一根钉死的相量」代表整段合成波形。</p>
+    <figure>
+      <img src="assets/figures/ch06_diff_freq.png" alt="左侧不同频叠加出现拍频，右侧两箭头转速不同无法合成固定相量">
+      <figcaption>图 6-3　左：3 Hz 与 3.5 Hz 相加，出现起伏包络（虚线）。右：两箭头转速不同，快照叠在一起，合箭无法钉成一根固定相量。</figcaption>
+    </figure>
+    <div class="callout note">
+      <p>本篇默认<strong>同频率</strong>。不同频要分别各用一根相量（或直接回时域 / 上频谱）。下一篇会讲：频谱里「每个频率桶各有一个复数」——那正是「一频一箭头」的规矩。</p>
+    </div>
+
+    <h2 id="iq">点到为止：I/Q 与复包络</h2>
+    <p>通信和射频里常把「相对载波转盘」的那根箭头拆成两个实数：</p>
+    <ul>
+      <li><strong>I</strong>（In-phase）≈ 实部；</li>
+      <li><strong>Q</strong>（Quadrature）≈ 虚部。</li>
+    </ul>
+    <p>合起来就是复包络 / 基带复数：\(P(t)=I(t)+iQ(t)\)。载波本身很快，基带箭头可以慢变——振幅、相位随信息比特扭来扭去。你只要记住：</p>
+    <p class="formula">\(P = A e^{i\varphi} = A\cos\varphi + i\,A\sin\varphi\)</p>
+    <p>人话：I/Q 不是第三种魔法，就是相量的直角坐标写法。细节调制解调留给通信课；本专题只借它说明「为什么信号链路上到处是复数对」。</p>
+    <div class="callout try">
+      <p>别和频谱桶搞混：相量是<strong>某一个已知频率</strong>上的箭头；频谱是<strong>许多频率各有一根箭头</strong>。桥在下一篇。</p>
+    </div>
+
+    <h2 id="try">交互：拖振幅与初相</h2>
+    <p>左边画两路同频余弦及其和；右边画对应相量。拖 A/B 的振幅与初相，看橙色合箭头是否始终等于灰+青矢量加。</p>
+    <p>建议手感：① 两路同相（φ 一样）——合振幅≈两振幅之和；② 反相（差 180°）——互相抵消；③ 差 90°——合箭头落在平行四边形对角。</p>
+    <div class="playground">
+      <canvas id="phasor-demo" class="demo tall" width="820" height="440" aria-label="拖动两路同频正弦的振幅与初相，观察相量叠加"></canvas>
+      <div class="actions">
+        <button type="button" id="ph-inphase">同相</button>
+        <button type="button" id="ph-quad">差 90°</button>
+        <button type="button" id="ph-anti">反相</button>
+        <button type="button" id="ph-reset">恢复示例</button>
+      </div>
+      <div class="controls">
+        <label for="amp-a">路 A 振幅</label>
+        <input id="amp-a" type="range" min="0.2" max="2" step="0.1" value="1.4">
+        <output id="amp-a-out" for="amp-a">1.4</output>
+        <label for="ph-a">路 A 初相（度）</label>
+        <input id="ph-a" type="range" min="-180" max="180" step="1" value="20">
+        <output id="ph-a-out" for="ph-a">20°</output>
+        <label for="amp-b">路 B 振幅</label>
+        <input id="amp-b" type="range" min="0.2" max="2" step="0.1" value="1.1">
+        <output id="amp-b-out" for="amp-b">1.1</output>
+        <label for="ph-b">路 B 初相（度）</label>
+        <input id="ph-b" type="range" min="-180" max="180" step="1" value="110">
+        <output id="ph-b-out" for="ph-b">110°</output>
+      </div>
+      <p class="readout" id="phasor-readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 复数在计算机领域的应用
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; .\.venv\Scripts\python.exe code\ch06_phasor.py</code></pre>
+      <p>在「复数在计算机领域的应用」文件夹里运行。会重画课文图 <code>ch06_sine_to_phasor.png</code>、<code>ch06_same_freq_add.png</code>、<code>ch06_diff_freq.png</code>，以及你的 <code>ch06_my_phasor.png</code>。结尾打印「自检通过」。</p>
+      <p>若用类 Unix 环境，可写成：</p>
+      <pre class="terminal"><code>MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch06_phasor.py</code></pre>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch06_phasor.py"><code>code/ch06_phasor.py</code></a>，只改文件顶部「改这里」里的四个量。课文三张图仍按固定参数重画。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把两路都设成振幅 1、初相 0°，再运行。合相量应约在实轴、长度约 2；打开 <code>ch06_my_phasor.png</code> 核对。</li>
+        <li>保持振幅，把 B 的初相改成 <code>180.0</code>。合相量应接近 0（反相抵消）。</li>
+        <li>设 A：1.0∠0°，B：1.0∠90°。合相量应约在 45° 方向、长度约 \(\sqrt{2}\)。</li>
+      </ol>
+    </div>
+    <figure>
+      <img src="assets/figures/ch06_my_phasor.png" alt="改这里参数生成的个人相量叠加图">
+      <figcaption>图 6-4　脚本「改这里」生成的图。默认 A=1.5∠30°、B=1.0∠−45°；你改参数后这张会变，课文图 6-1～6-3 不变。</figcaption>
+    </figure>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. 为什么同频正弦可以收成一根「固定」箭头，而不必每时每刻存整段波形？</summary>
+      <p>因为共同的转动 \(e^{i\omega t}\) 可以因子提出去。剩下的 \(P=A e^{i\varphi}\) 不随时间变（在稳态、恒定振幅相位时），振幅和初相都装在这一根箭头里。需要波形时再乘回去取实部。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 两路同频相加，时域点对点相加，和复平面上把两根相量相加，结果为什么一致？</summary>
+      <p>因为 \(\operatorname{Re}\{(P_a+P_b)e^{i\omega t}\}=\operatorname{Re}\{P_a e^{i\omega t}\}+\operatorname{Re}\{P_b e^{i\omega t}\}\)。线性：取实部与加法可交换，所以「先加箭头再转」等于「先各自转成波形再加」。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 两路频率不同，为什么不能只用一根固定相量表示它们的和？</summary>
+      <p>没有共同的 \(e^{i\omega t}\)。两箭头转速不同，相对角一直变，合向量长度会起伏（拍频）。一根钉死的 \(P\) 装不下这种「相对关系在变」的情况；要对每个频率各备一根箭头（或上频谱）。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. I、Q 和相量是什么关系？一句话。</summary>
+      <p>I ≈ 相量实部，Q ≈ 相量虚部；合起来就是 \(P=I+iQ=A e^{i\varphi}\)。复包络是「相对载波」看的那根（可慢变的）箭头。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>一根箭头管一个频率。下一篇看频谱：许多频率桶，每桶一个复数——模长是幅度、辐角是相位。完整 DFT 算法仍回傅里叶专题。</p>
+    <p><a href="07-spectrum-complex.html">第 7 篇 · 频谱里的复数：幅度与相位 →</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="05-2d-rotation.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="07-spectrum-complex.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GRID = "#e6dccb";
+      var PAPER = "#fffdf8";
+
+      var canvas = document.getElementById("phasor-demo");
+      var ctx = canvas.getContext("2d");
+      var ampAEl = document.getElementById("amp-a");
+      var phAEl = document.getElementById("ph-a");
+      var ampBEl = document.getElementById("amp-b");
+      var phBEl = document.getElementById("ph-b");
+      var ampAOut = document.getElementById("amp-a-out");
+      var phAOut = document.getElementById("ph-a-out");
+      var ampBOut = document.getElementById("amp-b-out");
+      var phBOut = document.getElementById("ph-b-out");
+      var readout = document.getElementById("phasor-readout");
+
+      function num(el) { return parseFloat(el.value); }
+
+      function fmt(x) {
+        return (Math.round(x * 1000) / 1000).toString();
+      }
+
+      function fmtC(re, im) {
+        var sign = im >= 0 ? "+" : "−";
+        return fmt(re) + " " + sign + " " + fmt(Math.abs(im)) + " i";
+      }
+
+      function toPhasor(amp, deg) {
+        var r = deg * Math.PI / 180;
+        return { re: amp * Math.cos(r), im: amp * Math.sin(r), amp: amp, deg: deg };
+      }
+
+      function drawArrow(ox, oy, x, y, color, lw) {
+        var dx = x - ox;
+        var dy = y - oy;
+        var len = Math.hypot(dx, dy);
+        if (len < 1e-6) {
+          ctx.beginPath();
+          ctx.fillStyle = color;
+          ctx.arc(ox, oy, 4, 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
+        var ux = dx / len;
+        var uy = dy / len;
+        var head = Math.min(14, len * 0.35);
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = lw;
+        ctx.lineCap = "round";
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(x - ux * head * 0.85, y - uy * head * 0.85);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - ux * head - uy * head * 0.45, y - uy * head + ux * head * 0.45);
+        ctx.lineTo(x - ux * head + uy * head * 0.45, y - uy * head - ux * head * 0.45);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function waveAt(P, omega, t) {
+        return P.re * Math.cos(omega * t) - P.im * Math.sin(omega * t);
+      }
+
+      function draw() {
+        var dpr = window.devicePixelRatio || 1;
+        var cssW = canvas.clientWidth;
+        var cssH = canvas.clientHeight;
+        if (cssW < 10 || cssH < 10) {
+          cssW = 820;
+          cssH = 440;
+        }
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        var aA = num(ampAEl);
+        var dA = num(phAEl);
+        var aB = num(ampBEl);
+        var dB = num(phBEl);
+        ampAOut.textContent = aA.toFixed(1);
+        phAOut.textContent = dA + "°";
+        ampBOut.textContent = aB.toFixed(1);
+        phBOut.textContent = dB + "°";
+
+        var Pa = toPhasor(aA, dA);
+        var Pb = toPhasor(aB, dB);
+        var Ps = { re: Pa.re + Pb.re, im: Pa.im + Pb.im };
+        Ps.amp = Math.hypot(Ps.re, Ps.im);
+        Ps.deg = Math.atan2(Ps.im, Ps.re) * 180 / Math.PI;
+
+        var W = cssW;
+        var H = cssH;
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, W, H);
+
+        // —— 左：时域 ——
+        var leftW = W * 0.48;
+        var pad = 28;
+        var omega = 2 * Math.PI;
+        var tMax = 2.0;
+        var yMax = Math.max(2.2, aA + aB, Ps.amp) * 1.15;
+
+        function tx(t) { return pad + (t / tMax) * (leftW - 2 * pad); }
+        function ty(y) { return H / 2 - (y / yMax) * (H / 2 - pad); }
+
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(pad, ty(0));
+        ctx.lineTo(leftW - pad, ty(0));
+        ctx.stroke();
+
+        function strokeWave(P, color, lw) {
+          ctx.beginPath();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = lw;
+          var i, t, y;
+          for (i = 0; i <= 240; i++) {
+            t = (i / 240) * tMax;
+            y = waveAt(P, omega, t);
+            if (i === 0) ctx.moveTo(tx(t), ty(y));
+            else ctx.lineTo(tx(t), ty(y));
+          }
+          ctx.stroke();
+        }
+        strokeWave(Pa, MUTED, 1.5);
+        strokeWave(Pb, TEAL, 1.5);
+        strokeWave(Ps, WAVE, 2.4);
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("时域（同频）", pad, 22);
+        ctx.font = "11px sans-serif";
+        ctx.fillStyle = MUTED;
+        ctx.fillText("A", leftW - 70, 22);
+        ctx.fillStyle = TEAL;
+        ctx.fillText("B", leftW - 50, 22);
+        ctx.fillStyle = WAVE;
+        ctx.fillText("A+B", leftW - 32, 22);
+
+        // 分隔线
+        ctx.strokeStyle = GRID;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(leftW, pad);
+        ctx.lineTo(leftW, H - pad);
+        ctx.stroke();
+
+        // —— 右：相量平面 ——
+        var rightX0 = leftW;
+        var rightW = W - leftW;
+        var lim = Math.max(2.2, Pa.amp, Pb.amp, Ps.amp) * 1.35;
+        var cx = rightX0 + rightW * 0.48;
+        var cy = H / 2;
+        var scale = Math.min((rightW * 0.78 - 2 * pad) / (2 * lim), (H - 2 * pad) / (2 * lim));
+
+        function px(x) { return cx + x * scale; }
+        function py(y) { return cy - y * scale; }
+
+        var g;
+        ctx.strokeStyle = GRID;
+        ctx.lineWidth = 1;
+        for (g = Math.ceil(-lim); g <= Math.floor(lim); g++) {
+          ctx.beginPath();
+          ctx.moveTo(px(g), py(-lim));
+          ctx.lineTo(px(g), py(lim));
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(px(-lim), py(g));
+          ctx.lineTo(px(lim), py(g));
+          ctx.stroke();
+        }
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(px(-lim), py(0));
+        ctx.lineTo(px(lim), py(0));
+        ctx.moveTo(px(0), py(-lim));
+        ctx.lineTo(px(0), py(lim));
+        ctx.stroke();
+        ctx.fillStyle = MUTED;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("Re / I", px(lim) - 36, py(0) - 8);
+        ctx.fillText("Im / Q", px(0) + 6, py(lim) + 12);
+
+        // 平行四边形辅助：从 Pa 末端画 Pb
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(px(Pa.re), py(Pa.im));
+        ctx.lineTo(px(Ps.re), py(Ps.im));
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        drawArrow(px(0), py(0), px(Pa.re), py(Pa.im), MUTED, 2.0);
+        drawArrow(px(0), py(0), px(Pb.re), py(Pb.im), TEAL, 2.0);
+        drawArrow(px(0), py(0), px(Ps.re), py(Ps.im), WAVE, 2.6);
+
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("Pₐ", px(Pa.re) + 6, py(Pa.im) - 6);
+        ctx.fillStyle = TEAL;
+        ctx.fillText("Pᵦ", px(Pb.re) + 6, py(Pb.im) - 6);
+        ctx.fillStyle = WAVE;
+        ctx.fillText("Pₛ", px(Ps.re) + 6, py(Ps.im) - 6);
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("相量平面", rightX0 + pad, 22);
+
+        readout.textContent =
+          "Pₐ ≈ " + fmtC(Pa.re, Pa.im) + "（" + aA.toFixed(1) + "∠" + dA + "°）。" +
+          "Pᵦ ≈ " + fmtC(Pb.re, Pb.im) + "（" + aB.toFixed(1) + "∠" + dB + "°）。" +
+          "Pₛ ≈ " + fmtC(Ps.re, Ps.im) +
+          "（|Pₛ|≈" + fmt(Ps.amp) + "，arg≈" + fmt(Ps.deg) + "°）。同频：箭头加 = 波形加。";
+      }
+
+      ["input", "change"].forEach(function (ev) {
+        [ampAEl, phAEl, ampBEl, phBEl].forEach(function (el) {
+          el.addEventListener(ev, draw);
+        });
+      });
+
+      document.getElementById("ph-inphase").addEventListener("click", function () {
+        ampAEl.value = "1.2";
+        ampBEl.value = "1.2";
+        phAEl.value = "30";
+        phBEl.value = "30";
+        draw();
+      });
+      document.getElementById("ph-quad").addEventListener("click", function () {
+        ampAEl.value = "1.2";
+        ampBEl.value = "1.2";
+        phAEl.value = "0";
+        phBEl.value = "90";
+        draw();
+      });
+      document.getElementById("ph-anti").addEventListener("click", function () {
+        ampAEl.value = "1.2";
+        ampBEl.value = "1.2";
+        phAEl.value = "0";
+        phBEl.value = "180";
+        draw();
+      });
+      document.getElementById("ph-reset").addEventListener("click", function () {
+        ampAEl.value = "1.4";
+        phAEl.value = "20";
+        ampBEl.value = "1.1";
+        phBEl.value = "110";
+        draw();
+      });
+
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

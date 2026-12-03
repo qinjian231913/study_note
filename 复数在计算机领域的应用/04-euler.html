@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 4 篇 · 欧拉公式：e^{iθ} 就是转圈</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        复数 · 计算机里的用处
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="03-polar.html">第 3 篇</a>
+        <a href="04-euler.html" aria-current="page">第 4 篇</a>
+        <a href="05-2d-rotation.html">第 5 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 4 篇 · 欧拉公式 · 约 50 分钟</p>
+    <h1>欧拉公式：\(e^{i\theta}\) 就是转圈</h1>
+    <p class="lede">上一篇用模长和辐角把复数写成「多长 × 朝哪」。这一篇给你一把最短的钥匙：\(e^{i\theta}\) 就是单位圆上转过 θ 的那一点。先当旋转按钮用；完整的分析证明留给别的课，这里只建立肌肉记忆。</p>
+    <div class="meta">
+      <span class="pill">先读：第 3 篇，极坐标</span>
+      <span class="pill">下一篇：二维旋转乘单位复数</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：指针在圆上走</a></li>
+        <li><a href="#unit">单位圆：模长永远是 1</a></li>
+        <li><a href="#formula">公式：\(\cos\theta + i\sin\theta\)</a></li>
+        <li><a href="#special">几个好记的特殊角</a></li>
+        <li><a href="#button">当旋转按钮用</a></li>
+        <li><a href="#try">交互：拖 θ 看点转圈</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：指针在圆上走</h2>
+    <p>想象一块只有一根指针的表盘。指针长度固定，尖端永远在同一个圆上走。你只改「转了多少度」，尖端的位置就变了。</p>
+    <p>复数里有一个特别干净的写法，正好描述这件事：</p>
+    <p class="formula">\(e^{i\theta}\)</p>
+    <p>白话：这个符号读作「e 的 iθ 次方」。你暂时不用追问「为什么指数里能塞虚数」——先把它当成<strong>圆上那根指针的尖端</strong>。θ 变大，尖端逆时针转；θ = 0 时，尖端停在正实轴上的点 1。</p>
+    <div class="callout note">
+      <p>本篇<strong>不证</strong>复分析里的级数推导。工程里你天天用 \(e^{i\theta}\)，用法跟「三角函数在单位圆上」一模一样。证明可以以后再补；先会用。</p>
+    </div>
+    <div class="callout try">
+      <p>生活类比：游戏摇杆推到底，手柄输出「方向」而不是「远近」——长度锁死，只剩角度。\(e^{i\theta}\) 就是「推满的摇杆」：模长永远 1，只携带角度信息。</p>
+    </div>
+
+    <h2 id="unit">单位圆：模长永远是 1</h2>
+    <p>到原点距离等于 1 的圆，叫<strong>单位圆</strong>。圆上任意一点，写成复数后，它的模长 \(|z| = 1\)。</p>
+    <p>\(e^{i\theta}\) 就落在这个圆上。θ 是从<strong>正实轴</strong>量起、逆时针为正的角：</p>
+    <ul>
+      <li>交互、读数用<strong>度</strong>（好拖滑块）；</li>
+      <li>公式里的 θ 默认是<strong>弧度</strong>（\(180^\circ = \pi\) 弧度）。同一转角，两种写法，别混。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch04_unit_circle.png" alt="单位圆上 e^{iθ} 在 60 度位置，标出角度弧">
+      <figcaption>图 4-1　橙色箭头指向 \(e^{i\theta}\)（示例 θ = 60°）。灰色虚线是单位圆：尖端到原点永远是 1。青色弧标出从正实轴转过的角。</figcaption>
+    </figure>
+    <p>上一篇极式里，一般复数写成 \(z = r e^{i\theta}\)。这里 \(r = 1\)，只剩角度按钮。下一篇会把任意 \(r\) 的点乘上这个按钮，完成旋转。</p>
+
+    <h2 id="formula">公式：\(\cos\theta + i\sin\theta\)</h2>
+    <p>欧拉公式把「圆上那一点」拆成横着、竖着两个实数：</p>
+    <p class="formula">\(e^{i\theta} = \cos\theta + i\sin\theta\)</p>
+    <p>人话逐项对上：</p>
+    <ul>
+      <li><strong>实部</strong> \(\operatorname{Re}(e^{i\theta}) = \cos\theta\)：脚往右（或左）伸出多远；</li>
+      <li><strong>虚部</strong> \(\operatorname{Im}(e^{i\theta}) = \sin\theta\)：头往上（或下）抬多高；</li>
+      <li>合起来：点 \((\cos\theta,\ \sin\theta)\)，正好在单位圆上。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch04_cos_sin.png" alt="e^{iθ} 分解为实部 cos 与虚部 sin 的投影">
+      <figcaption>图 4-2　橙色是 \(e^{i\theta}\)。青色横箭头是 \(\cos\theta\)（实部），棕色竖箭头是 \(\sin\theta\)（虚部）。虚线是投影：先横后竖，拼回圆上同一点。</figcaption>
+    </figure>
+    <p><strong>算例。</strong> θ = 60° = \(\pi/3\) 弧度。</p>
+    <ul>
+      <li>\(\cos 60^\circ = 0.5\)，\(\sin 60^\circ = \sqrt{3}/2 \approx 0.866\)</li>
+      <li>所以 \(e^{i\pi/3} = 0.5 + 0.866\,i\)</li>
+    </ul>
+    <p>在 Python 里直接写 <code>cmath.exp(1j * theta)</code> 或 <code>np.exp(1j * theta)</code>（theta 用弧度），结果就是这个复数。</p>
+    <div class="callout note">
+      <p>工程书有时写 \(e^{j\omega t}\)，把 \(i\) 换成 \(j\)。意思不变。本专题正文继续统一用 \(i\)。</p>
+    </div>
+
+    <h2 id="special">几个好记的特殊角</h2>
+    <p>把 θ 拧到几个整点，得到四个「路标」，建议背熟：</p>
+    <table>
+      <thead>
+        <tr><th>θ（度）</th><th>θ（弧度）</th><th>\(e^{i\theta}\)</th><th>落点</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>0°</td><td>0</td><td>\(1\)</td><td>正实轴</td></tr>
+        <tr><td>90°</td><td>\(\pi/2\)</td><td>\(i\)</td><td>正虚轴</td></tr>
+        <tr><td>180°</td><td>\(\pi\)</td><td>\(-1\)</td><td>负实轴</td></tr>
+        <tr><td>270°（或 −90°）</td><td>\(3\pi/2\)</td><td>\(-i\)</td><td>负虚轴</td></tr>
+      </tbody>
+    </table>
+    <figure>
+      <img src="assets/figures/ch04_special_angles.png" alt="单位圆上 1、i、−1、−i 四个特殊位置">
+      <figcaption>图 4-3　四个好记位置：\(1\)、\(i\)、\(-1\)、\(-i\)。转半圈（180° = π 弧度）刚好翻到对面的 −1——这就是 \(e^{i\pi}=-1\) 的几何意思。</figcaption>
+    </figure>
+    <p>你可能见过漂亮的一行：\(e^{i\pi} + 1 = 0\)。别被神秘感吓到——它只是在说「转半圈落到 −1，再加 1 得到 0」。对本专题，记住<strong>几何画面</strong>比背口号更有用。</p>
+    <div class="callout try">
+      <p>和第 1 篇呼应：每次乘 \(i\)，等于乘 \(e^{i\pi/2}\)，也就是逆时针转 90°。\(1 \to i \to -1 \to -i \to 1\)，正好绕单位圆一圈。</p>
+    </div>
+
+    <h2 id="button">当旋转按钮用</h2>
+    <p>为什么计算机这么爱 \(e^{i\theta}\)？因为它是一把<strong>只转角度、不改长度</strong>的旋钮。</p>
+    <p>任意复数 \(z\)（平面上任意一点），做乘法：</p>
+    <p class="formula">\(z' = e^{i\theta}\, z\)</p>
+    <p>白话：</p>
+    <ul>
+      <li>\(|e^{i\theta}| = 1\)，所以 \(|z'| = |z|\)——箭头一样长；</li>
+      <li>角度相加：\(\arg(z') = \arg(z) + \theta\)——整根箭头逆时针转 θ。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch04_as_button.png" alt="单位复数 e^{iθ} 乘到 z 上得到转过 θ 的 z'">
+      <figcaption>图 4-4　青色小箭头是「按钮」\(e^{i\theta}\)（自己在单位圆上）。灰色是原来的 \(z\)，橙色是乘完之后的 \(z'\)。弧线标出转过的角；长度没变。</figcaption>
+    </figure>
+    <p>下一篇会把这件事练透，并和 2×2 旋转矩阵对照。本篇你只要记住口诀：</p>
+    <p><strong>\(e^{i\theta}\) = 单位圆上的点 = 旋转按钮。</strong></p>
+    <div class="callout note">
+      <p>极式完整写法 \(z = r e^{i\theta}\) 现在也能读通：先把「朝向」做成按钮 \(e^{i\theta}\)，再乘上模长 \(r\) 拉到正确长度。上一篇的直角 ↔ 极坐标互转，和本篇公式是同一幅图的两面。</p>
+    </div>
+
+    <h2 id="try">交互：拖 θ 看点转圈</h2>
+    <p>拖滑块改角度（度）。画布上橙色点是 \(e^{i\theta}\)，青色 / 棕色短箭头分别是 \(\cos\theta\)、\(\sin\theta\)。读数区同步给出弧度、实部、虚部。</p>
+    <p>建议手感：① 拖到 0°、90°、180°、270°，核对图 4-3；② 慢慢从 0 拖到 360，看点是否绕回起点；③ 拖到负数（如 −45°），看是否顺时针偏到第四象限。</p>
+    <div class="playground">
+      <canvas id="euler-demo" class="demo tall" width="820" height="420" aria-label="拖动角度，观察 e^{iθ} 在单位圆上移动"></canvas>
+      <div class="controls">
+        <label for="theta">θ（度）</label>
+        <input id="theta" type="range" min="-180" max="360" step="1" value="60">
+        <output id="theta-out" for="theta">60°</output>
+      </div>
+      <div class="actions">
+        <button type="button" data-deg="0">0°</button>
+        <button type="button" data-deg="90">90°</button>
+        <button type="button" data-deg="180">180°</button>
+        <button type="button" data-deg="270">270°</button>
+        <button type="button" id="euler-reset">恢复 60°</button>
+      </div>
+      <p class="readout" id="euler-readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 复数在计算机领域的应用
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; .\.venv\Scripts\python.exe code\ch04_euler.py</code></pre>
+      <p>在「复数在计算机领域的应用」文件夹里运行。会重画课文图 <code>ch04_unit_circle.png</code>、<code>ch04_cos_sin.png</code>、<code>ch04_special_angles.png</code>、<code>ch04_as_button.png</code>，以及你的 <code>ch04_my_euler.png</code>。结尾打印「自检通过」。</p>
+      <p>若用类 Unix 环境，可写成：</p>
+      <pre class="terminal"><code>MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch04_euler.py</code></pre>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch04_euler.py"><code>code/ch04_euler.py</code></a>，只改文件顶部「改这里」里的角度。课文四张图仍按固定参数重画。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>把 <code>MY_THETA_DEG = 60.0</code> 改成 <code>90.0</code>，再运行。打开 <code>ch04_my_euler.png</code>：点应落在正虚轴，约等于 \(i\)。</li>
+        <li>改成 <code>180.0</code>。点应落在负实轴，约等于 \(-1\)。</li>
+        <li>改成 <code>-45.0</code>。点应在第四象限，实部、虚部绝对值接近 \(0.707\)。</li>
+      </ol>
+    </div>
+    <figure>
+      <img src="assets/figures/ch04_my_euler.png" alt="改这里参数生成的个人欧拉公式图">
+      <figcaption>图 4-5　脚本「改这里」生成的图。默认 θ = 60°；你改 <code>MY_THETA_DEG</code> 后这张会变，课文图 4-1～4-4 不变。</figcaption>
+    </figure>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. \(e^{i\theta}\) 落在什么图形上？它的模长是多少？</summary>
+      <p>落在单位圆上（到原点距离为 1 的圆）。模长恒为 1，与 θ 无关。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 欧拉公式怎么把 \(e^{i\theta}\) 拆成实部和虚部？θ = 0 时结果是什么？</summary>
+      <p>\(e^{i\theta} = \cos\theta + i\sin\theta\)。θ = 0 时 \(\cos 0 = 1\)、\(\sin 0 = 0\)，所以 \(e^{i\cdot 0} = 1\)。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 为什么说 \(e^{i\theta}\) 可以当「旋转按钮」？乘到任意 \(z\) 上，长度会变吗？</summary>
+      <p>因为它的模长是 1：乘法只加角度、不改模长。所以 \(z' = e^{i\theta} z\) 把 \(z\) 逆时针转 θ，\(|z'| = |z|\)。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. \(e^{i\pi}\) 等于什么？在单位圆上对应哪个点？</summary>
+      <p>等于 \(-1\)。从正实轴逆时针转 180°（半圈），落到负实轴上的点 \(-1\)。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>按钮认清了。下一篇专门练：把平面上的点当成复数，乘上 \(e^{i\theta}\) 完成二维旋转，并和矩阵写法对照。</p>
+    <p><a href="05-2d-rotation.html">第 5 篇 · 二维旋转：乘一个单位复数 →</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="03-polar.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="05-2d-rotation.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GRID = "#e6dccb";
+      var PAPER = "#fffdf8";
+      var BROWN = "#8a5520";
+
+      var canvas = document.getElementById("euler-demo");
+      var ctx = canvas.getContext("2d");
+      var thetaEl = document.getElementById("theta");
+      var thetaOut = document.getElementById("theta-out");
+      var readout = document.getElementById("euler-readout");
+
+      function num(el) { return parseFloat(el.value); }
+
+      function fmt(x) {
+        return (Math.round(x * 1000) / 1000).toString();
+      }
+
+      function drawArrow(ox, oy, x, y, color, lw) {
+        var dx = x - ox;
+        var dy = y - oy;
+        var len = Math.hypot(dx, dy);
+        if (len < 1e-6) {
+          ctx.beginPath();
+          ctx.fillStyle = color;
+          ctx.arc(ox, oy, 4, 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
+        var ux = dx / len;
+        var uy = dy / len;
+        var head = Math.min(14, len * 0.35);
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = lw;
+        ctx.lineCap = "round";
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(x - ux * head * 0.85, y - uy * head * 0.85);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - ux * head - uy * head * 0.45, y - uy * head + ux * head * 0.45);
+        ctx.lineTo(x - ux * head + uy * head * 0.45, y - uy * head - ux * head * 0.45);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function draw() {
+        var dpr = window.devicePixelRatio || 1;
+        var cssW = canvas.clientWidth;
+        var cssH = canvas.clientHeight;
+        if (cssW < 10 || cssH < 10) {
+          cssW = 820;
+          cssH = 420;
+        }
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        var deg = num(thetaEl);
+        thetaOut.textContent = deg.toFixed(0) + "°";
+        var rad = deg * Math.PI / 180;
+        var c = Math.cos(rad);
+        var s = Math.sin(rad);
+
+        var lim = 1.65;
+        var pad = 28;
+        var W = cssW;
+        var H = cssH;
+        var cx = W / 2;
+        var cy = H / 2;
+        var scale = Math.min((W - 2 * pad) / (2 * lim), (H - 2 * pad) / (2 * lim));
+
+        function tx(x) { return cx + x * scale; }
+        function ty(y) { return cy - y * scale; }
+
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, W, H);
+
+        // grid
+        ctx.strokeStyle = GRID;
+        ctx.lineWidth = 1;
+        var g;
+        for (g = -1; g <= 1; g++) {
+          ctx.beginPath();
+          ctx.moveTo(tx(g), ty(-lim));
+          ctx.lineTo(tx(g), ty(lim));
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(tx(-lim), ty(g));
+          ctx.lineTo(tx(lim), ty(g));
+          ctx.stroke();
+        }
+
+        // axes
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(tx(-lim), ty(0));
+        ctx.lineTo(tx(lim), ty(0));
+        ctx.moveTo(tx(0), ty(-lim));
+        ctx.lineTo(tx(0), ty(lim));
+        ctx.stroke();
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("Re", tx(lim) - 22, ty(0) - 8);
+        ctx.fillText("Im", tx(0) + 8, ty(lim) + 14);
+
+        // unit circle
+        ctx.beginPath();
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 4]);
+        ctx.arc(tx(0), ty(0), scale, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // projections
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(tx(c), ty(0));
+        ctx.lineTo(tx(c), ty(s));
+        ctx.moveTo(tx(0), ty(s));
+        ctx.lineTo(tx(c), ty(s));
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        drawArrow(tx(0), ty(0), tx(c), ty(0), TEAL, 2.0);
+        drawArrow(tx(0), ty(0), tx(0), ty(s), BROWN, 2.0);
+        drawArrow(tx(0), ty(0), tx(c), ty(s), WAVE, 2.6);
+
+        // angle arc
+        ctx.beginPath();
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 2;
+        var rArc = 0.35 * scale;
+        var a0 = 0;
+        var a1 = -rad; // canvas y is down; math angle is CCW from +x
+        if (deg >= 0) {
+          ctx.arc(tx(0), ty(0), rArc, a0, a1, true);
+        } else {
+          ctx.arc(tx(0), ty(0), rArc, a0, a1, false);
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = TEAL;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("cos", tx(c / 2) - 10, ty(0) + 16);
+        ctx.fillStyle = BROWN;
+        ctx.fillText("sin", tx(0) + 8, ty(s / 2) + 4);
+        ctx.fillStyle = WAVE;
+        ctx.font = "13px sans-serif";
+        ctx.fillText("e^{iθ}", tx(c) + 8, ty(s) - 8);
+
+        var sign = s >= 0 ? "+" : "−";
+        readout.textContent =
+          "θ = " + deg.toFixed(0) + "° = " + fmt(rad) + " rad　→　e^{iθ} ≈ " +
+          fmt(c) + " " + sign + " " + fmt(Math.abs(s)) + " i" +
+          "　（cos≈" + fmt(c) + "，sin≈" + fmt(s) + "，|e^{iθ}|≈" + fmt(Math.hypot(c, s)) + "）";
+      }
+
+      ["input", "change"].forEach(function (ev) {
+        thetaEl.addEventListener(ev, draw);
+      });
+
+      document.querySelectorAll("[data-deg]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          thetaEl.value = btn.getAttribute("data-deg");
+          draw();
+        });
+      });
+
+      document.getElementById("euler-reset").addEventListener("click", function () {
+        thetaEl.value = "60";
+        draw();
+      });
+
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 7 篇 · 频谱里的复数：幅度与相位</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        复数 · 计算机里的用处
+      </a>
+      <nav>
+        <a href="index.html">目录</a>
+        <a href="06-phasor.html">第 6 篇</a>
+        <a href="07-spectrum-complex.html" aria-current="page">第 7 篇</a>
+        <a href="08-playground.html">第 8 篇</a>
+      </nav>
+    </header>
+
+    <p class="kicker">第 7 篇 · 频谱里的复数 · 约 50 分钟</p>
+    <h1>频谱里的复数：幅度与相位</h1>
+    <p class="lede">音乐软件里那排频谱竖条，只画了「这一格有多响」。工程里每一格其实是一个<strong>复数</strong>：模长是幅度，辐角是相位。这一篇只回答一件事——DFT 的每个桶为什么必须是复数，以及怎么读它。完整 DFT / FFT 算法不重写，留给傅里叶专题。</p>
+    <div class="meta">
+      <span class="pill">先读：第 3 篇极式、第 6 篇相量</span>
+      <span class="pill">下一篇：工程习惯与综合练习</span>
+    </div>
+
+    <nav class="toc" aria-label="本篇目录">
+      <strong>本篇目录</strong>
+      <ol>
+        <li><a href="#why">现象：竖条只讲了一半</a></li>
+        <li><a href="#bin">白话：一格 = 一根复数箭头</a></li>
+        <li><a href="#why-c">为什么桶是复数？</a></li>
+        <li><a href="#read">读法：模长=幅度，辐角=相位</a></li>
+        <li><a href="#phase">相位丢掉会怎样</a></li>
+        <li><a href="#bridge">桥接：DFT 细节去傅里叶专题</a></li>
+        <li><a href="#try">交互：拧幅度与相位</a></li>
+        <li><a href="#run">运行脚本</a></li>
+        <li><a href="#edit">改这里</a></li>
+        <li><a href="#check">自测</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="why">现象：竖条只讲了一半</h2>
+    <p>打开均衡器或频谱仪，常见画面是一排柱子：低频矮一点、某个音高突然很高。柱高回答的是「这个频率有多强」——口语叫<strong>幅度</strong>。</p>
+    <p>可同一套频率成分，还能差在「起步早晚」：两条波一样响、一样快，只是波峰错开半拍。那叫<strong>相位</strong>。柱子画不出来相位，但计算机里必须记着——否则把频谱拼回波形时，峰会对不齐。</p>
+    <p>第 0 篇说过：频谱每一格除了高度还有朝向。现在你已经会极式，可以把这句话钉死：</p>
+    <p class="formula">一个频率桶 \(X[k]\) ≈ 一根复数箭头（长短 = 幅度，朝向 = 相位）</p>
+    <p>人话：竖条只画了箭头长度；箭头朝哪（相位）藏在复数里。</p>
+    <div class="callout note">
+      <p>工程书里虚数单位常写成 \(j\)。本专题正文统一写 \(i\)，意思一样：\(i^2=-1\)。</p>
+    </div>
+
+    <h2 id="bin">白话：一格 = 一根复数箭头</h2>
+    <p>DFT 把一段采样 \(x[0],\ldots,x[N-1]\) 变成 \(N\) 个格子 \(X[0],\ldots,X[N-1]\)。格子编号 \(k\) 对应一个频率问题：「有没有大约 \(k\times f_s/N\) 赫兹的成分？」</p>
+    <p>答案不是一个实数「有/没有」或「有多响」，而是一个复数：</p>
+    <p class="formula">\(X[k] = a + bi\)</p>
+    <p>也可以用第 3 篇的极式读：</p>
+    <p class="formula">\(X[k] = |X[k]|\, e^{i\,\arg(X[k])}\)</p>
+    <p>白话两行：</p>
+    <ul>
+      <li>\(|X[k]|\)（模长）→ 这一频率有多强，对应频谱柱高；</li>
+      <li>\(\arg(X[k])\)（辐角）→ 这一频率成分的波峰相对参考点偏了多少，也就是相位。</li>
+    </ul>
+    <figure>
+      <img src="assets/figures/ch07_bin_anatomy.png" alt="复平面上标出频谱桶 X[k] 的模长与辐角">
+      <figcaption>图 7-1　把某一个 \(X[k]\) 画在复平面上。橙色箭头长度是幅度 \(|X[k]|\)，从正实轴拧到箭头的角是相位 \(\arg(X[k])\)。横、纵投影就是实部 \(a\)、虚部 \(b\)。</figcaption>
+    </figure>
+    <p>生活类比：快递柜一格不只贴「多重」，还要写「朝哪边放」。只报重量，取件时可能把箱子倒过来——频谱只留幅度、丢掉相位，也是同一种「信息不全」。</p>
+    <div class="callout try">
+      <p>口诀：<strong>桶是复数，柱高是模长，相位是辐角</strong>。看见 <code>complex128</code> 数组的频谱，先别慌：每个元素就是一根「长短 + 朝向」的箭头。</p>
+    </div>
+
+    <h2 id="why-c">为什么桶是复数？</h2>
+    <p>直觉版（不推完整公式）：测某个频率时，机器会问两句——</p>
+    <ul>
+      <li>和「同频率的余弦」齐不齐？（答案记成实部）</li>
+      <li>和「同频率的正弦」齐不齐？（答案记成虚部）</li>
+    </ul>
+    <p>余弦像「从波峰附近起步」的模板，正弦像「从零点起步」的模板。同一频率、不同起步，能量会在实部 / 虚部之间挪动——合起来就是箭头在转，长度（幅度）可以差不多。</p>
+    <figure>
+      <img src="assets/figures/ch07_why_two_parts.png" alt="左侧余弦桶贴实轴，右侧正弦桶贴虚轴">
+      <figcaption>图 7-2　同一频率格子 \(k_0\)。左：相位 0° 的余弦，主桶几乎贴在实轴上。右：相位 −90°（变成正弦），主桶几乎贴到虚轴上。幅度相近，朝向差大约 90°——所以必须用两个数（一个复数）才能分清。</figcaption>
+    </figure>
+    <p>若桶只存一个实数，余弦和正弦会挤成「一样响」，再也分不出起步差。复数刚好把「响度」和「起步」绑在同一格里——和第 6 篇相量「一根箭头管振幅+相位」是同一套几何。</p>
+    <div class="callout note">
+      <p>严格写法里，DFT 用 \(e^{-i 2\pi kn/N}\) 去对齐（欧拉公式把余弦、正弦捆成一次乘法）。本篇不展开双重循环；你只要记住：<strong>对齐结果天然是复数</strong>。</p>
+    </div>
+
+    <h2 id="read">读法：模长=幅度，辐角=相位</h2>
+    <p>拿到一个桶 \(X[k]\)，编程里通常这样读：</p>
+    <ul>
+      <li>幅度：<code>abs(X[k])</code> 或 <code>np.abs(X[k])</code>；</li>
+      <li>相位（弧度）：<code>np.angle(X[k])</code> / <code>cmath.phase</code>；要度就再 × \(180/\pi\)。</li>
+    </ul>
+    <p>画「幅度谱」时，横轴是频率（或格子编号），纵轴是 \(|X[k]|\)——正是你熟悉的那些柱子。相位谱另画一行：纵轴是 \(\arg(X[k])\)。</p>
+    <figure>
+      <img src="assets/figures/ch07_spectrum_bars.png" alt="上图幅度谱柱，下图相位谱；主峰处标出模长与相位">
+      <figcaption>图 7-3　上：幅度谱，柱高 = \(|X[k]|\)。下：相位谱。幅度接近 0 的格子「朝哪」没有稳定含义，图里画成 0；只在有能量的主峰上读相位才靠谱。</figcaption>
+    </figure>
+    <p>注意两个习惯坑（下一篇还会练）：</p>
+    <ul>
+      <li><strong>弱桶的相位别当真。</strong>噪声里随便一个很小的复数，辐角可以乱跳。</li>
+      <li><strong>归一化。</strong>有的写法 DFT 不除以 \(N\)，柱高会偏大；比较「相对谁更高」时仍可用模长，谈「等于时域振幅多少」时要看公式约定。</li>
+    </ul>
+    <p class="formula">\(|X[k]|=\sqrt{a^2+b^2},\quad \arg(X[k])=\operatorname{atan2}(b,a)\)</p>
+    <p>人话：和极式完全同一套——勾股得长度，<code>atan2(虚, 实)</code> 得朝向。</p>
+
+    <h2 id="phase">相位丢掉会怎样</h2>
+    <p>只盯柱高，很容易以为「幅度谱一样 = 声音/波形一样」。反例很简单：同频率、同振幅，相位差 90°——一条像余弦，一条像正弦。幅度谱几乎叠在一起，耳朵或眼睛看到的起步却不同。</p>
+    <figure>
+      <img src="assets/figures/ch07_phase_matters.png" alt="三行波形：相位0、相位-90、以及清零相位后再重建">
+      <figcaption>图 7-4　上两行：同一 \(k_0\)、同一振幅，相位 0° 与 −90°。幅度谱几乎相同，波峰错开。底行：对正弦只留 \(|X|\)、相位清零再逆变换——幅度还在，波形却被拧得更像余弦，和原来的正弦对不齐。</figcaption>
+    </figure>
+    <p>图像处理里也有经典示意：交换两张图的相位再拼回去，轮廓常常跟着相位走。本篇不展开实验，只留结论：</p>
+    <div class="callout try">
+      <p><strong>幅度告诉你「有哪些砖、多重」；相位告诉你「砖怎么对齐」。</strong>竖条好看不够，完整频谱是复数数组。</p>
+    </div>
+
+    <h2 id="bridge">桥接：DFT 细节去傅里叶专题</h2>
+    <p>本专题的任务到「会读桶」为止。下面这些请去傅里叶专题，避免两边重复写一整套：</p>
+    <ul>
+      <li>N 个点 → N 个格子、频率分辨率、手算小 DFT；</li>
+      <li>FFT 为何快、频谱泄漏、窗函数；</li>
+      <li>读 wav、语谱图、均衡与谱减等应用。</li>
+    </ul>
+    <div class="callout note">
+      <p>延伸阅读：<a href="../傅里叶变换/05-dft.html">傅里叶专题 · 第 5 篇「离散傅里叶变换 DFT」</a>（格子、幅度与相位对照）→ <a href="../傅里叶变换/06-fft.html">第 6 篇 FFT</a>。本篇只钉死「桶为什么是复数、模长/辐角怎么读」。</p>
+    </div>
+    <p>和第 6 篇的关系：相量是「一个频率、一根箭头」；频谱是「许多频率、许多箭头」。每一根仍用同一套极式语言。</p>
+
+    <h2 id="try">交互：拧幅度与相位</h2>
+    <p>左侧画一根「频谱桶」箭头：拖<strong>幅度</strong>（模长）和<strong>相位</strong>（度）。右侧同步画这一频率成分的时域波 \(A\cos(2\pi f t+\varphi)\)。建议手感：① 只拧相位，看波峰左右移、箭头在转；② 只拧幅度，看柱高感与波的高低一起变；③ 点「余弦 / 正弦」按钮，对照图 7-2。</p>
+    <div class="playground">
+      <canvas id="spec-demo" class="demo tall" width="820" height="440" aria-label="拖动幅度与相位，观察频谱桶箭头与对应时域波"></canvas>
+      <div class="actions">
+        <button type="button" id="btn-cos">余弦 φ=0°</button>
+        <button type="button" id="btn-sin">正弦 φ=−90°</button>
+        <button type="button" id="btn-reset">恢复示例</button>
+      </div>
+      <div class="controls">
+        <label for="mag">幅度 |X|（示意）</label>
+        <input id="mag" type="range" min="0.2" max="3" step="0.1" value="2">
+        <output id="mag-out" for="mag">2.0</output>
+        <label for="phase">相位 φ（度）</label>
+        <input id="phase" type="range" min="-180" max="180" step="1" value="40">
+        <output id="phase-out" for="phase">40°</output>
+        <label for="freq">频率格子感 f</label>
+        <input id="freq" type="range" min="1" max="4" step="1" value="2">
+        <output id="freq-out" for="freq">2</output>
+      </div>
+      <p class="readout" id="spec-readout" aria-live="polite"></p>
+    </div>
+
+    <h2 id="run">运行脚本</h2>
+    <div class="callout run">
+      <h3>跑一下</h3>
+      <pre class="terminal"><code>cd 复数在计算机领域的应用
+$env:MPLCONFIGDIR="$env:TEMP\mpl-cache"; .\.venv\Scripts\python.exe code\ch07_spectrum_complex.py</code></pre>
+      <p>在「复数在计算机领域的应用」文件夹里运行。会重画课文图 <code>ch07_bin_anatomy.png</code>、<code>ch07_why_two_parts.png</code>、<code>ch07_spectrum_bars.png</code>、<code>ch07_phase_matters.png</code>，以及你的 <code>ch07_my_bin.png</code>。结尾打印「自检通过」。</p>
+      <p>若用类 Unix 环境，可写成：</p>
+      <pre class="terminal"><code>MPLCONFIGDIR=/tmp/mpl-cache .venv/bin/python code/ch07_spectrum_complex.py</code></pre>
+    </div>
+
+    <h2 id="edit">改这里</h2>
+    <p>打开 <a href="code/ch07_spectrum_complex.py"><code>code/ch07_spectrum_complex.py</code></a>，只改文件顶部「改这里」里的量。课文四张图仍按固定参数重画。</p>
+    <div class="callout try">
+      <h3>改这里</h3>
+      <ol>
+        <li>默认 <code>MY_AMP = 1.2</code>，<code>MY_PHASE_DEG = 60.0</code>，<code>MY_BIN_K0 = 2</code>，<code>MY_N = 32</code>。运行后打开 <code>ch07_my_bin.png</code>：左时域、右主桶箭头。</li>
+        <li>把 <code>MY_PHASE_DEG</code> 改成 <code>0.0</code>，再运行。主桶应更贴近实轴（纯余弦感）。</li>
+        <li>改成 <code>-90.0</code>。主桶应更贴近虚轴（正弦感），对照图 7-2。</li>
+        <li>保持相位，把 <code>MY_AMP</code> 改大或改小：时域高低与 \(|X[k_0]|\) 一起变。</li>
+      </ol>
+    </div>
+    <figure>
+      <img src="assets/figures/ch07_my_bin.png" alt="改这里参数生成的时域波与主频率桶">
+      <figcaption>图 7-5　脚本「改这里」生成的图。默认 A=1.2、φ=60°、k₀=2；你改参数后这张会变，课文图 7-1～7-4 不变。</figcaption>
+    </figure>
+
+    <h2 id="check">自测</h2>
+    <p>先自己答，再展开。</p>
+    <details class="quiz">
+      <summary>1. DFT 每个频率桶为什么常常是复数，而不是一个「有多响」的实数？</summary>
+      <p>同一频率还要区分起步早晚（相位）。对齐余弦得到实部信息，对齐正弦得到虚部信息；合起来才是一根同时带幅度与相位的箭头。只存一个实数会把不同相位挤成一样响。</p>
+    </details>
+    <details class="quiz">
+      <summary>2. 幅度谱柱高对应复数的哪一部分？相位对应哪一部分？</summary>
+      <p>柱高对应模长 \(|X[k]|\)。相位对应辐角 \(\arg(X[k])\)。直角式里的 \(a,b\) 是同一点的横纵投影，不是「幅度另存一份」。</p>
+    </details>
+    <details class="quiz">
+      <summary>3. 两条波幅度谱几乎一样，听感或波形还可能不同吗？举一个本篇的例子。</summary>
+      <p>可能。同频同振幅、相位差 90° 的余弦与正弦：幅度谱几乎相同，波峰却错开。丢掉相位再重建，也可能拼不对原来的对齐关系。</p>
+    </details>
+    <details class="quiz">
+      <summary>4. 本篇为什么不把整套 DFT/FFT 再写一遍？你该去哪补？</summary>
+      <p>分工：本专题讲「复数工具怎么读频谱桶」；格子编号、手算、FFT、泄漏、语谱图等在傅里叶专题。可从 <a href="../傅里叶变换/05-dft.html">DFT 篇</a> 接着读。</p>
+    </details>
+
+    <h2>下一篇</h2>
+    <p>会读桶之后，下一篇收束工程习惯（实信号的共轭对称、数值精度等），并用一个综合 playground 串起旋转、相量与频谱读数。</p>
+    <p><a href="08-playground.html">第 8 篇 · 工程习惯与自己练 →</a></p>
+
+    <nav class="crumbs" aria-label="翻页">
+      <a href="06-phasor.html">上一篇</a>
+      <a href="index.html">目录</a>
+      <a href="08-playground.html">下一篇</a>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var WAVE = "#c24d28";
+      var TEAL = "#0e6b66";
+      var INK = "#1c1915";
+      var MUTED = "#5c564c";
+      var GRID = "#e6dccb";
+      var PAPER = "#fffdf8";
+
+      var canvas = document.getElementById("spec-demo");
+      var ctx = canvas.getContext("2d");
+      var magEl = document.getElementById("mag");
+      var phaseEl = document.getElementById("phase");
+      var freqEl = document.getElementById("freq");
+      var magOut = document.getElementById("mag-out");
+      var phaseOut = document.getElementById("phase-out");
+      var freqOut = document.getElementById("freq-out");
+      var readout = document.getElementById("spec-readout");
+
+      function num(el) { return parseFloat(el.value); }
+
+      function fmt(x) {
+        return (Math.round(x * 1000) / 1000).toString();
+      }
+
+      function fmtC(re, im) {
+        var sign = im >= 0 ? "+" : "−";
+        return fmt(re) + " " + sign + " " + fmt(Math.abs(im)) + " i";
+      }
+
+      function drawArrow(ox, oy, x, y, color, lw) {
+        var dx = x - ox;
+        var dy = y - oy;
+        var len = Math.hypot(dx, dy);
+        if (len < 1e-6) {
+          ctx.beginPath();
+          ctx.fillStyle = color;
+          ctx.arc(ox, oy, 4, 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
+        var ux = dx / len;
+        var uy = dy / len;
+        var head = Math.min(14, len * 0.35);
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = lw;
+        ctx.lineCap = "round";
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(x - ux * head * 0.85, y - uy * head * 0.85);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - ux * head - uy * head * 0.45, y - uy * head + ux * head * 0.45);
+        ctx.lineTo(x - ux * head + uy * head * 0.45, y - uy * head - ux * head * 0.45);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function draw() {
+        var dpr = window.devicePixelRatio || 1;
+        var cssW = canvas.clientWidth;
+        var cssH = canvas.clientHeight;
+        if (cssW < 10 || cssH < 10) {
+          cssW = 820;
+          cssH = 440;
+        }
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        var mag = num(magEl);
+        var deg = num(phaseEl);
+        var f = num(freqEl);
+        magOut.textContent = mag.toFixed(1);
+        phaseOut.textContent = deg + "°";
+        freqOut.textContent = String(f);
+
+        var rad = deg * Math.PI / 180;
+        var re = mag * Math.cos(rad);
+        var im = mag * Math.sin(rad);
+
+        var W = cssW;
+        var H = cssH;
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, W, H);
+
+        // —— 左：复平面桶 ——
+        var leftW = W * 0.46;
+        var lim = Math.max(3.2, mag * 1.35);
+        var pad = 28;
+        var cx = leftW * 0.52;
+        var cy = H * 0.52;
+        var scale = Math.min((leftW - 2 * pad) / (2 * lim), (H - 2 * pad) / (2 * lim));
+
+        function tx(px) { return cx + px * scale; }
+        function ty(py) { return cy - py * scale; }
+
+        var g;
+        ctx.strokeStyle = GRID;
+        ctx.lineWidth = 1;
+        for (g = Math.ceil(-lim); g <= Math.floor(lim); g++) {
+          ctx.beginPath();
+          ctx.moveTo(tx(g), ty(-lim));
+          ctx.lineTo(tx(g), ty(lim));
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(tx(-lim), ty(g));
+          ctx.lineTo(tx(lim), ty(g));
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(tx(-lim), ty(0));
+        ctx.lineTo(tx(lim), ty(0));
+        ctx.moveTo(tx(0), ty(-lim));
+        ctx.lineTo(tx(0), ty(lim));
+        ctx.stroke();
+        ctx.fillStyle = MUTED;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("Re", tx(lim) - 22, ty(0) - 8);
+        ctx.fillText("Im", tx(0) + 8, ty(lim) + 14);
+
+        // 相位弧
+        if (mag > 0.05 && Math.abs(deg) > 0.5) {
+          ctx.strokeStyle = TEAL;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          var arcR = Math.min(mag, lim * 0.45) * scale;
+          ctx.arc(tx(0), ty(0), arcR, 0, -rad, deg > 0);
+          ctx.stroke();
+        }
+
+        drawArrow(tx(0), ty(0), tx(re), ty(im), WAVE, 2.6);
+        ctx.fillStyle = WAVE;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("X[k]", tx(re) + 6, ty(im) - 6);
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("频谱桶（复数）", 16, 24);
+        ctx.font = "12px sans-serif";
+        ctx.fillStyle = MUTED;
+        ctx.fillText("|X| = " + fmt(mag) + "，arg = " + deg + "°", 16, 44);
+
+        // 分隔线
+        ctx.strokeStyle = GRID;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(leftW, 12);
+        ctx.lineTo(leftW, H - 12);
+        ctx.stroke();
+
+        // —— 右：时域波 ——
+        var rightX0 = leftW + 16;
+        var rightW = W - rightX0 - 16;
+        var waveTop = 56;
+        var waveH = H - 80;
+        var waveMid = waveTop + waveH / 2;
+
+        ctx.fillStyle = INK;
+        ctx.font = "600 13px sans-serif";
+        ctx.fillText("时域：A cos(2πf t + φ)", rightX0, 24);
+        ctx.font = "12px sans-serif";
+        ctx.fillStyle = MUTED;
+        ctx.fillText("（示意：A 取幅度滑块，φ 取相位）", rightX0, 44);
+
+        // 中线与边框
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(rightX0, waveMid);
+        ctx.lineTo(rightX0 + rightW, waveMid);
+        ctx.stroke();
+
+        var Aplot = mag * 0.85;
+        var yScale = (waveH * 0.42) / 3;
+        ctx.beginPath();
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 2.2;
+        var i, t, y;
+        for (i = 0; i <= 240; i++) {
+          t = i / 240;
+          y = Aplot * Math.cos(2 * Math.PI * f * t + rad);
+          var px = rightX0 + t * rightW;
+          var py = waveMid - y * yScale;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // 起点标记
+        var y0 = Aplot * Math.cos(rad);
+        ctx.fillStyle = WAVE;
+        ctx.beginPath();
+        ctx.arc(rightX0, waveMid - y0 * yScale, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = WAVE;
+        ctx.font = "11px sans-serif";
+        ctx.fillText("t=0", rightX0 + 8, waveMid - y0 * yScale - 8);
+
+        readout.textContent =
+          "桶 X ≈ " + fmtC(re, im) +
+          "。|X|≈" + fmt(mag) + "，相位 " + deg + "°（" + rad.toFixed(3) + " rad）。" +
+          "示意波：频率感 f=" + f + "，t=0 处高度 ≈ " + fmt(Aplot * Math.cos(rad)) + "。";
+      }
+
+      ["input", "change"].forEach(function (ev) {
+        [magEl, phaseEl, freqEl].forEach(function (el) {
+          el.addEventListener(ev, draw);
+        });
+      });
+
+      document.getElementById("btn-cos").addEventListener("click", function () {
+        phaseEl.value = "0";
+        draw();
+      });
+      document.getElementById("btn-sin").addEventListener("click", function () {
+        phaseEl.value = "-90";
+        draw();
+      });
+      document.getElementById("btn-reset").addEventListener("click", function () {
+        magEl.value = "2";
+        phaseEl.value = "40";
+        freqEl.value = "2";
+        draw();
+      });
+
+      window.addEventListener("resize", draw);
+      draw();
+    })();
+  </script>
+</body>
+</html>
