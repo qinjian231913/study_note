@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>时域分层编码 · 砍帧率还不花屏</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="index.html">
+        <svg class="logo" viewBox="0 0 52 26" aria-hidden="true">
+          <path d="M1 14 C 8 14, 8 3, 14 3 S 20 25, 26 14 S 38 3, 44 3 S 51 14, 51 14" fill="none" stroke="#c24d28" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        时域分层 · 可砍的帧率
+      </a>
+      <nav>
+        <a href="../index.html">总目录</a>
+        <a href="index.html" aria-current="page">目录</a>
+      </nav>
+    </header>
+
+    <p class="kicker">全 12 篇 · 大纲待确认</p>
+    <h1>时域分层编码：少播几帧，还要能解得开</h1>
+    <p class="lede">网一堵，直播想从 60 帧砍到 30 帧。乱丢帧会花屏；按「时间层」从高往低剥，剩下的仍要能解。这一套从 I/P/B、分层 B 讲到抽取规则，并专门对照 <strong>H.264 与 H.265</strong>：层号写在哪、抽层谁更好用、上切层差在哪。</p>
+
+    <div class="callout note">
+      <p>当前状态：大纲已写好，正文尚未开写。请先确认章节划分；确认后再逐篇写。</p>
+    </div>
+
+    <h2>这套笔记要算清的事</h2>
+    <p>视频压缩靠「这一帧参考那一帧」。参考关系若缠成乱麻，中间抽掉几帧，后面就解不动。时域分层把帧排成台阶：<strong>低层可以独立活着，高层只能踩在低层上</strong>——所以能安全地扔掉高层，换更低帧率。</p>
+    <ul>
+      <li><strong>时间可伸缩（temporal scalability）</strong>：同一条码流，剥掉高层后仍能解出更低帧率的片子。</li>
+      <li><strong>时间层 / TemporalId</strong>：每帧贴的层号。层 0 最底；播到层 k 通常要带上 0…k 全部。</li>
+      <li><strong>分层 B（hierarchical B）</strong>：常见搭法。GOP 里中间帧一层层嵌套预测，方便「每次砍掉一半帧率」。</li>
+      <li><strong>H.264 vs H.265</strong>：预测金字塔可以很像，但<strong>层号写在码流的哪里、抽层是否「开箱即用」、上切层信令</strong>不一样——第 10 篇对照表钉死。</li>
+      <li><strong>代价</strong>：更低延迟往往更难；分层深了编码要等未来帧，直播要权衡。</li>
+    </ul>
+    <div class="callout try">
+      <p>和别的专题怎么分工：不写完整熵编码 / 变换量化教程；空间/质量可伸缩（SVC 全家桶里非时间维）只点到与时间层的差别。本专题时间层对照锁定 <strong>H.264/AVC（含 SVC 时间可伸缩）</strong> 与 <strong>H.265/HEVC</strong>，不展开 VVC 全文。</p>
+    </div>
+
+    <h2>四条主线</h2>
+    <ol>
+      <li><strong>先认帧与顺序</strong>（第 0–2 篇）：为什么乱丢帧会花；I/P/B；显示序 vs 解码序。</li>
+      <li><strong>搭成台阶</strong>（第 3–5 篇）：GOP、分层 B、层号与二进半帧率（先讲通用结构）。</li>
+      <li><strong>怎么安全地砍</strong>（第 6–8 篇）：抽取规则、延迟、量化台阶。</li>
+      <li><strong>标准差异与动手</strong>（第 9–11 篇）：应用场景 → <strong>H.264/H.265 对照</strong> → 交互抽层。</li>
+    </ol>
+
+    <h2>H.264 与 H.265：先记住四条差</h2>
+    <ol>
+      <li><strong>层号放哪</strong>：H.265 的 TemporalId 就在每个 VCL NAL 头里（`nuh_temporal_id_plus1 − 1`）；H.264 基线 AVC 头本身不带层号，SVC 时间可伸缩常用<strong>前缀 NAL</strong>（prefix）或可伸缩片头里的 `temporal_id`，老 AVC 解码器会忽略前缀。</li>
+      <li><strong>抽层好不好做</strong>：两边都能靠「分层预测结构」做时间可伸缩；H.265 把子码流抽取写进规范、网元读 NAL 头就能剥高层；H.264 往往要 SVC 信令或额外 SEI/子序列约定，纯 Annex A 码流不一定「开箱可抽」。</li>
+      <li><strong>兼容故事</strong>：H.264 SVC 的时间基层可做成 AVC 兼容（前缀被忽略）；H.265 单层主档里时间子层就是常规能力，不必先上完整「空间/质量 SVC」。</li>
+      <li><strong>往上切层</strong>：H.265 有 TSA / STSA 等专门指示「从这里可以往更高时间子层切」；H.264 侧不按同一套名字讲，实操约束不同——正文第 10 篇对照。</li>
+    </ol>
+
+    <h2>章节卡片</h2>
+    <div class="cards">
+      <a class="card" href="#ch00">
+        <span class="pill">第 0 篇 · 约 40 分钟 · 待写</span>
+        <h2>网一堵就想砍帧：乱丢为什么花屏</h2>
+        <p>先看现象：掉帧、花屏、解码器报错。建立「参考链断了」的直觉。</p>
+      </a>
+      <a class="card" href="#ch01">
+        <span class="pill">第 1 篇 · 约 45 分钟 · 待写</span>
+        <h2>I、P、B：谁能当别人的参照</h2>
+        <p>三种画面类型白话。B 也能被参考时，关系更绕——为分层铺垫。</p>
+      </a>
+      <a class="card" href="#ch02">
+        <span class="pill">第 2 篇 · 约 50 分钟 · 待写</span>
+        <h2>显示顺序和解码顺序不是同一排</h2>
+        <p>POC / 显示序 vs 码流里的解码序。图画两排箭头，避免后面看 GOP 晕。</p>
+      </a>
+      <a class="card" href="#ch03">
+        <span class="pill">第 3 篇 · 约 50 分钟 · 待写</span>
+        <h2>GOP：一小队帧怎么编队</h2>
+        <p>GOP 大小、关键帧。IBBB… 与「能覆盖整层台阶」的 GOP 口径先分清。</p>
+      </a>
+      <a class="card" href="#ch04">
+        <span class="pill">第 4 篇 · 约 55 分钟 · 待写</span>
+        <h2>分层 B：把 B 帧叠成金字塔</h2>
+        <p>经典 B vs 分层 B。谁预测谁；为何方便时间可伸缩。</p>
+      </a>
+      <a class="card" href="#ch05">
+        <span class="pill">第 5 篇 · 约 50 分钟 · 待写</span>
+        <h2>时间层号：先认台阶，再问写在哪</h2>
+        <p>「播到层 2 = 带上 0+1+2」；二进结构每剥一层帧率约减半。层号在 H.264 / H.265 码流里的位置留给第 10 篇拆开。</p>
+      </a>
+      <a class="card" href="#ch06">
+        <span class="pill">第 6 篇 · 约 55 分钟 · 待写</span>
+        <h2>抽取规则：高层不能被低层依赖</h2>
+        <p>低层不参考高层；抽掉高层后仍应可解。通用规则先立住；H.264 SVC 前缀 vs H.265 NAL 头怎么配合抽取，第 10 篇对照。</p>
+      </a>
+      <a class="card" href="#ch07">
+        <span class="pill">第 7 篇 · 约 50 分钟 · 待写</span>
+        <h2>延迟账单：等未来帧要花多少时间</h2>
+        <p>分层 B 编码要等 GOP 里更晚的帧。GOP 越大延迟越大；低延迟结构怎么折中。</p>
+      </a>
+      <a class="card" href="#ch08">
+        <span class="pill">第 8 篇 · 约 50 分钟 · 待写</span>
+        <h2>量化台阶：越靠下层通常越舍得码率</h2>
+        <p>被更多人参考的帧，量化往往更细。级联 QP 白话，不堆编码器私货。</p>
+      </a>
+      <a class="card" href="#ch09">
+        <span class="pill">第 9 篇 · 约 45 分钟 · 待写</span>
+        <h2>用在哪：点播、直播、弱网</h2>
+        <p>CDN / 播放器抽层降帧率；实时通话为何常不敢深分层。和「多码率 ABR」差在哪一句。</p>
+      </a>
+      <a class="card" href="#ch10">
+        <span class="pill">第 10 篇 · 约 55 分钟 · 待写</span>
+        <h2>H.264 与 H.265：时域分层差在哪</h2>
+        <p>对照表：层号信令（前缀 NAL vs NAL 头 TemporalId）、抽层是否开箱即用、AVC 兼容故事、TSA/STSA。专章钉差异，不背规范全文。</p>
+      </a>
+      <a class="card" href="#ch11">
+        <span class="pill">第 11 篇 · 约 50 分钟 · 待写</span>
+        <h2>自己抽：拖层号看帧率和依赖</h2>
+        <p>交互搭小 GOP、标层、模拟抽取；可切换「H.264 式标注 / H.265 式标注」看信令差在观感上像什么。串起四条主线。</p>
+      </a>
+    </div>
+
+    <h2>建议阅读顺序</h2>
+    <ol>
+      <li>第 0–2 篇先分清「乱丢」和「两套顺序」，再进分层。</li>
+      <li>只关心怎么砍帧率：第 4–6 篇 + 第 11 篇。</li>
+      <li>要分清 H.264 / H.265：先读通用第 5–6 篇，再精读第 10 篇对照表。</li>
+      <li>做直播延迟：第 7、第 9 篇。</li>
+    </ol>
+
+    <h2>整套路线与章节简介</h2>
+    <ol class="route">
+      <li id="ch00">
+        <span class="no">第 0 篇</span>
+        <span>
+          <strong>乱丢为什么花屏</strong>
+          <span class="goal">现象引入。参考帧没了 → 残差对不上。本篇少公式。</span>
+        </span>
+      </li>
+      <li id="ch01">
+        <span class="no">第 1 篇</span>
+        <span>
+          <strong>I / P / B</strong>
+          <span class="goal">谁独立、谁单向参考、谁双向。B 作参考的门槛一句。</span>
+        </span>
+      </li>
+      <li id="ch02">
+        <span class="no">第 2 篇</span>
+        <span>
+          <strong>显示序 vs 解码序</strong>
+          <span class="goal">两排时间轴对照。为读分层箭头打底。</span>
+        </span>
+      </li>
+      <li id="ch03">
+        <span class="no">第 3 篇</span>
+        <span>
+          <strong>GOP</strong>
+          <span class="goal">一小队帧；关键帧；GOP 大小与「覆盖分层」口径。</span>
+        </span>
+      </li>
+      <li id="ch04">
+        <span class="no">第 4 篇</span>
+        <span>
+          <strong>分层 B</strong>
+          <span class="goal">经典 B 链 vs 金字塔。小 GOP=4 / 8 画图。</span>
+        </span>
+      </li>
+      <li id="ch05">
+        <span class="no">第 5 篇</span>
+        <span>
+          <strong>时间层号</strong>
+          <span class="goal">层号；子表示 = 0…Tid；二进半帧率口诀。先当通用概念；H.264/H.265 写在哪留给第 10 篇。</span>
+        </span>
+      </li>
+      <li id="ch06">
+        <span class="no">第 6 篇</span>
+        <span>
+          <strong>抽取规则</strong>
+          <span class="goal">禁止低层参考高层；抽取后仍应可解。违例反例。信令差异点到第 10 篇。</span>
+        </span>
+      </li>
+      <li id="ch07">
+        <span class="no">第 7 篇</span>
+        <span>
+          <strong>延迟</strong>
+          <span class="goal">等未来帧；延迟约与 GOP 相关。低延迟 hierarchical-P 等点到。</span>
+        </span>
+      </li>
+      <li id="ch08">
+        <span class="no">第 8 篇</span>
+        <span>
+          <strong>级联量化</strong>
+          <span class="goal">下层更重要 → 往往更细量化。教学示意，不绑某编码器默认表。</span>
+        </span>
+      </li>
+      <li id="ch09">
+        <span class="no">第 9 篇</span>
+        <span>
+          <strong>应用场景</strong>
+          <span class="goal">弱网降帧、点播抽层；实时场景的延迟顾虑；与 ABR 多码率对照一句。</span>
+        </span>
+      </li>
+      <li id="ch10">
+        <span class="no">第 10 篇</span>
+        <span>
+          <strong>H.264 vs H.265 对照</strong>
+          <span class="goal">层号信令（SVC 前缀 NAL / SEI 子序列 vs NAL 头 TemporalId）；抽层是否开箱；AVC 兼容；TSA/STSA。一张对照表 + 两侧小例子。</span>
+        </span>
+      </li>
+      <li id="ch11">
+        <span class="no">第 11 篇</span>
+        <span>
+          <strong>自己抽</strong>
+          <span class="goal">交互选最大 Tid、看帧率与依赖；切换 H.264/H.265 标注模式；脚本出依赖图。回顾四条主线。</span>
+        </span>
+      </li>
+    </ol>
+
+    <footer class="site-foot">
+      <p>大纲待你确认。确认后按「每次最多 3 篇」开写正文，并从第 0 篇开始。</p>
+    </footer>
+  </div>
+</body>
+</html>
